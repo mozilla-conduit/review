@@ -3,6 +3,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 """Checks run against the changes being submitted."""
+from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterable

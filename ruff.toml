@@ -7,6 +7,9 @@ line-length = 88
 target-version = "py310"
 
 [lint]
+# Let UP037 remove quoted annotations by adding `from __future__ import annotations`.
+future-annotations = true
+
 select = [
     "C",
     "E",
@@ -32,4 +35,7 @@ exclude = [
 ]
 
 [lint.isort]
+# Python has no project-wide switch for postponed annotation evaluation, so require
+# the import in every module to make annotations behave consistently.
+required-imports = ["from __future__ import annotations"]
 split-on-trailing-comma = true

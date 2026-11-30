@@ -2,6 +2,7 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+from __future__ import annotations
 
 import argparse
 import sys
@@ -39,7 +40,7 @@ class ReorgOptions:
     stack: StackSelection = StackSelection()
 
     @classmethod
-    def from_args(cls, args: argparse.Namespace, config: Config) -> "ReorgOptions":
+    def from_args(cls, args: argparse.Namespace, config: Config) -> ReorgOptions:
         """Build the options from the parsed command line and the user's config."""
         return cls(
             yes=args.yes,

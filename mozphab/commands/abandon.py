@@ -1,6 +1,7 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+from __future__ import annotations
 
 import argparse
 import re
@@ -44,7 +45,7 @@ class AbandonOptions:
     yes: bool = False
 
     @classmethod
-    def from_args(cls, args: argparse.Namespace) -> "AbandonOptions":
+    def from_args(cls, args: argparse.Namespace) -> AbandonOptions:
         """Build the options from the parsed command line."""
         return cls(revision_ids=tuple(args.revisions), yes=args.yes)
 

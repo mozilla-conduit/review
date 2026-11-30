@@ -1,6 +1,7 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+from __future__ import annotations
 
 import re
 from enum import Enum, IntEnum
@@ -128,7 +129,7 @@ class Diff:
         @staticmethod
         def build_hunk(
             header: tuple[int, int, int, int], lines: list[str]
-        ) -> "Diff.Hunk":
+        ) -> Diff.Hunk:
             """Build a `Hunk` from a parsed `@@` header and the lines that follow it."""
             old_off, new_off, old_len, new_len = header
             return Diff.Hunk(

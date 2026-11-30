@@ -1,6 +1,7 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+from __future__ import annotations
 
 import argparse
 import concurrent.futures
@@ -67,7 +68,7 @@ class PatchOptions:
     force_vcs: bool = False
 
     @classmethod
-    def from_args(cls, args: argparse.Namespace, config: Config) -> "PatchOptions":
+    def from_args(cls, args: argparse.Namespace, config: Config) -> PatchOptions:
         """Build the options from the parsed command line and the user's config."""
         # `--raw` and `--format-patch` override not committing.
         if args.raw:

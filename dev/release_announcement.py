@@ -7,6 +7,7 @@ Generate change log to be pasted in the Mozilla wiki and Discourse:
     - https://wiki.mozilla.org/MozPhab/Changelog
     - https://discourse.mozilla.org/c/firefox-tooling-announcements
 """
+from __future__ import annotations
 
 import argparse
 import json

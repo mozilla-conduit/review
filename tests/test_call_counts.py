@@ -24,6 +24,7 @@ Unlike the benchmarks, this runs in the normal pytest job (no
 codspeed dependency), so a regression fails the PR / commit gate
 loudly rather than as a silent drift in a dashboard number.
 """
+from __future__ import annotations
 
 import argparse
 from collections import Counter

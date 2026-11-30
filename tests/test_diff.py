@@ -3,6 +3,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 # coding=utf-8
+from __future__ import annotations
 
 import textwrap
 from unittest import mock

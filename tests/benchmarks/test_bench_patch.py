@@ -15,6 +15,7 @@ The benchmark uses `--raw` mode because it exercises the full
 sequence without needing a real apply-able patch on disk. Future work
 could add a `--no-commit` variant to also cover the `git apply` path.
 """
+from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
