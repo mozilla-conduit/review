@@ -27,6 +27,7 @@ from mozphab.commands import submit
 from mozphab.commits import Commit
 from mozphab.jujutsu import Jujutsu
 from mozphab.repository import RepositoryOptions
+from mozphab.subprocess_wrapper import check_output_text
 
 
 class Helpers(unittest.TestCase):
@@ -395,6 +396,32 @@ def test_jj_broken_config_surfaces_error(monkeypatch, jj_colocated_repo_path, tm
     # `probe_repo` should propagate the `Error` rather than swallow it.
     with pytest.raises(exceptions.Error):
         detect_repository.probe_repo(path)
+
+
+def test_jj_without_git_backend(tmp_path):
+    (tmp_path / ".jj").mkdir()
+
+    def jj_output(command, **kwargs):
+        if command == ["jj", "version"]:
+            return "jj 0.42.0"
+        if command == ["jj", "util", "backend", "name"]:
+            return "simple"
+        raise exceptions.CommandError("command 'jj' failed to complete successfully")
+
+    with mock.patch("mozphab.jujutsu.check_output_text", side_effect=jj_output):
+        with pytest.raises(exceptions.Error, match="Git backend is not being used"):
+            Jujutsu(str(tmp_path))
+
+
+def test_jj_backend_not_looked_up(jj_colocated_repo_path):
+    with mock.patch(
+        "mozphab.jujutsu.check_output_text", wraps=check_output_text
+    ) as m_check_output_text:
+        Jujutsu(str(jj_colocated_repo_path))
+
+    assert ["jj", "util", "backend", "name"] not in [
+        call.args[0] for call in m_check_output_text.call_args_list
+    ], "The backend should only be looked up when `jj git root` fails."
 
 
 def test_jj_invalid_email_error(monkeypatch, jj_colocated_repo_path, tmp_path):
