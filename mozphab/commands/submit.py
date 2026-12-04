@@ -8,6 +8,7 @@ import argparse
 import concurrent.futures
 import logging
 import textwrap
+import threading
 import time
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager, suppress
@@ -281,40 +282,68 @@ def show_commit_stack(commits: list[Commit]):
     log_commit_stack_with_messages(submitted_commits, urls, "-> ")
 
 
-def show_review_queue_reminder(
+def start_review_queue_check(
     commits: list[Commit], options: SubmitOptions, user_data: UserData
-):
-    """Remind the user of the reviews waiting on them.
+) -> concurrent.futures.Future | None:
+    """Start counting the reviews waiting on the user, if a reminder is due.
 
-    Only shown when something was submitted for review; Work In Progress
-    revisions aren't asking for anyone else's time yet.  Limited to
-    employees, as contributors aren't expected to keep a review queue, and
-    to users who actually have reviews pending.
+    Returns the count as a future for `show_review_queue_reminder`, which only
+    shows it once the submission is over, so `submit` can fetch it meanwhile.
 
-    Shown at most once every `submit.review_queue_reminder_frequency`
+    A reminder is only due when something was submitted for review; Work In
+    Progress revisions aren't asking for anyone else's time yet.  Limited to
+    employees, as contributors aren't expected to keep a review queue.
+
+    Due at most once every `submit.review_queue_reminder_frequency`
     seconds, so that submitting a series of stacks doesn't repeat it every
     time.  Setting that to zero turns the reminder off entirely.
     """
     frequency = options.review_queue_reminder_frequency
     if frequency <= 0 or not user_data.is_employee:
-        return
+        return None
 
     if not any(commit.submit and not commit.wip for commit in commits):
-        return
+        return None
 
     # A stamp in the future means the clock moved backwards; remind rather
     # than stay quiet until it catches up.
-    now = int(time.time())
-    elapsed = now - (user_data.review_queue_last_reminder or 0)
+    elapsed = int(time.time()) - (user_data.review_queue_last_reminder or 0)
     if 0 <= elapsed < frequency:
         logger.debug("Review queue reminder shown recently, skipping.")
+        return None
+
+    pending_reviews: concurrent.futures.Future = concurrent.futures.Future()
+
+    def count_reviews():
+        try:
+            pending_reviews.set_result(
+                conduit.get_pending_reviews(
+                    include_groups=options.review_queue_reminder_include_groups
+                )
+            )
+        except Exception as e:
+            pending_reviews.set_exception(e)
+
+    # A daemon thread doesn't keep a failed submission waiting for the count.
+    threading.Thread(target=count_reviews, daemon=True).start()
+    return pending_reviews
+
+
+def show_review_queue_reminder(
+    user_data: UserData, pending_reviews: concurrent.futures.Future | None
+):
+    """Remind the user of the reviews waiting on them.
+
+    `pending_reviews` is the count `start_review_queue_check` started, if a
+    reminder is due. Only users who actually have reviews pending get one.
+    """
+    if not pending_reviews:
         return
 
+    now = int(time.time())
     try:
         with wait_message("Checking your review queue..."):
-            count, has_more = conduit.get_pending_reviews(
-                include_groups=options.review_queue_reminder_include_groups
-            )
+            count, has_more = pending_reviews.result()
     except ConduitAPIError as e:
         # The submission itself succeeded; a reminder isn't worth failing for.
         logger.debug("Failed to check the review queue: %s", e)
@@ -1529,6 +1558,9 @@ def _submit(
         submittable_commit = next(c for c in commits if c.submit)
         first_public_parent = repo.get_public_base_node(submittable_commit.node)
 
+    # Only shown at the end, so it is fetched while the revisions are submitted.
+    pending_reviews = start_review_queue_check(commits, options, user_data)
+
     # Collected during the main loop; AI review is requested in parallel
     # after all revisions have been created/updated.
     ai_review_commits: list[Commit] = []
@@ -1583,7 +1615,7 @@ def _submit(
 
     logger.warning("\nCompleted")
     show_commit_stack(commits)
-    show_review_queue_reminder(commits, options, user_data)
+    show_review_queue_reminder(user_data, pending_reviews)
 
     if options.ai and not options.ai_review and has_new_revisions:
         logger.info(

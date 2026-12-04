@@ -728,7 +728,10 @@ class Commits(unittest.TestCase):
                 mock.patch.object(submit, "logger") as m_logger,
                 mock.patch.object(user_data, "save_user_info"),
             ):
-                submit.show_review_queue_reminder(commits, options, user_data)
+                submit.show_review_queue_reminder(
+                    user_data,
+                    submit.start_review_queue_check(commits, options, user_data),
+                )
 
             if not m_logger.warning.called:
                 return ""
@@ -806,12 +809,18 @@ class Commits(unittest.TestCase):
 
         options = submit.SubmitOptions(review_queue_reminder_frequency=frequency)
 
+        def remind():
+            submit.show_review_queue_reminder(
+                user_data,
+                submit.start_review_queue_check(commits, options, user_data),
+            )
+
         with (
             mock.patch.object(submit, "logger") as m_logger,
             mock.patch.object(user_data, "save_user_info") as m_save,
         ):
             # The first submission reminds, and records when it did.
-            submit.show_review_queue_reminder(commits, options, user_data)
+            remind()
             self.assertTrue(m_logger.warning.called)
             m_save.assert_called_once_with(review_queue_last_reminder=now)
             user_data.review_queue_last_reminder = now
@@ -821,13 +830,13 @@ class Commits(unittest.TestCase):
             m_logger.reset_mock()
             m_get_pending_reviews.reset_mock()
             m_time.return_value = now + frequency - 1
-            submit.show_review_queue_reminder(commits, options, user_data)
+            remind()
             self.assertFalse(m_logger.warning.called)
             m_get_pending_reviews.assert_not_called()
 
             # Once the window has passed, remind again.
             m_time.return_value = now + frequency
-            submit.show_review_queue_reminder(commits, options, user_data)
+            remind()
             self.assertTrue(m_logger.warning.called)
             self.assertEqual(
                 m_save.call_args.kwargs,
@@ -839,7 +848,7 @@ class Commits(unittest.TestCase):
             # doesn't silence the reminder until the clock catches up.
             m_logger.reset_mock()
             user_data.review_queue_last_reminder = m_time.return_value + 10000
-            submit.show_review_queue_reminder(commits, options, user_data)
+            remind()
             self.assertTrue(m_logger.warning.called)
 
             # Finding an empty queue also uses up the window, so that people
@@ -848,7 +857,7 @@ class Commits(unittest.TestCase):
             m_save.reset_mock()
             m_get_pending_reviews.return_value = (0, False)
             user_data.review_queue_last_reminder = 0
-            submit.show_review_queue_reminder(commits, options, user_data)
+            remind()
             self.assertFalse(m_logger.warning.called)
             m_save.assert_called_once_with(
                 review_queue_last_reminder=m_time.return_value
@@ -1669,6 +1678,34 @@ def test_update_revision_error_names_revision(
         submit._submit(m_repo, submit_options(), UserData())
 
     assert str(e.value) == f"D314841: Phabricator Error: {validation_error}"
+
+
+def test_review_queue_checked_while_amending(
+    m_conduit, m_repo, m_validate, m_logger, m_config
+):
+    checking = threading.Event()
+
+    def get_pending_reviews(include_groups):
+        checking.set()
+        return (0, False)
+
+    def amend_commits(amended, commits):
+        assert checking.wait(10), "The review queue should be checked meanwhile."
+
+    m_repo.defers_amends = True
+    m_repo.amend_commits.side_effect = amend_commits
+    m_repo.commit_stack.return_value = [commit(bug_id="1", title="A")]
+    m_conduit.get_pending_reviews.side_effect = get_pending_reviews
+    user_data = UserData()
+    user_data.is_employee = True
+
+    # A commit without reviewers would be Work In Progress, and get no reminder.
+    options = submit_options(review_queue_reminder_frequency=3600, no_wip=True)
+    with mock.patch.object(user_data, "save_user_info") as m_save:
+        submit._submit(m_repo, options, user_data)
+
+    m_repo.amend_commits.assert_called_once()
+    m_save.assert_called_once()
 
 
 def test_deferred_amends(m_conduit, m_repo, m_validate, m_logger, m_config):
