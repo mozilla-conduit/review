@@ -304,6 +304,12 @@ class Jujutsu(Repository):
         """Create a Diff object with changes."""
         return self.__git_repo.get_diff(commit, less_context)
 
+    def get_diffs(
+        self, commits: list[Commit], less_context: bool = False
+    ) -> list[Diff]:
+        """Create the Diff object of each commit."""
+        return self.__git_repo.get_diffs(commits, less_context)
+
     def get_patches(self, nodes: list[str]) -> dict[str, bytes]:
         """Return the patch of each commit, with the whole files as context.
 

@@ -259,7 +259,7 @@ def build_fake_repo() -> mock.MagicMock:
     diff.changes = {}
     diff.id = None
     diff.phid = None
-    repo.get_diff.return_value = diff
+    repo.get_diffs.side_effect = lambda commits, less_context: [diff] * len(commits)
     return repo
 
 

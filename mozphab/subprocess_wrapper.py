@@ -138,15 +138,20 @@ def command_output(
     env: dict | None = None,
     search_error=None,
     expect_binary: bool = False,
+    input: bytes | None = None,
 ) -> Any:
     """Wrapper around subprocess.check_output with debug output.
 
     Returns the raw bytes when `expect_binary` is set, and the decoded output
     otherwise. Call one of the `check_output*` functions below, which name the
-    type they return.
+    type they return. `input` is written to the standard input of the command.
     """
     debug_log_command(command)
-    kwargs = {"cwd": cwd, "stdin": stdin, "stderr": stderr}
+    kwargs: dict[str, Any] = {"cwd": cwd, "stdin": stdin, "stderr": stderr}
+    if input is not None:
+        # `subprocess` rejects `stdin` together with `input`.
+        del kwargs["stdin"]
+        kwargs["input"] = input
     if not expect_binary:
         kwargs["universal_newlines"] = True
         kwargs["encoding"] = "UTF-8"

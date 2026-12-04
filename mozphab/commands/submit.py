@@ -1163,10 +1163,11 @@ def _prepare_diffs(
     the commit's index in ``commits``. Commits that aren't being submitted
     have no entry.
 
-    Local diff extraction (``repo.get_diff``) runs serially because the
-    Mercurial backend issues an ``hg update`` to the target rev — concurrent
-    workers would fight over the working directory. The pure-network steps
-    are handed to ``conduit.create_diffs``, which overlaps them.
+    Local diff extraction (``repo.get_diffs``) is left to the backend: Git
+    reads the whole stack with two ``git`` processes, while Mercurial builds
+    one diff at a time, as it issues an ``hg update`` to the target rev. The
+    pure-network steps are handed to ``conduit.create_diffs``, which overlaps
+    them.
 
     Note that every diff in the stack is now held in memory simultaneously,
     binary payloads (``change.uploads[...]["value"]``) included, where the
@@ -1180,14 +1181,13 @@ def _prepare_diffs(
     if not submittable:
         return {}
 
-    # Build the local diffs serially: Hg's get_diff calls `hg update`, which
-    # mutates the shared working directory and isn't safe to run
-    # concurrently. Git's get_diff is read-only plumbing but it's cheap, so
-    # we serialise both backends for symmetry.
-    diffs: dict[int, Diff] = {}
-    for index, commit in submittable:
-        with wait_message("Creating local diff..."):
-            diffs[index] = repo.get_diff(commit, options.less_context)
+    with wait_message("Creating local diffs..."):
+        local_diffs = repo.get_diffs(
+            [commit for _, commit in submittable], options.less_context
+        )
+    diffs: dict[int, Diff] = {
+        index: diff for (index, _), diff in zip(submittable, local_diffs, strict=True)
+    }
 
     found = failed_checks((commit.name, diffs[index]) for index, commit in submittable)
     problems = []
@@ -1379,7 +1379,7 @@ def _submit(
 
     upload_merge_conflict(commits, options)
 
-    # Prepare every diff (get_diff + upload + creatediff) up front, creating
+    # Prepare every diff (get_diffs + upload + creatediff) up front, creating
     # them on Phabricator in parallel. The revision phase below still runs
     # serially due to parent_rev_phid chaining and amend_commit mutating
     # downstream commits.

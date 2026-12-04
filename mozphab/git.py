@@ -10,6 +10,7 @@ import subprocess
 import sys
 import uuid
 from contextlib import suppress
+from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache
 
@@ -45,6 +46,102 @@ from .telemetry import telemetry
 from .vcs import Vcs
 
 NULL_SHA1 = "0" * 40
+
+# `git diff-tree` and `git diff` don't read the same `diff.*` settings of the user,
+# so both are given the ones that shape the hunks, for those to be consistent.
+DIFF_HUNK_OPTIONS = [
+    "--diff-algorithm=myers",
+    "--indent-heuristic",
+    "--inter-hunk-context=0",
+]
+
+
+@dataclass(frozen=True)
+class RawRecord:
+    """The entry of a file in the raw output of `git diff-tree -z`."""
+
+    old_mode: str
+    new_mode: str
+    old_blob: str
+    new_blob: str
+    # The letter of the change, followed by a score for a rename or a copy.
+    status: str
+    old_path: str
+    new_path: str
+
+    @classmethod
+    def parse(cls, raw: str) -> RawRecord:
+        """Parse `<modes> <blobs> <status>`, a NUL, then one or two paths split by a NUL."""
+        fields, *paths = raw.split("\0")
+        old_mode, new_mode, old_blob, new_blob, status = fields.split(" ")
+        # Only a rename or a copy has a second path.
+        old_path, new_path = paths if len(paths) == 2 else (paths[0], paths[0])
+        return cls(old_mode, new_mode, old_blob, new_blob, status, old_path, new_path)
+
+
+@dataclass(frozen=True)
+class DiffTreeChange:
+    """A file changed by a commit, in the output of `git diff-tree --patch-with-raw`."""
+
+    record: RawRecord
+    # `None` when the patches of the commit couldn't be matched to its records.
+    patch: bytes | None
+
+    @property
+    def has_hunks(self) -> bool:
+        """Whether `patch` has the hunks between the two blobs of `record`.
+
+        It has none for a file that Git treats as binary.
+        """
+        if self.patch is None:
+            return False
+
+        index = f"\nindex {self.record.old_blob}..{self.record.new_blob}".encode()
+        return index in self.patch and b"\n@@ " in self.patch
+
+
+def parse_diff_tree_section(section: bytes, node: str) -> list[DiffTreeChange]:
+    """Parse the files changed by `node` from its section of the `git diff-tree` output.
+
+    The section is the node, a NUL, the raw records, two NULs, then the patches.
+    """
+    header, _, body = section.partition(b"\0")
+    if header != node.encode():
+        raise Error(f"Failed to parse the `git diff-tree` output of {node}")
+
+    raw, _, patch = body.removeprefix(b"\n").partition(b"\0\0")
+    records = raw.rstrip(b"\0").decode("utf-8")[1:].split("\0:") if raw else []
+    patches: list[bytes | None] = list(re.split(rb"(?m)^(?=diff --git )", patch)[1:])
+    if len(patches) != len(records):
+        # The patches can't be matched to the records by their position.
+        patches = [None] * len(records)
+
+    return [
+        DiffTreeChange(RawRecord.parse(record), file_patch)
+        for record, file_patch in zip(records, patches, strict=True)
+    ]
+
+
+def split_diff_tree(
+    output: bytes, nodes: list[str], boundary: str
+) -> list[list[DiffTreeChange]]:
+    """Split the output of `git diff-tree --stdin --always --patch-with-raw -z`.
+
+    `boundary` is what `--format=<boundary>%H` prints before each node.
+    Returns the files changed by each node.
+    """
+    sections = output.split(boundary.encode())[1:]
+    if len(sections) != len(nodes):
+        raise Error(
+            f"Expected {len(nodes)} commits in the `git diff-tree` output, "
+            f"got {len(sections)}"
+        )
+
+    return [
+        parse_diff_tree_section(section, node)
+        for section, node in zip(sections, nodes, strict=True)
+    ]
+
 
 # Commit messages used by the bots that merge autoland into mozilla-central.
 # The naming changed when the repos were renamed from mozilla-central/autoland
@@ -1015,27 +1112,46 @@ class Git(Repository):
         # Update the branch ref to use the updated commit tree.
         self.git_call(["update-ref", branch, base])
 
-    @lru_cache(maxsize=128)  # noqa: B019
-    def _cat_file(self, blob: str) -> bytes:
-        return self.git_out_binary(["cat-file", "blob", blob])
+    def read_blobs(self, blobs: list[str]) -> dict[str, bytes]:
+        """Return the content of each blob, read by a single `git cat-file`."""
+        if not blobs:
+            return {}
+
+        output = self.git_out_binary(
+            ["cat-file", "--batch"],
+            input="".join(f"{blob}\n" for blob in blobs).encode(),
+        )
+        contents = {}
+        position = 0
+        for blob in blobs:
+            end = output.find(b"\n", position)
+            header = output[position:end].decode("utf-8")
+            name, _, size = header.partition(" blob ")
+            if end == -1 or name != blob or not size.isdigit():
+                raise Error(f"Failed to read the blob {blob}: {header}")
+            contents[blob] = output[end + 1 : end + 1 + int(size)]
+            # The content is followed by a line feed.
+            position = end + int(size) + 2
+        return contents
 
     def _parse_diff_change(
-        self, raw: str, diff: Diff, less_context: bool = False
+        self,
+        record: RawRecord,
+        diff: Diff,
+        blobs: dict[str, bytes],
+        less_context: bool = False,
+        patch: bytes | None = None,
     ) -> Diff.Change:
         """Parse the changes provided in raw `git` response.
 
+        `blobs` holds the content of the blobs of the change. `patch` is the
+        patch of the file from `get_diffs`, used in place of calling `git diff`
+        when it has the context the file needs.
+
         Returns a Diff.Change object.
         """
-        # find changed path
-        paths = raw.split("\0")
-        fields = paths.pop(0)
-        [a_mode, b_mode, a_blob, b_blob, kind_l] = fields.split(" ")
-
-        # Figure out what paths to use
-        if len(paths) == 2:
-            [a_path, b_path] = paths
-        else:
-            a_path = b_path = paths[0]
+        a_blob, b_blob = record.old_blob, record.new_blob
+        a_path, b_path = record.old_path, record.new_path
 
         # create a Change object
         change = diff.change_for(b_path)
@@ -1044,12 +1160,12 @@ class Git(Repository):
         if a_blob == NULL_SHA1:
             a_blob, a_bytes = None, b""
         else:
-            a_bytes = self._cat_file(a_blob)
+            a_bytes = blobs[a_blob]
 
         if b_blob == NULL_SHA1:
             b_blob, b_bytes = None, b""
         else:
-            b_bytes = self._cat_file(b_blob)
+            b_bytes = blobs[b_blob]
 
         file_size = max(len(a_bytes), len(b_bytes))
         telemetry().submission.files_size.accumulate(file_size)
@@ -1144,37 +1260,97 @@ class Git(Repository):
                     "--no-ext-diff",
                     "--no-color",
                     "--no-textconv",
+                    *DIFF_HUNK_OPTIONS,
                     "-U%s" % context_size,
                     a_blob,
                     b_blob,
                 ]
-                git_diff = self.git_out_binary(diff_args).decode("utf-8")
-                change.from_git_diff(git_diff)
+                # `get_diffs` only reduces the context of its patches for
+                # `less_context`, not for a file over MAX_CONTEXT_SIZE.
+                needs_less_context = context_size == 100 and not less_context
+                if patch is None or needs_less_context:
+                    patch = self.git_out_binary(diff_args)
+                change.from_git_diff(patch.decode("utf-8"))
 
-        diff.set_change_kind(change, kind_l[0], a_mode, b_mode, a_path, b_path)
+        diff.set_change_kind(
+            change,
+            record.status[0],
+            record.old_mode,
+            record.new_mode,
+            a_path,
+            b_path,
+        )
 
         return change
 
     def get_diff(self, commit: Commit, less_context: bool = False) -> Diff:
         """Create a Diff object with changes."""
-        raw = self.git_out_text(
+        return self.get_diffs([commit], less_context)[0]
+
+    def get_diffs(
+        self, commits: list[Commit], less_context: bool = False
+    ) -> list[Diff]:
+        """Create the Diff object of each commit.
+
+        The commits are read with one `git diff-tree` and one `git cat-file`. A
+        file is only diffed on its own when its patch can't be used.
+        """
+        if not commits:
+            return []
+
+        nodes = [commit.node for commit in commits]
+        context_size = 100 if less_context else environment.MAX_CONTEXT_SIZE
+        boundary = f"--{uuid.uuid4().hex}--"
+        output = self.git_out_binary(
             [
                 "diff-tree",
+                "--stdin",
+                # Print the commits without changes too, to match them with `nodes`.
+                "--always",
+                f"--format={boundary}%H",
                 "-r",
-                "--raw",
+                "--patch-with-raw",
                 "-z",
                 "-M",
                 "-C",
                 "--no-abbrev",
-                commit.node,
+                "--full-index",
+                "--no-ext-diff",
+                "--no-color",
+                "--no-textconv",
+                *DIFF_HUNK_OPTIONS,
+                f"-U{context_size}",
             ],
+            input="".join(f"{node}\n" for node in nodes).encode(),
+        )
+        changes = split_diff_tree(output, nodes, boundary)
+
+        blobs = self.read_blobs(
+            list(
+                {
+                    blob: None
+                    for node_changes in changes
+                    for change in node_changes
+                    for blob in (change.record.old_blob, change.record.new_blob)
+                    if blob != NULL_SHA1
+                }
+            )
         )
 
-        diff = Diff()
-        for raw_change in raw[:-1].split("\0:")[1:]:
-            self._parse_diff_change(raw_change, diff, less_context)
+        diffs = []
+        for node_changes in changes:
+            diff = Diff()
+            for change in node_changes:
+                self._parse_diff_change(
+                    change.record,
+                    diff,
+                    blobs,
+                    less_context,
+                    change.patch if change.has_hunks else None,
+                )
+            diffs.append(diff)
 
-        return diff
+        return diffs
 
     def check_vcs(self) -> bool:
         if self.is_cinnabar_required and not self.is_cinnabar_installed:

@@ -1559,7 +1559,8 @@ def m_conduit():
 def m_repo():
     with mock.patch("mozphab.commands.submit.Repository") as m:
         m.phab_url = "http://example.test"
-        m.get_diff.return_value = mock.MagicMock(phid="PHID-DIFF-1", id="1", changes={})
+        diff = mock.MagicMock(phid="PHID-DIFF-1", id="1", changes={})
+        m.get_diffs.side_effect = lambda commits, less_context: [diff] * len(commits)
         m.check_vcs.return_value = None
         m.before_submit.return_value = None
         m.after_submit.return_value = None

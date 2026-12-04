@@ -455,6 +455,12 @@ class Repository(object):
         """
         raise NotImplementedError()
 
+    def get_diffs(
+        self, commits: list[Commit], less_context: bool = False
+    ) -> list[Diff]:
+        """Create the Diff object of each commit. See `get_diff`."""
+        return [self.get_diff(commit, less_context) for commit in commits]
+
     def refresh_commit_stack(self, commits: list[Commit]):
         """Update the stack following an altering change (eg rebase)."""
 
