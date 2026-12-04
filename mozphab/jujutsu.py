@@ -309,38 +309,36 @@ class Jujutsu(Repository):
         commits = []
         first_commit_id = None
         for entry in entries:
-            author_date = entry.author_date
-            author_name = entry.author_name
-            author_email = entry.author_email
-            change_id = entry.change_id
-            commit_id = entry.commit_id
-            is_conflicted = entry.conflict
             desc = entry.description.splitlines()
             if not desc:
                 raise Error(
-                    f"Change {change_id} has no description set, unable to continue. "
-                    f"Run `jj describe -r {change_id}` and provide a commit message."
+                    f"Change {entry.change_id} has no description set, unable to "
+                    f"continue. Run `jj describe -r {entry.change_id}` and provide a "
+                    "commit message."
                 )
 
             parents = entry.parents.split(" ")
-            if first_commit_id != commit_id and len(parents) > 1:
+            if first_commit_id != entry.commit_id and len(parents) > 1:
                 raise Error(
-                    f"Multiple parents found for change {change_id}, unable to continue"
+                    f"Multiple parents found for change {entry.change_id}, unable to "
+                    "continue"
                 )
-            first_commit_id = first_commit_id or commit_id
+            first_commit_id = first_commit_id or entry.commit_id
 
             is_conflicted = Jujutsu.__parse_log_bool(
-                "`conflict` template segment", is_conflicted
+                "`conflict` template segment", entry.conflict
             )
             if is_conflicted:
-                raise Error(f"Change {change_id} is conflicted, unable to continue")
+                raise Error(
+                    f"Change {entry.change_id} is conflicted, unable to continue"
+                )
 
-            commit_epoch = int(datetime.fromisoformat(author_date).timestamp())
+            commit_epoch = int(datetime.fromisoformat(entry.author_date).timestamp())
             commits.append(
                 Commit(
-                    name=change_id,
-                    node=commit_id,
-                    orig_node=commit_id,
+                    name=entry.change_id,
+                    node=entry.commit_id,
+                    orig_node=entry.commit_id,
                     submit=True,
                     title=desc[0],
                     title_preview=desc[0],
@@ -349,10 +347,10 @@ class Jujutsu(Repository):
                     reviewers={"request": [], "granted": []},
                     rev_id=None,
                     parent=parents[0],
-                    author_date=author_date,
+                    author_date=entry.author_date,
                     author_date_epoch=commit_epoch,
-                    author_name=author_name,
-                    author_email=author_email,
+                    author_name=entry.author_name,
+                    author_email=entry.author_email,
                 )
             )
 
