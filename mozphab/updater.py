@@ -14,7 +14,6 @@ from pathlib import Path
 
 from packaging.version import Version
 from packaging.version import parse as parse_version
-from setuptools import Distribution
 
 from mozphab import environment
 from mozphab.profiler import profiler
@@ -252,6 +251,9 @@ def pip_upgrade():
 
     # If moz-phab was installed with --user, we need to pass it to pip
     # Create "install" setuptools command with --user to find the scripts_path
+    # Importing `setuptools` is slow, and only an upgrade needs it.
+    from setuptools import Distribution
+
     d = Distribution()
     d.parse_config_files()
     i = d.get_command_obj("install", create=True)

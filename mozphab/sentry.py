@@ -32,6 +32,9 @@ def init_sentry():
         ),
         integrations=[sentry_logging],
         release=MOZPHAB_VERSION,
+        # Looking for the libraries that have an integration takes time, and
+        # `moz-phab` uses none of them.
+        auto_enabling_integrations=False,
     )
 
 
