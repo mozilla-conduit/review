@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import logging
 import textwrap
 import time
@@ -535,8 +536,11 @@ def find_unchanged_patches(
         return frozenset()
 
     try:
-        raw_diffs = conduit.get_raw_diffs(rewritten.values())
-        patches = repo.get_patches(list(rewritten))
+        # The local patches are read while the raw diffs are downloaded.
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+            patches_future = executor.submit(repo.get_patches, list(rewritten))
+            raw_diffs = conduit.get_raw_diffs(rewritten.values())
+            patches = patches_future.result()
         return frozenset(
             node
             for node, diff_id in rewritten.items()

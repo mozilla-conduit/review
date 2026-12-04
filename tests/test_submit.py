@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import threading
 import unittest
 import uuid
 from typing import Any
@@ -1586,6 +1587,45 @@ def m_logger():
 def m_config():
     with mock.patch("mozphab.commands.submit.config") as m:
         yield m
+
+
+def test_find_unchanged_patches_reads_patches_during_download():
+    local = commit(rev_id=1, title="A", node="new1" * 10)
+    remote_commit = DiffCommit(
+        identifier="old1" * 10,
+        message=local.build_arc_commit_message(),
+        author_name=local.author_name,
+        author_email=local.author_email,
+    )
+    remote = mock.Mock(
+        revisions={1: mock.Mock(diff_phid="PHID-DIFF-1")},
+        diffs={
+            "PHID-DIFF-1": RemoteDiff(
+                id=1, phid="PHID-DIFF-1", commits=(remote_commit,)
+            )
+        },
+    )
+    patch = "diff --git a/X b/X\n@@ -1 +1 @@\n-a\n+b\n"
+    reading = threading.Event()
+
+    def get_patches(nodes):
+        reading.set()
+        return {local.node: patch.encode()}
+
+    def get_raw_diffs(diff_ids):
+        assert reading.wait(10), "The patches should be read during the download."
+        return {1: patch}
+
+    repo = mock.Mock()
+    repo.get_patches.side_effect = get_patches
+    with mock.patch(
+        "mozphab.commands.submit.conduit.get_raw_diffs", side_effect=get_raw_diffs
+    ):
+        unchanged = submit.find_unchanged_patches(repo, [local], remote)
+
+    assert unchanged == frozenset(
+        [local.node]
+    ), "The commit with the same patch should be found unchanged."
 
 
 def submit_options(**overrides: Any) -> submit.SubmitOptions:
