@@ -1680,6 +1680,46 @@ def test_update_revision_error_names_revision(
     assert str(e.value) == f"D314841: Phabricator Error: {validation_error}"
 
 
+def test_public_base_found_while_loading_revisions(
+    m_conduit, m_repo, m_validate, m_logger, m_config
+):
+    looking = threading.Event()
+    load_remote_state = submit.load_remote_state
+
+    def get_public_base_node(node):
+        looking.set()
+        return "public-base"
+
+    def load_revisions(commits, options):
+        assert looking.wait(10), "The public base should be looked up meanwhile."
+        return load_remote_state(commits, options)
+
+    m_repo.get_public_base_node.side_effect = get_public_base_node
+    m_repo.commit_stack.return_value = [commit(bug_id="1")]
+
+    with mock.patch.object(submit, "load_remote_state", side_effect=load_revisions):
+        submit._submit(m_repo, submit_options(), UserData())
+
+    _, _, _, first_public_parent = m_conduit.set_diff_property.call_args[0]
+    assert first_public_parent == "public-base"
+
+
+def test_public_base_of_first_submitted_commit(
+    m_conduit, m_repo, m_validate, m_logger, m_config
+):
+    """A public commit at the bottom of the stack has no public base itself."""
+    commits = [commit(bug_id="1", submit=False), commit(bug_id="1")]
+    m_repo.commit_stack.return_value = commits
+    m_repo.get_public_base_node.side_effect = lambda node: (
+        None if node == commits[0].node else "public-base"
+    )
+
+    submit._submit(m_repo, submit_options(), UserData())
+
+    _, _, _, first_public_parent = m_conduit.set_diff_property.call_args[0]
+    assert first_public_parent == "public-base"
+
+
 def test_review_queue_checked_while_amending(
     m_conduit, m_repo, m_validate, m_logger, m_config
 ):

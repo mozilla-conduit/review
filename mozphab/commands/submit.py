@@ -1187,6 +1187,21 @@ def check_override_hints(commit: Commit, diff: Diff, can_prompt: bool):
             logger.warning(message)
 
 
+def find_public_base(
+    repo: Repository, commit: Commit, uplift_base_ref: str | None
+) -> str | None:
+    """Return the public base of the stack `commit` is in.
+
+    Stacks are linear, so all their unpublished commits share it. Uplifts that
+    are based on the train use its head instead, since `get_public_base_node`
+    looks at the local remotes, not the uplift train.
+    """
+    if uplift_base_ref:
+        return repo.get_public_node(repo.resolve_node(uplift_base_ref))
+
+    return repo.get_public_base_node(commit.node)
+
+
 def _prepare_diffs(
     repo: Repository,
     commits: list[Commit],
@@ -1438,7 +1453,14 @@ def _submit(
         morph_blocking_reviewers(commits)
         augment_commits_from_body(commits)
 
-    remote = load_remote_state(commits, options)
+    # Only the diff properties need the public base, so it is looked up while
+    # the revisions are loaded, from the bottom of the stack as the commits to
+    # submit aren't known yet.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+        public_base_future = executor.submit(
+            find_public_base, repo, commits[0], uplift_base_ref
+        )
+        remote = load_remote_state(commits, options)
 
     with wait_message("Loading commits.."):
         update_commits_from_options(commits, options, remote)
@@ -1548,15 +1570,12 @@ def _submit(
     # serially due to parent_rev_phid chaining and amend_commit mutating
     # downstream commits.
     prepared_diffs = _prepare_diffs(repo, commits, options)
-    # Compute the public base once; stacks are linear so all commits share it.
-    # Uplifts that are based on the train use its head instead, since
-    # `get_public_base_node` looks at the local remotes, not the uplift train.
-    if uplift_base_ref:
-        first_public_parent = repo.get_public_node(repo.resolve_node(uplift_base_ref))
-    else:
-        # The `No changes to submit` guard above guarantees a submittable commit.
-        submittable_commit = next(c for c in commits if c.submit)
-        first_public_parent = repo.get_public_base_node(submittable_commit.node)
+    first_public_parent = public_base_future.result()
+    # The bottom of the stack has no public base when it is public itself. The
+    # `No changes to submit` guard above guarantees a submittable commit.
+    first_submitted = next(c for c in commits if c.submit)
+    if first_public_parent is None and first_submitted is not commits[0]:
+        first_public_parent = find_public_base(repo, first_submitted, uplift_base_ref)
 
     # Only shown at the end, so it is fetched while the revisions are submitted.
     pending_reviews = start_review_queue_check(commits, options, user_data)
