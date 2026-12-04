@@ -18,6 +18,7 @@ select = [
     "B",
     "B9",
     "I",
+    "TID251",
     "UP006",
     "UP007",
     "UP035",
@@ -33,6 +34,11 @@ exclude = [
     # Ignore test data, which is annoying to properly format.
     "tests/data/",
 ]
+
+[lint.flake8-tidy-imports.banned-api]
+"collections.namedtuple".msg = "Use `@dataclass(frozen=True)` instead."
+"typing.NamedTuple".msg = "Use `@dataclass(frozen=True)` instead."
+"typing_extensions.NamedTuple".msg = "Use `@dataclass(frozen=True)` instead."
 
 [lint.isort]
 # Python has no project-wide switch for postponed annotation evaluation, so require
