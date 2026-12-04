@@ -14,10 +14,10 @@ import os
 import time
 import urllib.parse as url_parse
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from typing import (
     TYPE_CHECKING,
     Any,
-    NamedTuple,
 )
 
 import urllib3
@@ -80,7 +80,8 @@ def strip_blocking_phid(transaction_value: str) -> str:
     return transaction_value
 
 
-class ReviewerAdditions(NamedTuple):
+@dataclass(frozen=True)
+class ReviewerAdditions:
     reviewer_names_to_add: dict[str, list[str]]
     transaction_values_to_add: list[str]
 
