@@ -4,10 +4,38 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 from __future__ import annotations
 
-from mozphab.jujutsu import Jujutsu
-from mozphab.repository import RepositoryOptions
+from unittest import mock
 
-from .conftest import jj_out, write_text
+from mozphab.jujutsu import Jujutsu
+from mozphab.repository import RepositoryOptions, StackSelection
+
+from .conftest import git_out, jj_out, write_text
+
+
+def test_commit_stack_tree_hashes(jj_colocated_repo_path):
+    jj_out("config", "set", "--repo", "user.name", "Developer")
+    jj_out("config", "set", "--repo", "user.email", "developer@mozilla.com")
+    write_text(jj_colocated_repo_path / "first.txt", "first\n")
+    jj_out("commit", "--message", "First commit")
+    write_text(jj_colocated_repo_path / "second.txt", "second\n")
+    jj_out("commit", "--message", "Second commit")
+
+    repo = Jujutsu(str(jj_colocated_repo_path))
+    git_repo = repo._Jujutsu__git_repo  # type: ignore[attr-defined]
+    repo.select_stack(StackSelection())
+    with mock.patch.object(git_repo, "git_out", wraps=git_repo.git_out) as m_git_out:
+        commits = repo.commit_stack() or []
+
+    assert [commit.title for commit in commits][-2:] == [
+        "First commit",
+        "Second commit",
+    ]
+    assert [commit.tree_hash for commit in commits] == [
+        git_out("rev-parse", f"{commit.node}^{{tree}}").strip() for commit in commits
+    ], "Each commit should have the hash of its own tree."
+    assert (
+        m_git_out.call_count == 1
+    ), "The tree hashes of the stack should be read by one `git rev-parse`."
 
 
 def test_apply_patch_tracks_new_files(in_process, jj_colocated_repo_path):

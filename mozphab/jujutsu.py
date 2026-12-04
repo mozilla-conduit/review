@@ -239,8 +239,6 @@ class Jujutsu(Repository):
                     f"Run `jj describe -r {change_id}` and provide a commit message."
                 )
 
-            tree_hash = self.__git_repo._revparse(commit_id + ":./")
-
             parents = parents.split(" ")
             if first_commit_id != commit_id and len(parents) > 1:
                 raise Error(
@@ -268,13 +266,21 @@ class Jujutsu(Repository):
                     reviewers={"request": [], "granted": []},
                     rev_id=None,
                     parent=parents[0],
-                    tree_hash=tree_hash,
                     author_date=author_date,
                     author_date_epoch=commit_epoch,
                     author_name=author_name,
                     author_email=author_email,
                 )
             )
+
+        trees = [f"{commit.node}:./" for commit in commits]
+        tree_hashes = [
+            tree_hash
+            for batch in Jujutsu.__batch_args(trees)
+            for tree_hash in self.__git_repo.git_out(["rev-parse", *batch])
+        ]
+        for commit, tree_hash in zip(commits, tree_hashes, strict=True):
+            commit.tree_hash = tree_hash
 
         return commits
 
