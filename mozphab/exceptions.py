@@ -9,6 +9,10 @@ class Error(Exception):
     """Errors thrown explicitly by this script; won't generate a stack trace."""
 
 
+class StackSelectionError(Error):
+    """Errors raised when the selected stack can't be worked on."""
+
+
 class NotFoundError(Exception):
     """Errors raised when data is not found."""
 

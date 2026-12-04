@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from mozphab.conduit import conduit
 from mozphab.config import Config, config
-from mozphab.exceptions import Error
+from mozphab.exceptions import Error, StackSelectionError
 from mozphab.helpers import BUG_ID_RE, augment_commits_from_body, prompt
 from mozphab.logger import logger
 from mozphab.models import (
@@ -793,6 +793,8 @@ def reorganise(repo: Repository, args: argparse.Namespace):
     repo.select_stack(options.stack)
     try:
         reorganise_inner(repo, options)
+    except StackSelectionError:
+        raise
     except Error as e:
         # Check if the `force` flag was not set and print a hint about --force mode
         if not options.force:

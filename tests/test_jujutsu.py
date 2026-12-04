@@ -9,7 +9,7 @@ from unittest import mock
 import pytest
 
 from mozphab.exceptions import Error
-from mozphab.jujutsu import Jujutsu
+from mozphab.jujutsu import Jujutsu, contained_in_template
 from mozphab.repository import PatchAttempt
 
 
@@ -78,6 +78,8 @@ def test_commit_stack_raises_on_change_with_no_description(m_cli_log_text, jj):
             "change_id",
             "commit_id",
             "false",
+            "false",
+            "false",
             "",
         ]
     )
@@ -97,6 +99,12 @@ def test_commit_stack_raises_on_change_with_no_description(m_cli_log_text, jj):
         "Change change_id has no description set, unable to continue. "
         "Run `jj describe -r change_id` and provide a commit message."
     )
+
+
+def test_contained_in_template():
+    assert contained_in_template('description(exact:"a\\b")') == (
+        'self.contained_in("description(exact:\\"a\\\\b\\")")'
+    ), "The quotes and backslashes of the revset should be escaped."
 
 
 def test_batch_args():

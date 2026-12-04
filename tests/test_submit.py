@@ -1755,6 +1755,19 @@ def test_deferred_amends_failing_after_failure(
         submit._submit(m_repo, submit_options(), UserData())
 
 
+@pytest.mark.parametrize(
+    "error, warned",
+    ((exceptions.Error, True), (exceptions.StackSelectionError, False)),
+)
+def test_run_submit_fallback_warning(m_logger, error, warned):
+    """A fallback `submit` only warns about a failure past selecting the stack."""
+    with mock.patch.object(submit, "_submit", side_effect=error("failed")):
+        with pytest.raises(error):
+            submit.run_submit(mock.Mock(), submit_options(fallback=True), UserData())
+
+    assert m_logger.warning.called == warned
+
+
 def test_ai_review_not_called_without_flag(
     m_conduit, m_repo, m_validate, m_logger, m_config
 ):

@@ -385,6 +385,31 @@ def test_conduit_broken(m_check):
     assert str(e.value) == "Failed to use Conduit API"
 
 
+@pytest.mark.parametrize(
+    "error, hinted",
+    ((exceptions.Error, True), (exceptions.StackSelectionError, False)),
+)
+@mock.patch("mozphab.commands.reorganise.logger")
+def test_force_hint(m_logger, error, hinted):
+    class Args(argparse.Namespace):
+        force = False
+        no_abandon_unconnected = False
+        no_hyperlinks = False
+        verbose = False
+        yes = False
+        no_abandon = False
+        start_rev = "start"
+        end_rev = "."
+
+    with mock.patch.object(reorganise, "reorganise_inner", side_effect=error("failed")):
+        with pytest.raises(error):
+            reorganise.reorganise(mock.MagicMock(), Args())
+
+    assert (
+        m_logger.warning.called == hinted
+    ), "`--force` should only be hinted at for a failure past selecting the stack."
+
+
 @mock.patch("mozphab.conduit.ConduitAPI.check")
 @mock.patch("mozphab.commands.reorganise.augment_commits_from_body")
 def test_commits_invalid(_augment, _check, git):

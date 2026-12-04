@@ -6,9 +6,12 @@ from __future__ import annotations
 
 from unittest import mock
 
+import pytest
+
+from mozphab.exceptions import StackSelectionError
 from mozphab.jujutsu import Jujutsu
 from mozphab.repository import RepositoryOptions, StackSelection
-from mozphab.subprocess_wrapper import check_call
+from mozphab.subprocess_wrapper import check_call, check_output_text
 
 from .conftest import git_out, jj_out, write_text
 
@@ -118,6 +121,75 @@ def test_amend_commits_keeps_jj_lines(jj_colocated_repo_path):
         "Bug 1 - second\n\nThe second body.\n",
         "WIP: Bug 1 - third\n\nThe third body.\n",
     ]
+
+
+def test_default_stack_one_log(jj_colocated_repo_path):
+    with mock.patch(
+        "mozphab.jujutsu.check_output_text", wraps=check_output_text
+    ) as m_check_output_text:
+        repo, commits = jj_stack(jj_colocated_repo_path)
+
+    logs = [
+        call.args[0]
+        for call in m_check_output_text.call_args_list
+        if call.args[0][1] == "log"
+    ]
+    assert len(logs) == 1, "The default stack should be loaded by one `jj log`."
+    assert [commit.title for commit in commits] == [
+        "Bug 1 - first",
+        "Bug 1 - second",
+        "Bug 1 - third",
+    ]
+
+
+def test_commit_stack_commit_without_author(jj_colocated_repo_path):
+    repo, _ = jj_stack(jj_colocated_repo_path)
+    jj_out(
+        *("new", "--config", "user.name=", "--config", "user.email=", "@-"),
+        *("--message", "Bug 1 - fourth"),
+    )
+    repo.select_stack(StackSelection())
+
+    commits = repo.commit_stack() or []
+
+    assert [commit.title for commit in commits][-4:] == [
+        "Bug 1 - first",
+        "Bug 1 - second",
+        "Bug 1 - third",
+        "Bug 1 - fourth",
+    ], "A commit without an author shouldn't break loading the stack."
+
+
+def test_untracked(jj_colocated_repo_path):
+    repo, _ = jj_stack(jj_colocated_repo_path)
+    assert repo.untracked() == [], "An empty working copy has nothing to report."
+
+    write_text(jj_colocated_repo_path / "changed.txt", "changed\n")
+    assert repo.untracked() == ["changed.txt"]
+
+    jj_out("describe", "--message", "Bug 1 - fourth")
+    assert repo.untracked() == [], "A described working copy is part of the stack."
+
+
+def test_default_stack_multiple_roots(jj_colocated_repo_path):
+    repo, commits = jj_stack(jj_colocated_repo_path)
+    jj_out("new", "root()", "--message", "Bug 1 - other root")
+    jj_out("new", "@", commits[-1].name, "--message", "Bug 1 - merge")
+    jj_out("new")
+
+    repo.select_stack(StackSelection())
+    with pytest.raises(StackSelectionError, match="Multiple mutable roots found"):
+        repo.commit_stack()
+
+
+def test_default_stack_multiple_heads(jj_colocated_repo_path):
+    repo, commits = jj_stack(jj_colocated_repo_path)
+    jj_out("new", "root()", "--message", "Bug 1 - other root")
+    jj_out("new", "@", commits[-1].name)
+
+    repo.select_stack(StackSelection(single=True))
+    with pytest.raises(StackSelectionError, match="Multiple mutable heads found"):
+        repo.commit_stack(single=True)
 
 
 def test_commit_stack_tree_hashes(jj_colocated_repo_path):

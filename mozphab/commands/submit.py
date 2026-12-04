@@ -23,7 +23,12 @@ from mozphab.commits import AiReviewState, Commit, MergeConflictDiffs
 from mozphab.conduit import ConduitAPIError, conduit, normalise_reviewer
 from mozphab.config import Config, config
 from mozphab.diff import Diff
-from mozphab.exceptions import CommandError, Error, NotFoundError
+from mozphab.exceptions import (
+    CommandError,
+    Error,
+    NotFoundError,
+    StackSelectionError,
+)
 from mozphab.helpers import (
     BLOCKING_REVIEWERS_RE,
     augment_commits_from_body,
@@ -1607,6 +1612,8 @@ def run_submit(
     repo.select_stack(options.stack)
     try:
         return _submit(repo, options, user_data)
+    except StackSelectionError:
+        raise
     except Exception as e:
         # Check if the `fallback` flag was set and print a warning message.
         if options.fallback:

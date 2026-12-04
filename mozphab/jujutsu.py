@@ -6,6 +6,7 @@ import re
 import sys
 import uuid
 from collections.abc import Iterator
+from dataclasses import dataclass, fields
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -15,7 +16,7 @@ from mozphab import environment
 
 from .commits import Commit
 from .diff import Diff
-from .exceptions import CommandError, Error
+from .exceptions import CommandError, Error, StackSelectionError
 from .git import Git
 from .helpers import (
     format_as_git_patch,
@@ -44,6 +45,43 @@ from .vcs import Vcs
 
 JJ_DESCRIBE_EDITOR = str(Path(__file__).with_name("jj_describe_editor.py"))
 
+# The ends of the current stack of mutable changes.
+STACK_ROOTS = 'roots(immutable()..@- | present(@ ~ description(exact:"")))'
+STACK_HEADS = 'heads(immutable()..@- | present(@ ~ description(exact:"")))'
+
+
+def contained_in_template(revset: str) -> str:
+    """Return the template telling whether a commit is in `revset`."""
+    quoted = revset.replace("\\", "\\\\").replace('"', '\\"')
+    return f'self.contained_in("{quoted}")'
+
+
+IN_STACK_ROOTS = contained_in_template(STACK_ROOTS)
+IN_STACK_HEADS = contained_in_template(STACK_HEADS)
+
+
+def multiple_stack_ends_error(kind: str, revset: str) -> StackSelectionError:
+    """Return the error for a stack with more than one of its `kind` of ends."""
+    return StackSelectionError(
+        f"Multiple mutable {kind} found (revset `{revset}`), unable to continue"
+    )
+
+
+@dataclass(frozen=True)
+class LogEntry:
+    """What `Jujutsu.commit_stack` asks `jj log` about a commit, one field per line."""
+
+    author_date: str
+    author_name: str
+    author_email: str
+    parents: str
+    change_id: str
+    commit_id: str
+    conflict: str
+    is_head: str
+    is_root: str
+    description: str
+
 
 class Jujutsu(Repository):
     # 0.36.0 is required for `jj rebase --onto`, used by `rebase_node`.
@@ -51,6 +89,10 @@ class Jujutsu(Repository):
 
     # `amend_commit` only uses the change ID, and leaves `Commit.node` alone.
     defers_amends = True
+
+    # Whether `select_stack` left the ends of the default stack for `commit_stack`
+    # to check.
+    is_default_stack = False
 
     @classmethod
     def is_repo(cls, path: str) -> bool:
@@ -168,14 +210,30 @@ class Jujutsu(Repository):
         self.__validate_email()
 
     def select_stack(self, selection: StackSelection):
-        """Set the revset from `selection`, leaving it unset if there's no stack."""
+        """Set the revset from `selection`.
+
+        The ends of the default stack are left as revsets, for `commit_stack` to
+        resolve and check with the `jj log` that loads the commits. Any other
+        selection leaves the revset unset if there's no stack.
+        """
+        self.is_default_stack = (
+            selection.start_rev == environment.DEFAULT_START_REV
+            and (selection.single or selection.end_rev == environment.DEFAULT_END_REV)
+        )
+        if self.is_default_stack:
+            self.revset = (
+                STACK_HEADS if selection.single else STACK_ROOTS,
+                STACK_HEADS,
+            )
+            return
+
         if selection.start_rev != environment.DEFAULT_START_REV:
             start_rev = selection.start_rev
         else:
             start_rev = (
-                self.__get_last_stack_change()
+                self._get_stack_end("heads", STACK_HEADS)
                 if selection.single
-                else self.__get_first_stack_change()
+                else self._get_stack_end("roots", STACK_ROOTS)
             )
         if not start_rev:
             return
@@ -185,7 +243,7 @@ class Jujutsu(Repository):
         elif selection.end_rev != environment.DEFAULT_END_REV:
             end_rev = selection.end_rev
         else:
-            end_rev = self.__get_last_stack_change()
+            end_rev = self._get_stack_end("heads", STACK_HEADS)
         if not end_rev:
             return
 
@@ -201,52 +259,70 @@ class Jujutsu(Repository):
             return None
 
         boundary = "--%s--\n" % uuid.uuid4().hex
+        # The template has an element for each field of `LogEntry`.
         log = self.__cli_log_text(
             use_reversed=True,
             template="".join(
                 [
                     "separate('\n', ",
                     "author.timestamp().utc().format('%FT%T%:z'), ",
-                    "author.name(), ",
-                    "author.email(), ",
+                    # `separate` leaves out the empty elements, and a commit can
+                    # have neither a name nor an email.
+                    "author.name() ++ '\n' ++ author.email(), ",
                     "self.parents().map(|c| c.commit_id().short()).join(' '), ",
                     "change_id.short(), ",
                     "commit_id, ",
                     "conflict, ",
+                    f"{IN_STACK_HEADS}, ",
+                    f"{IN_STACK_ROOTS}, ",
                     "description, ",
                     f'"{boundary}"',
                     ")",
                 ]
             ),
-            revset="({})::({})".format(self.revset[0], self.revset[1]),
+            revset=f"({self.revset[0]})::({self.revset[1]})",
             strip=False,
         )[: -len(boundary)]
-        changes = log.split(boundary)
 
-        commits = []
-        first_commit_id = None
-        for log_line in changes:
+        entries = []
+        for log_line in log.split(boundary):
             if not log_line:
                 continue  # TODO: Why would we need this? This seems suspicious.
 
-            (
-                author_date,
-                author_name,
-                author_email,
-                parents,
-                change_id,
-                commit_id,
-                is_conflicted,
-                desc,
-            ) = log_line.split("\n", 7)
-            desc = desc.splitlines()
+            entries.append(LogEntry(*log_line.split("\n", len(fields(LogEntry)) - 1)))
+
+        if self.is_default_stack:
+            heads = sum(
+                Jujutsu.__parse_log_bool("stack heads template segment", entry.is_head)
+                for entry in entries
+            )
+            if heads > 1:
+                raise multiple_stack_ends_error("heads", STACK_HEADS)
+
+            roots = sum(
+                Jujutsu.__parse_log_bool("stack roots template segment", entry.is_root)
+                for entry in entries
+            )
+            if roots > 1:
+                raise multiple_stack_ends_error("roots", STACK_ROOTS)
+
+        commits = []
+        first_commit_id = None
+        for entry in entries:
+            author_date = entry.author_date
+            author_name = entry.author_name
+            author_email = entry.author_email
+            change_id = entry.change_id
+            commit_id = entry.commit_id
+            is_conflicted = entry.conflict
+            desc = entry.description.splitlines()
             if not desc:
                 raise Error(
                     f"Change {change_id} has no description set, unable to continue. "
                     f"Run `jj describe -r {change_id}` and provide a commit message."
                 )
 
-            parents = parents.split(" ")
+            parents = entry.parents.split(" ")
             if first_commit_id != commit_id and len(parents) > 1:
                 raise Error(
                     f"Multiple parents found for change {change_id}, unable to continue"
@@ -298,20 +374,11 @@ class Jujutsu(Repository):
         pass
 
     def untracked(self) -> list[str]:
-        is_working_copy_descriptionless_but_changed = self.__cli_log_text(
-            revset="@",
-            template="self.description().len() == 0 && !self.empty()",
+        # The files of the working copy, if it is descriptionless but changed.
+        return self.__cli_log(
+            revset='@ & description(exact:"") & ~empty()',
+            template='self.diff().files().map(|f| f.path()).join("\n")',
         )
-        is_working_copy_descriptionless_but_changed = Jujutsu.__parse_log_bool(
-            "check for descriptionless-but-changed working copy",
-            is_working_copy_descriptionless_but_changed,
-        )
-        if is_working_copy_descriptionless_but_changed:
-            return self.__cli_log(
-                revset="@",
-                template='self.diff().files().map(|f| f.path()).join("\n")',
-            )
-        return []
 
     def get_diff(self, commit: Commit, less_context: bool = False) -> Diff:
         """Create a Diff object with changes."""
@@ -680,35 +747,21 @@ class Jujutsu(Repository):
                 # <https://github.com/martinvonz/jj/issues/4170>
             )
 
-    def __get_last_stack_change(self) -> str | None:
-        """Gets the last of the current stack of mutable changes, but _only_ if there's one."""
+    def _get_stack_end(self, kind: str, revset: str) -> str | None:
+        """Gets the first or the last of the current stack of mutable changes, but _only_ if there's one.
+
+        `revset` is `STACK_ROOTS` for the first or `STACK_HEADS` for the last, and
+        `kind` names them in the error.
+        """
         # TODO: Should we do something different when `config.git_remote` or
         # `options.upstream` are specified? Compare with `remotes` checks in Git impl.
 
-        revset = 'heads(immutable()..@- | present(@ ~ description(exact:"")))'
-        mutable_roots = self.__cli_log(template='change_id ++ "\\n"', revset=revset)
-        if not mutable_roots:
+        changes = self.__cli_log(template='change_id ++ "\\n"', revset=revset)
+        if not changes:
             return None
-        elif len(mutable_roots) > 1:
-            raise Error(
-                f"Multiple mutable heads found (revset `{revset}`), unable to continue"
-            )
-        return mutable_roots[0]
-
-    def __get_first_stack_change(self) -> str | None:
-        """Gets the first of the current stack of mutable changes, but _only_ if there's one."""
-        # TODO: Should we do something different when `config.git_remote` or
-        # `options.upstream` are specified? Compare with `remotes` checks in Git impl.
-
-        revset = 'roots(immutable()..@- | present(@ ~ description(exact:"")))'
-        mutable_roots = self.__cli_log(template='change_id ++ "\\n"', revset=revset)
-        if not mutable_roots:
-            return None
-        elif len(mutable_roots) > 1:
-            raise Error(
-                f"Multiple mutable roots found (revset `{revset}`), unable to continue"
-            )
-        return mutable_roots[0]
+        elif len(changes) > 1:
+            raise multiple_stack_ends_error(kind, revset)
+        return changes[0]
 
     def __patch_paths(self, patch_file: str) -> list[str]:
         """Return every path `patch_file` touches, relative to the repository root.
