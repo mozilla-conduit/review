@@ -9,7 +9,8 @@ import concurrent.futures
 import logging
 import textwrap
 import time
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -1227,6 +1228,135 @@ def _prepare_diffs(
     return diffs
 
 
+def amend_or_log_urls(repo: Repository, amended: list[Commit], commits: list[Commit]):
+    """Amend the `amended` commits of the stack together.
+
+    The URL of each revision is logged if that fails.
+    """
+    if not amended:
+        return
+
+    try:
+        with wait_message("Updating commits.."):
+            repo.amend_commits(amended, commits)
+    except (Exception, KeyboardInterrupt):
+        # A commit without the URL of its revision would create another
+        # revision the next time it is submitted.
+        logger.error(
+            "Failed to update the commits. Add these lines to their "
+            "descriptions before submitting them again:\n%s",
+            "\n".join(
+                f"{commit.name}: Differential Revision: "
+                f"{repo.phab_url}/D{commit.rev_id}"
+                for commit in amended
+            ),
+        )
+        raise
+
+
+@contextmanager
+def deferred_amends(repo: Repository, commits: list[Commit]) -> Generator[list[Commit]]:
+    """Amend together, once the block is over, the commits that it adds to the list.
+
+    For a VCS that defers its amends.
+    """
+    amended: list[Commit] = []
+    try:
+        yield amended
+    except (Exception, KeyboardInterrupt):
+        # The commits submitted before the failure are still amended, so that
+        # submitting again updates their revisions rather than creating new
+        # ones. That includes a Ctrl-C, after which the VCS still runs. The
+        # failure stays the error to report, unless another Ctrl-C interrupts
+        # the amend.
+        with suppress(Exception):
+            amend_or_log_urls(repo, amended, commits)
+        raise
+
+    amend_or_log_urls(repo, amended, commits)
+
+
+def submit_revision(
+    repo: Repository,
+    commits: list[Commit],
+    plan: CommitPlan,
+    diff: Diff,
+    options: SubmitOptions,
+    first_public_parent: str | None,
+    avoid_local_changes: bool,
+    deferred_amends: list[Commit],
+):
+    """Create or update the revision of a commit, then add its URL to the commit.
+
+    The commit is added to `deferred_amends` rather than amended, with a VCS
+    that defers its amends.
+    """
+    commit = commits[plan.index]
+
+    # Let the user know something's happening.
+    if plan.is_update:
+        logger.info("\nUpdating revision D%s:", commit.rev_id)
+    else:
+        logger.info("\nCreating new revision:")
+
+    logger.info("%s %s", commit.name, commit.revision_title())
+
+    telemetry().submission.files_count.add(len(diff.changes))
+
+    if plan.is_update:
+        with wait_message("Updating revision..."):
+            try:
+                rev = conduit.update_revision(
+                    commit,
+                    diff_phid=diff.phid,
+                    comment=options.message,
+                )
+            except Error as e:
+                # Name the revision, as Phabricator's error message
+                # doesn't mention it.
+                raise Error(f"D{commit.rev_id}: {e}") from e
+    else:
+        rev = create_new_revision(
+            commit,
+            diff,
+            parent_rev_phid=(
+                commits[plan.parent_index].rev_phid
+                if plan.parent_index is not None
+                else None
+            ),
+        )
+
+    # Set revision ID and PHID from the Conduit API response.
+    commit.rev_id = rev["object"]["id"]
+    commit.rev_phid = rev["object"]["phid"]
+
+    revision_url = "%s/D%s" % (repo.phab_url, commit.rev_id)
+
+    # Append/replace div rev url to/in commit description.
+    body = amend_revision_url(commit.body, revision_url)
+
+    # Amend the commit if required.
+    # As commit rewriting can be expensive we avoid it in some circumstances, such
+    # as pre-pending "WIP: " to commits submitted as WIP to Phabricator.
+    if commit.title_preview != commit.title or body != commit.body:
+        commit.title = commit.title_preview
+        commit.body = body
+
+        if not avoid_local_changes:
+            if repo.defers_amends:
+                deferred_amends.append(commit)
+            else:
+                with wait_message("Updating commit.."):
+                    repo.amend_commit(commit, commits)
+
+    # Diff property has to be set after potential SHA1 change, which only
+    # happens with a VCS that doesn't defer its amends.
+    if diff:
+        with wait_message("Setting diff metadata..."):
+            message = commit.build_arc_commit_message()
+            conduit.set_diff_property(diff.id, commit, message, first_public_parent)
+
+
 def _submit(
     repo: Repository, options: SubmitOptions, user_data: UserData
 ) -> list[Commit]:
@@ -1398,72 +1528,21 @@ def _submit(
     # after all revisions have been created/updated.
     ai_review_commits: list[Commit] = []
 
-    for plan in plans:
-        commit = commits[plan.index]
-
-        # Let the user know something's happening.
-        if plan.is_update:
-            logger.info("\nUpdating revision D%s:", commit.rev_id)
-        else:
-            logger.info("\nCreating new revision:")
-
-        logger.info("%s %s", commit.name, commit.revision_title())
-
-        # Diff was prepared up front in parallel; just consume it here.
-        diff = prepared_diffs[plan.index]
-        telemetry().submission.files_count.add(len(diff.changes))
-
-        if plan.is_update:
-            with wait_message("Updating revision..."):
-                try:
-                    rev = conduit.update_revision(
-                        commit,
-                        diff_phid=diff.phid,
-                        comment=options.message,
-                    )
-                except Error as e:
-                    # Name the revision, as Phabricator's error message
-                    # doesn't mention it.
-                    raise Error(f"D{commit.rev_id}: {e}") from e
-        else:
-            rev = create_new_revision(
-                commit,
-                diff,
-                parent_rev_phid=(
-                    commits[plan.parent_index].rev_phid
-                    if plan.parent_index is not None
-                    else None
-                ),
+    with deferred_amends(repo, commits) as amended:
+        for plan in plans:
+            submit_revision(
+                repo,
+                commits,
+                plan,
+                # Diff was prepared up front in parallel; just consume it here.
+                prepared_diffs[plan.index],
+                options,
+                first_public_parent,
+                avoid_local_changes,
+                amended,
             )
-
-        # Set revision ID and PHID from the Conduit API response.
-        commit.rev_id = rev["object"]["id"]
-        commit.rev_phid = rev["object"]["phid"]
-
-        if plan.request_ai_review:
-            ai_review_commits.append(commit)
-
-        revision_url = "%s/D%s" % (repo.phab_url, commit.rev_id)
-
-        # Append/replace div rev url to/in commit description.
-        body = amend_revision_url(commit.body, revision_url)
-
-        # Amend the commit if required.
-        # As commit rewriting can be expensive we avoid it in some circumstances, such
-        # as pre-pending "WIP: " to commits submitted as WIP to Phabricator.
-        if commit.title_preview != commit.title or body != commit.body:
-            commit.title = commit.title_preview
-            commit.body = body
-
-            if not avoid_local_changes:
-                with wait_message("Updating commit.."):
-                    repo.amend_commit(commit, commits)
-
-        # Diff property has to be set after potential SHA1 change.
-        if diff:
-            with wait_message("Setting diff metadata..."):
-                message = commit.build_arc_commit_message()
-                conduit.set_diff_property(diff.id, commit, message, first_public_parent)
+            if plan.request_ai_review:
+                ai_review_commits.append(commits[plan.index])
 
     # AI review only needs commit.rev_id (set inside the loop above), so
     # the requests have no ordering dependency. Threading lives in

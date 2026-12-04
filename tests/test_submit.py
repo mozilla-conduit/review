@@ -1559,6 +1559,7 @@ def m_conduit():
 def m_repo():
     with mock.patch("mozphab.commands.submit.Repository") as m:
         m.phab_url = "http://example.test"
+        m.defers_amends = False
         diff = mock.MagicMock(phid="PHID-DIFF-1", id="1", changes={})
         m.get_diffs.side_effect = lambda commits, less_context: [diff] * len(commits)
         m.check_vcs.return_value = None
@@ -1668,6 +1669,90 @@ def test_update_revision_error_names_revision(
         submit._submit(m_repo, submit_options(), UserData())
 
     assert str(e.value) == f"D314841: Phabricator Error: {validation_error}"
+
+
+def test_deferred_amends(m_conduit, m_repo, m_validate, m_logger, m_config):
+    """A VCS deferring its amends gets every commit to amend at once."""
+    m_repo.defers_amends = True
+    commits = [commit(bug_id="1", title="A"), commit(bug_id="1", title="B")]
+    m_repo.commit_stack.return_value = commits
+
+    submit._submit(m_repo, submit_options(), UserData())
+
+    m_repo.amend_commit.assert_not_called()
+    m_repo.amend_commits.assert_called_once_with(commits, commits)
+
+
+def test_deferred_amends_after_failure(
+    m_conduit, m_repo, m_validate, m_logger, m_config
+):
+    """The commits submitted before a failure are still amended."""
+    m_repo.defers_amends = True
+    commits = [commit(bug_id="1", title="A"), commit(bug_id="1", title="B")]
+    m_repo.commit_stack.return_value = commits
+    m_conduit.create_revision.side_effect = [
+        {"object": {"id": "123", "phid": "PHID-DREV-123"}},
+        ConduitAPIError("failed"),
+    ]
+
+    with pytest.raises(exceptions.Error, match="failed"):
+        submit._submit(m_repo, submit_options(), UserData())
+
+    m_repo.amend_commits.assert_called_once_with(commits[:1], commits)
+
+
+@pytest.mark.parametrize(
+    "failure, amended", ((KeyboardInterrupt, True), (SystemExit, False))
+)
+def test_deferred_amends_after_interrupt(
+    m_conduit, m_repo, m_validate, m_logger, m_config, failure, amended
+):
+    """The commits submitted before a Ctrl-C are amended, but not before an exit."""
+    m_repo.defers_amends = True
+    commits = [commit(bug_id="1", title="A"), commit(bug_id="1", title="B")]
+    m_repo.commit_stack.return_value = commits
+    m_conduit.create_revision.side_effect = [
+        {"object": {"id": "123", "phid": "PHID-DREV-123"}},
+        failure(),
+    ]
+
+    with pytest.raises(failure):
+        submit._submit(m_repo, submit_options(), UserData())
+
+    assert m_repo.amend_commits.called == amended
+
+
+def test_deferred_amends_failing(m_conduit, m_repo, m_validate, m_logger, m_config):
+    """A failed amend names the revision each commit was left without."""
+    m_repo.defers_amends = True
+    m_repo.amend_commits.side_effect = CommandError("amend failed")
+    m_repo.commit_stack.return_value = [commit(bug_id="1", title="A")]
+
+    with pytest.raises(CommandError, match="amend failed"):
+        submit._submit(m_repo, submit_options(), UserData())
+
+    assert m_logger.error.call_args.args[-1].endswith(
+        "Differential Revision: http://example.test/D123"
+    )
+
+
+def test_deferred_amends_failing_after_failure(
+    m_conduit, m_repo, m_validate, m_logger, m_config
+):
+    """A failed submission stays the error to report when the amend fails too."""
+    m_repo.defers_amends = True
+    m_repo.amend_commits.side_effect = CommandError("amend failed")
+    m_repo.commit_stack.return_value = [
+        commit(bug_id="1", title="A"),
+        commit(bug_id="1", title="B"),
+    ]
+    m_conduit.create_revision.side_effect = [
+        {"object": {"id": "123", "phid": "PHID-DREV-123"}},
+        ConduitAPIError("create failed"),
+    ]
+
+    with pytest.raises(exceptions.Error, match="create failed"):
+        submit._submit(m_repo, submit_options(), UserData())
 
 
 def test_ai_review_not_called_without_flag(

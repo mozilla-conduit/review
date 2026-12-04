@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 import os
 import re
+import sys
 import uuid
 from collections.abc import Iterator
 from datetime import datetime, timezone
@@ -40,10 +42,15 @@ from .subprocess_wrapper import (
 )
 from .vcs import Vcs
 
+JJ_DESCRIBE_EDITOR = str(Path(__file__).with_name("jj_describe_editor.py"))
+
 
 class Jujutsu(Repository):
     # 0.36.0 is required for `jj rebase --onto`, used by `rebase_node`.
     MIN_VERSION = Version("0.36.0")
+
+    # `amend_commit` only uses the change ID, and leaves `Commit.node` alone.
+    defers_amends = True
 
     @classmethod
     def is_repo(cls, path: str) -> bool:
@@ -345,13 +352,44 @@ class Jujutsu(Repository):
         #     return
 
         change_id = commit.name
-        # TODO: It would be nice to open an issue to drive amending in bulk, rather than
-        # `describe`-ing and rebasing all descendants with each change (potentially); `jj describe`
-        # on multiple commits can edit the message for _all_ changes in the stack in one go, if we
-        # need it.
         with temporary_file(updated_message) as message_path:
             with open(message_path) as message_file:
                 check_call(["jj", "describe", change_id, "--stdin"], stdin=message_file)
+
+    def amend_commits(self, amended: list[Commit], commits: list[Commit]):
+        """Amend the commits with their updated messages, in a single `jj describe`.
+
+        `jj describe` only takes a different message for each commit from its
+        editor, so `jj_describe_editor.py` stands in for it. The commits are
+        amended one at a time if that fails, or if `jj` would alter a message.
+        """
+        messages = {commit.node: commit.message for commit in amended}
+        # `jj describe` removes the lines starting with `JJ:` from the editor's file.
+        altered = any(
+            line.startswith("JJ:")
+            for message in messages.values()
+            for line in message.splitlines()
+        )
+        if len(amended) > 1 and not altered:
+            with temporary_file(json.dumps(messages)) as messages_path:
+                editor = [sys.executable, JJ_DESCRIBE_EDITOR, messages_path]
+                try:
+                    check_call(
+                        [
+                            "jj",
+                            "describe",
+                            "--config",
+                            f"ui.editor={json.dumps(editor)}",
+                            *(commit.name for commit in amended),
+                        ]
+                    )
+                    return
+                except CommandError:
+                    logger.warning(
+                        "Failed to update the commits together, updating each of them."
+                    )
+
+        super().amend_commits(amended, commits)
 
     def finalize(self, commits: list[Commit]):
         pass

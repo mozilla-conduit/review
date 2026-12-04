@@ -8,8 +8,116 @@ from unittest import mock
 
 from mozphab.jujutsu import Jujutsu
 from mozphab.repository import RepositoryOptions, StackSelection
+from mozphab.subprocess_wrapper import check_call
 
 from .conftest import git_out, jj_out, write_text
+
+
+def jj_stack(path) -> tuple[Jujutsu, list]:
+    """Commit three files to the Jujutsu repository at `path`, returning the stack."""
+    jj_out("config", "set", "--repo", "user.name", "Developer")
+    jj_out("config", "set", "--repo", "user.email", "developer@mozilla.com")
+    for name in ("first", "second", "third"):
+        write_text(path / f"{name}.txt", f"{name}\n")
+        jj_out("commit", "--message", f"Bug 1 - {name}\n\nThe {name} body.")
+
+    repo = Jujutsu(str(path))
+    repo.select_stack(StackSelection())
+    return repo, (repo.commit_stack() or [])[-3:]
+
+
+def jj_descriptions() -> list[str]:
+    """Return the description of the last three commits of the stack."""
+    log = jj_out(
+        "log",
+        "--no-graph",
+        "--reversed",
+        "--revisions",
+        "@---::@-",
+        "--template",
+        'description ++ "\\0"',
+    )
+    return log.split("\0")[:-1]
+
+
+def test_amend_commits(jj_colocated_repo_path):
+    repo, (first, second, third) = jj_stack(jj_colocated_repo_path)
+    first.body = "The first body.\n\nDifferential Revision: http://example.test/D1"
+    third.title = "WIP: Bug 1 - third"
+
+    with mock.patch("mozphab.jujutsu.check_call", wraps=check_call) as m_check_call:
+        repo.amend_commits([first, third], [first, second, third])
+
+    assert (
+        m_check_call.call_count == 1
+    ), "The commits should be amended by one `jj describe`."
+    assert jj_descriptions() == [
+        "Bug 1 - first\n\nThe first body.\n\n"
+        "Differential Revision: http://example.test/D1\n",
+        "Bug 1 - second\n\nThe second body.\n",
+        "WIP: Bug 1 - third\n\nThe third body.\n",
+    ]
+
+
+def test_amend_commits_trailers(jj_colocated_repo_path):
+    repo, (first, second, third) = jj_stack(jj_colocated_repo_path)
+    trailer = "Signed-off-by: Developer <developer@mozilla.com>"
+    jj_out("config", "set", "--repo", "templates.commit_trailers", f"'\"{trailer}\"'")
+    first.body = "The first body.\n\nDifferential Revision: http://example.test/D1"
+    second.body = "The second body.\n\nDifferential Revision: http://example.test/D2"
+    third.body = "The third body.\n\nTested-by: Tester <tester@mozilla.com>"
+
+    with mock.patch("mozphab.jujutsu.check_call", wraps=check_call) as m_check_call:
+        repo.amend_commits([first, third], [first, second, third])
+    assert m_check_call.call_count == 1
+    repo.amend_commit(second, [first, second, third])
+
+    assert jj_descriptions() == [
+        "Bug 1 - first\n\nThe first body.\n\n"
+        f"Differential Revision: http://example.test/D1\n\n{trailer}\n",
+        "Bug 1 - second\n\nThe second body.\n\n"
+        f"Differential Revision: http://example.test/D2\n\n{trailer}\n",
+        "Bug 1 - third\n\nThe third body.\n\n"
+        f"Tested-by: Tester <tester@mozilla.com>\n{trailer}\n",
+    ], "One `jj describe` should add the trailers like `jj describe --stdin` does."
+
+
+def test_amend_commits_one_at_a_time(jj_colocated_repo_path):
+    repo, (first, second, third) = jj_stack(jj_colocated_repo_path)
+    first.title = "WIP: Bug 1 - first"
+    third.title = "WIP: Bug 1 - third"
+    # The editor fails when a commit `jj describe` lists has no message.
+    third.node = "0" * 40
+
+    with mock.patch("mozphab.jujutsu.check_call", wraps=check_call) as m_check_call:
+        repo.amend_commits([first, third], [first, second, third])
+
+    assert (
+        m_check_call.call_count == 3
+    ), "Each commit should be amended on its own after the failure."
+    assert jj_descriptions() == [
+        "WIP: Bug 1 - first\n\nThe first body.\n",
+        "Bug 1 - second\n\nThe second body.\n",
+        "WIP: Bug 1 - third\n\nThe third body.\n",
+    ]
+
+
+def test_amend_commits_keeps_jj_lines(jj_colocated_repo_path):
+    repo, (first, second, third) = jj_stack(jj_colocated_repo_path)
+    first.body = "JJ: not a comment"
+    third.title = "WIP: Bug 1 - third"
+
+    with mock.patch("mozphab.jujutsu.check_call", wraps=check_call) as m_check_call:
+        repo.amend_commits([first, third], [first, second, third])
+
+    assert (
+        m_check_call.call_count == 2
+    ), "Each commit should be amended on its own, for `jj` to keep the line."
+    assert jj_descriptions() == [
+        "Bug 1 - first\n\nJJ: not a comment\n",
+        "Bug 1 - second\n\nThe second body.\n",
+        "WIP: Bug 1 - third\n\nThe third body.\n",
+    ]
 
 
 def test_commit_stack_tree_hashes(jj_colocated_repo_path):

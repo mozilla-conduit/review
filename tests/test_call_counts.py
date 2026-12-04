@@ -238,6 +238,7 @@ def build_fake_repo() -> mock.MagicMock:
     repo.dot_path = "/fake/.git"
     repo.api_url = "https://phab.test/api/"
     repo.is_cinnabar_required = False
+    repo.defers_amends = False
     repo.untracked.return_value = []
     repo.check_vcs.return_value = None
     repo.before_submit.return_value = None

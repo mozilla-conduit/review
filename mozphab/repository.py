@@ -308,6 +308,11 @@ class Repository(object):
     # The local VCS, set by each backend.
     vcs: Vcs
 
+    # Whether `submit` amends the commits together with `amend_commits` once every
+    # revision is edited, rather than each of them with `amend_commit` as it goes.
+    # Only for a backend whose `Commit.node` values don't change when amending.
+    defers_amends = False
+
     def __init__(
         self,
         path: str,
@@ -502,6 +507,11 @@ class Repository(object):
 
     def amend_commit(self, commit: Commit, commits: list[Commit]):
         """Amend commit description from `title` and `desc` fields"""
+
+    def amend_commits(self, amended: list[Commit], commits: list[Commit]):
+        """Amend the description of each of the `amended` commits of the stack."""
+        for commit in amended:
+            self.amend_commit(commit, commits)
 
     def is_descendant(self, node: str) -> bool:
         """Return `True` if the repository revset is descendant from `node`."""
