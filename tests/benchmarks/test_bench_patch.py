@@ -25,6 +25,7 @@ from unittest import mock
 import pytest
 
 from mozphab import mozphab
+from tests.conftest import git_out
 
 call_conduit = mock.Mock()
 
@@ -103,8 +104,6 @@ def make_patch_raw_dispatcher() -> Callable[..., Any]:
 
 def reset_repo_to_init(git_repo_path: Path, init_sha: str) -> None:
     """Reset HEAD and the working tree to `init_sha` for a fresh iteration."""
-    from tests.conftest import git_out
-
     git_out("reset", "--hard", init_sha)
     git_out("clean", "-fdx", "--", ".")
 

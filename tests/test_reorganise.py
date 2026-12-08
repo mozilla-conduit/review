@@ -1126,8 +1126,6 @@ class TestReorganiseParser:
 
     def test_add_parser(self):
         """Test that the parser is configured correctly for the --force flag."""
-        import argparse
-
         # Create a parent parser to add our command to
         parent_parser = argparse.ArgumentParser()
         subparsers = parent_parser.add_subparsers()

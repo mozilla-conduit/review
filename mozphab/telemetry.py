@@ -69,7 +69,8 @@ class Telemetry:
             metric="Glean",
             operation="initialize",
         ):
-            import glean
+            # Import inside the marker so the profile records Glean's import time.
+            import glean  # noqa: PLC0415
 
             logging.getLogger("glean").setLevel(logging.DEBUG)
             logger.debug("Initializing Glean...")

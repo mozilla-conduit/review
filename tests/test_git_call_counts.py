@@ -28,6 +28,7 @@ from unittest import mock
 import pytest
 
 from mozphab import gitcommand, mozphab
+from tests.conftest import git_out
 
 # Module-level `call_conduit` so `in_process` (from `tests/conftest.py`)
 # wires it up as `ConduitAPI.call`. Each test re-primes
@@ -213,8 +214,6 @@ def test_submit_create_git_call_count(
     init_sha: str,
     git_call_counter: Counter,
 ) -> None:
-    from tests.conftest import git_out
-
     (git_repo_path / "X").write_text("hello\nworld\n")
     git_out("add", ".")
     git_out("commit", "-m", "Bug 1 - count test r?alice")

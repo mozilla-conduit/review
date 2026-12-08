@@ -32,6 +32,7 @@ from unittest import mock
 import pytest
 
 from mozphab import mozphab
+from tests.conftest import git_out
 
 # `in_process` reads `call_conduit` from the test module and binds it as
 # `ConduitAPI.call`. A Mock with a function-based `side_effect`
@@ -82,8 +83,6 @@ def reset_repo_to_init(git_repo_path: Path, init_sha: str) -> None:
     state. Instrumentation mode runs once, so this is effectively a
     no-op there.
     """
-    from tests.conftest import git_out
-
     git_out("reset", "--hard", init_sha)
     git_out("clean", "-fdx", "--", ".")
 
@@ -93,8 +92,6 @@ def test_bench_submit_create(
     in_process: None, git_repo_path: Path, init_sha: str
 ) -> None:
     """Benchmark `moz-phab submit` for a single new commit."""
-    from tests.conftest import git_out
-
     reset_repo_to_init(git_repo_path, init_sha)
 
     (git_repo_path / "X").write_text("hello\nworld\n")

@@ -252,7 +252,7 @@ def pip_upgrade():
     # If moz-phab was installed with --user, we need to pass it to pip
     # Create "install" setuptools command with --user to find the scripts_path
     # Importing `setuptools` is slow, and only an upgrade needs it.
-    from setuptools import Distribution
+    from setuptools import Distribution  # noqa: PLC0415
 
     d = Distribution()
     d.parse_config_files()
