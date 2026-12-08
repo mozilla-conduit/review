@@ -12,21 +12,21 @@ from mozphab.commits import Commit
 
 class CommitParsing(unittest.TestCase):
     def assertParsed(self, result, parsed):
-        self.assertEqual({"request": result[0], "granted": result[1]}, parsed)
+        assert {"request": result[0], "granted": result[1]} == parsed
 
     def test_bug_id(self):
         parse = helpers.parse_bugs
 
-        self.assertEqual(parse("bug 1"), ["1"])
-        self.assertEqual(parse("bug 123456"), ["123456"])
-        self.assertEqual(parse("testb=1234x"), [])
-        self.assertEqual(parse("ab4665521e2f"), [])
-        self.assertEqual(parse("Aug 2008"), [])
-        self.assertEqual(parse("GECKO_191a2_20080815_RELBRANCH"), [])
-        self.assertEqual(parse("12345 is a bug"), [])
-        self.assertEqual(parse(" bug   123456 whitespace!"), ["123456"])
-        self.assertEqual(parse("bug 1 and bug 2"), ["1", "2"])
-        self.assertEqual(parse("BUG 1 helper_bug2.html"), ["1", "2"])
+        assert parse("bug 1") == ["1"]
+        assert parse("bug 123456") == ["123456"]
+        assert parse("testb=1234x") == []
+        assert parse("ab4665521e2f") == []
+        assert parse("Aug 2008") == []
+        assert parse("GECKO_191a2_20080815_RELBRANCH") == []
+        assert parse("12345 is a bug") == []
+        assert parse(" bug   123456 whitespace!") == ["123456"]
+        assert parse("bug 1 and bug 2") == ["1", "2"]
+        assert parse("BUG 1 helper_bug2.html") == ["1", "2"]
 
     def test_reviewers(self):
         parse = helpers.parse_reviewers
@@ -207,62 +207,58 @@ class CommitParsing(unittest.TestCase):
             submit.morph_blocking_reviewers(commits)
             return commits[0].title
 
-        self.assertEqual("stuff", morph("stuff"))
-        self.assertEqual("stuff; r=romulus!", morph("stuff; r!romulus"))
-        self.assertEqual(
-            "stuff; r=romulus!, r=remus!", morph("stuff; r!romulus, r!remus")
-        )
-        self.assertEqual("stuff; r=romulus!,remus!", morph("stuff; r!romulus,remus"))
-        self.assertEqual(
-            "stuff; r=romulus!, r=remus", morph("stuff; r!romulus, r=remus")
-        )
-        self.assertEqual("stuff; r=romulus!", morph("stuff; r!romulus!"))
-        self.assertEqual("stuff; r=romulus!", morph("stuff; r=romulus!"))
-        self.assertEqual("stuff; r=romulus!.", morph("stuff; r!romulus."))
+        assert "stuff" == morph("stuff")
+        assert "stuff; r=romulus!" == morph("stuff; r!romulus")
+        assert "stuff; r=romulus!, r=remus!" == morph("stuff; r!romulus, r!remus")
+        assert "stuff; r=romulus!,remus!" == morph("stuff; r!romulus,remus")
+        assert "stuff; r=romulus!, r=remus" == morph("stuff; r!romulus, r=remus")
+        assert "stuff; r=romulus!" == morph("stuff; r!romulus!")
+        assert "stuff; r=romulus!" == morph("stuff; r=romulus!")
+        assert "stuff; r=romulus!." == morph("stuff; r!romulus.")
 
-        self.assertEqual("stuff; r=a!,a.b!", morph("stuff; r!a,a.b"))
-        self.assertEqual("stuff; r=a!, r=a.b", morph("stuff; r!a, r=a.b"))
-        self.assertEqual("stuff; r=a.b!", morph("stuff; r!a.b!"))
-        self.assertEqual("stuff; r=a.b!", morph("stuff; r=a.b!"))
-        self.assertEqual("stuff; r=a.b!.", morph("stuff; r!a.b."))
+        assert "stuff; r=a!,a.b!" == morph("stuff; r!a,a.b")
+        assert "stuff; r=a!, r=a.b" == morph("stuff; r!a, r=a.b")
+        assert "stuff; r=a.b!" == morph("stuff; r!a.b!")
+        assert "stuff; r=a.b!" == morph("stuff; r=a.b!")
+        assert "stuff; r=a.b!." == morph("stuff; r!a.b.")
 
     def test_arc_diff_rev(self):
         parse = helpers.parse_arc_diff_rev
 
-        self.assertEqual(1, parse("Differential Revision: https://example.com/D1"))
-        self.assertEqual(22, parse("Differential Revision: https://example.com/D22"))
-        self.assertEqual(1, parse("Differential Revision:https://example.com/D1"))
-        self.assertEqual(1, parse("Differential Revision:   https://example.com/D1"))
-        self.assertEqual(22, parse("   Differential Revision: https://example.com/D22"))
-        self.assertEqual(1, parse("Differential Revision: https://example.com/D1  "))
-        self.assertEqual(1, parse("\n  Differential Revision: https://example.com/D1"))
-        self.assertEqual(1, parse("Differential Revision: https://example.com/D1\n"))
-        self.assertIsNone(parse("Differential Revision: https://example.com/D1 1"))
-        self.assertEqual(1, parse("Differential Revision: http://example.com/D1"))
-        self.assertIsNone(parse("\n  Differential Revision: http://example.com/Q1"))
+        assert 1 == parse("Differential Revision: https://example.com/D1")
+        assert 22 == parse("Differential Revision: https://example.com/D22")
+        assert 1 == parse("Differential Revision:https://example.com/D1")
+        assert 1 == parse("Differential Revision:   https://example.com/D1")
+        assert 22 == parse("   Differential Revision: https://example.com/D22")
+        assert 1 == parse("Differential Revision: https://example.com/D1  ")
+        assert 1 == parse("\n  Differential Revision: https://example.com/D1")
+        assert 1 == parse("Differential Revision: https://example.com/D1\n")
+        assert parse("Differential Revision: https://example.com/D1 1") is None
+        assert 1 == parse("Differential Revision: http://example.com/D1")
+        assert parse("\n  Differential Revision: http://example.com/Q1") is None
 
     def test_arc_reject(self):
         reject = helpers.has_arc_rejections
 
-        self.assertTrue(reject("Summary: blah\nReviewers: blah\n"))
-        self.assertTrue(reject("Reviewers: blah\nSummary: blah\n"))
-        self.assertTrue(reject("blah\nSummary: blah\n\nReviewers: blah"))
-        self.assertTrue(reject("Summary:\n\nReviewers:\n\n"))
-        self.assertFalse(reject("Summary: blah"))
-        self.assertFalse(reject("Reviewers: blah"))
+        assert reject("Summary: blah\nReviewers: blah\n")
+        assert reject("Reviewers: blah\nSummary: blah\n")
+        assert reject("blah\nSummary: blah\n\nReviewers: blah")
+        assert reject("Summary:\n\nReviewers:\n\n")
+        assert not reject("Summary: blah")
+        assert not reject("Reviewers: blah")
 
     def test_commit_title_is_wip(self):
-        self.assertFalse(Commit(title="blah").wip_in_commit_title())
-        self.assertTrue(Commit(title="WIP: blah").wip_in_commit_title())
-        self.assertTrue(Commit(title="WIP blah").wip_in_commit_title())
-        self.assertTrue(Commit(title="WIP").wip_in_commit_title())
-        self.assertTrue(Commit(title="wip: blah").wip_in_commit_title())
-        self.assertTrue(Commit(title="wip blah").wip_in_commit_title())
-        self.assertTrue(Commit(title="wip").wip_in_commit_title())
-        self.assertFalse(Commit(title="WIPblah").wip_in_commit_title())
-        self.assertFalse(Commit(title=" WIP: blah").wip_in_commit_title())
-        self.assertFalse(Commit(title=" WIP blah").wip_in_commit_title())
-        self.assertFalse(Commit(title=" WIP").wip_in_commit_title())
+        assert not Commit(title="blah").wip_in_commit_title()
+        assert Commit(title="WIP: blah").wip_in_commit_title()
+        assert Commit(title="WIP blah").wip_in_commit_title()
+        assert Commit(title="WIP").wip_in_commit_title()
+        assert Commit(title="wip: blah").wip_in_commit_title()
+        assert Commit(title="wip blah").wip_in_commit_title()
+        assert Commit(title="wip").wip_in_commit_title()
+        assert not Commit(title="WIPblah").wip_in_commit_title()
+        assert not Commit(title=" WIP: blah").wip_in_commit_title()
+        assert not Commit(title=" WIP blah").wip_in_commit_title()
+        assert not Commit(title=" WIP").wip_in_commit_title()
 
 
 if __name__ == "__main__":

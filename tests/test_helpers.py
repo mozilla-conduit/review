@@ -35,39 +35,35 @@ class Helpers(unittest.TestCase):
     @mock.patch("mozphab.helpers.json")
     def test_read_json_field(self, m_json, m_open):
         m_open.side_effect = FileNotFoundError
-        self.assertEqual(None, helpers.read_json_field(["nofile"], ["not existing"]))
+        assert None is helpers.read_json_field(["nofile"], ["not existing"])
 
         m_open.side_effect = NotADirectoryError
-        with self.assertRaises(NotADirectoryError):
+        with pytest.raises(NotADirectoryError):
             helpers.read_json_field(["nofile"], ["not existing"])
 
         m_open.side_effect = ValueError()
-        self.assertEqual(None, helpers.read_json_field(["nofile"], ["not existing"]))
+        assert None is helpers.read_json_field(["nofile"], ["not existing"])
 
         m_open.side_effect = None
         m_json.load.return_value = {"a": "value A", "b": 3}
-        self.assertEqual(None, helpers.read_json_field(["filename"], ["not existing"]))
-        self.assertEqual("value A", helpers.read_json_field(["filename"], ["a"]))
+        assert None is helpers.read_json_field(["filename"], ["not existing"])
+        assert "value A" == helpers.read_json_field(["filename"], ["a"])
 
         m_json.load.side_effect = (
             {"a": "value A", "b": 3},
             {"b": "value B", "c": {"a": "value CA"}},
         )
-        self.assertEqual(3, helpers.read_json_field(["file_a", "file_b"], ["b"]))
+        assert 3 == helpers.read_json_field(["file_a", "file_b"], ["b"])
         m_json.load.side_effect = (
             {"b": "value B", "c": {"a": "value CA"}},
             {"a": "value A", "b": 3},
         )
-        self.assertEqual(
-            "value B", helpers.read_json_field(["file_b", "file_a"], ["b"])
-        )
+        assert "value B" == helpers.read_json_field(["file_b", "file_a"], ["b"])
         m_json.load.side_effect = (
             {"a": "value A", "b": 3},
             {"b": "value B", "c": {"a": "value CA"}},
         )
-        self.assertEqual(
-            "value CA", helpers.read_json_field(["file_a", "file_b"], ["c", "a"])
-        )
+        assert "value CA" == helpers.read_json_field(["file_a", "file_b"], ["c", "a"])
 
     @mock.patch.object(builtins, "input")
     @mock.patch("mozphab.mozphab.sys")
@@ -81,77 +77,62 @@ class Helpers(unittest.TestCase):
 
         # Default
         input_response = ""
-        self.assertEqual("AAA", helpers.prompt("", ["AAA", "BBB"]))
+        assert "AAA" == helpers.prompt("", ["AAA", "BBB"])
 
         # Escape
         m_sys.exit.side_effect = SystemExit()
-        with self.assertRaises(SystemExit):
+        with pytest.raises(SystemExit):
             input_response = chr(27)
             helpers.prompt("", ["AAA"])
 
-        with self.assertRaises(SystemExit):
+        with pytest.raises(SystemExit):
             input_response = chr(27)
             helpers.prompt("")
 
         input_response = "aaa"
-        self.assertEqual("AAA", helpers.prompt("", ["AAA", "BBB"]))
+        assert "AAA" == helpers.prompt("", ["AAA", "BBB"])
         input_response = "a"
-        self.assertEqual("AAA", helpers.prompt("", ["AAA", "BBB"]))
+        assert "AAA" == helpers.prompt("", ["AAA", "BBB"])
         input_response = "b"
-        self.assertEqual("BBB", helpers.prompt("", ["AAA", "BBB"]))
+        assert "BBB" == helpers.prompt("", ["AAA", "BBB"])
         input_response = "abc"
-        self.assertEqual("abc", helpers.prompt(""))
+        assert "abc" == helpers.prompt("")
 
     def test_strip_differential_revision_from_commit_body(self):
-        self.assertEqual("", helpers.strip_differential_revision("\n\n"))
-        self.assertEqual(
-            "",
-            helpers.strip_differential_revision(
-                "\nDifferential Revision: http://phabricator.test/D123"
-            ),
+        assert "" == helpers.strip_differential_revision("\n\n")
+        assert "" == helpers.strip_differential_revision(
+            "\nDifferential Revision: http://phabricator.test/D123"
         )
-        self.assertEqual(
-            "",
-            helpers.strip_differential_revision(
-                "Differential Revision: http://phabricator.test/D123"
-            ),
+        assert "" == helpers.strip_differential_revision(
+            "Differential Revision: http://phabricator.test/D123"
         )
-        self.assertEqual(
-            "title",
-            helpers.strip_differential_revision(
-                "title\nDifferential Revision: http://phabricator.test/D123"
-            ),
+        assert "title" == helpers.strip_differential_revision(
+            "title\nDifferential Revision: http://phabricator.test/D123"
         )
-        self.assertEqual(
-            "title",
-            helpers.strip_differential_revision(
-                "title\n\nDifferential Revision: http://phabricator.test/D123"
-            ),
+        assert "title" == helpers.strip_differential_revision(
+            "title\n\nDifferential Revision: http://phabricator.test/D123"
         )
-        self.assertEqual(
-            "title\n\nsummary",
-            helpers.strip_differential_revision(
-                "title\n\n"
-                "summary\n\n"
-                "Differential Revision: http://phabricator.test/D123"
-            ),
+        assert "title\n\nsummary" == helpers.strip_differential_revision(
+            "title\n\n"
+            "summary\n\n"
+            "Differential Revision: http://phabricator.test/D123"
         )
 
     def test_amend_commit_message_body_with_new_revision_url(self):
-        self.assertEqual(
-            "Differential Revision: http://phabricator.test/D123",
-            submit.amend_revision_url("", "http://phabricator.test/D123"),
+        assert (
+            "Differential Revision: http://phabricator.test/D123"
+            == submit.amend_revision_url("", "http://phabricator.test/D123")
         )
-        self.assertEqual(
-            "title\n\nDifferential Revision: http://phabricator.test/D123",
-            submit.amend_revision_url("title", "http://phabricator.test/D123"),
+        assert (
+            "title\n\nDifferential Revision: http://phabricator.test/D123"
+            == submit.amend_revision_url("title", "http://phabricator.test/D123")
         )
-        self.assertEqual(
-            "Differential Revision: http://phabricator.test/D123",
-            submit.amend_revision_url(
+        assert (
+            "Differential Revision: http://phabricator.test/D123"
+            == submit.amend_revision_url(
                 "Differential Revision: http://phabricator.test/D999",
                 "http://phabricator.test/D123",
-            ),
+            )
         )
 
     @mock.patch("mozphab.helpers.os.access")
@@ -163,7 +144,7 @@ class Helpers(unittest.TestCase):
         m_os_path.isdir.return_value = False
 
         path = "x"
-        self.assertEqual(path, helpers.which_path(path))
+        assert path == helpers.which_path(path)
         m_which.assert_not_called()
         helpers.which_path(path)
         m_which.assert_called_once_with(path)

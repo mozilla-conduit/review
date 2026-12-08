@@ -96,7 +96,7 @@ class Commits(unittest.TestCase):
             self.fail("%s raised" % e)
 
     def _assertError(self, callableObj, expected, *args, **kwargs):
-        with self.assertRaisesRegex(exceptions.Error, expected):
+        with pytest.raises(exceptions.Error, match=expected):
             callableObj(*args, **kwargs)
 
     @mock.patch("mozphab.conduit.ConduitAPI.get_groups")
@@ -112,7 +112,7 @@ class Commits(unittest.TestCase):
         m_get_groups.return_value = []
 
         validation = validate([commit("1", (["r"], []))], submit.SubmitOptions())
-        self.assertEqual(validation.errors, {})
+        assert validation.errors == {}
 
         validation = validate(
             [
@@ -122,57 +122,48 @@ class Commits(unittest.TestCase):
             ],
             submit.SubmitOptions(),
         )
-        self.assertEqual(validation.errors, {})
+        assert validation.errors == {}
 
         validation = validate([commit("1", None)], submit.SubmitOptions())
-        self.assertEqual(validation.errors, {})
+        assert validation.errors == {}
 
         validation = validate(
             [commit("1", (["r"], [])), commit("1", None)], submit.SubmitOptions()
         )
-        self.assertEqual(validation.errors, {})
+        assert validation.errors == {}
 
         validation = validate([commit(None, (["r"], []))], submit.SubmitOptions())
-        self.assertEqual(
-            list(validation.errors.values()), [[Contains("Missing bug ID")]]
-        )
+        assert list(validation.errors.values()) == [[Contains("Missing bug ID")]]
 
         validation = validate(
             [commit(None, (["r"], []))], submit.SubmitOptions(no_bug=True)
         )
-        self.assertEqual(validation.errors, {})
+        assert validation.errors == {}
 
         validation = validate([commit("", (["r"], []))], submit.SubmitOptions())
-        self.assertEqual(
-            list(validation.errors.values()), [[Contains("Missing bug ID")]]
-        )
+        assert list(validation.errors.values()) == [[Contains("Missing bug ID")]]
 
         validation = validate(
             [commit("1", (["r"], [])), commit("", (["r"], []))], submit.SubmitOptions()
         )
-        self.assertEqual(
-            list(validation.errors.values()), [[Contains("Missing bug ID")]]
-        )
+        assert list(validation.errors.values()) == [[Contains("Missing bug ID")]]
 
         validation = validate(
             [commit("1", (["r"], [])), commit("", (["r"], []))],
             submit.SubmitOptions(no_bug=True),
         )
-        self.assertEqual(validation.errors, {})
+        assert validation.errors == {}
 
         validation = validate(
             [commit("1", (["r"], []), body="Summary: blah\nReviewers: r")],
             submit.SubmitOptions(),
         )
-        self.assertEqual(
-            list(validation.errors.values()), [[Contains("Contains arc fields")]]
-        )
+        assert list(validation.errors.values()) == [[Contains("Contains arc fields")]]
 
         validation = validate([commit(bug_id="1", rev_id=1)], submit.SubmitOptions())
-        self.assertEqual(
-            list(validation.errors.values()),
-            [[Contains("didn't return a query result for revision D1")]],
-        )
+        assert list(validation.errors.values()) == [
+            [Contains("didn't return a query result for revision D1")]
+        ]
 
     @mock.patch("mozphab.conduit.ConduitAPI.get_groups")
     @mock.patch("mozphab.conduit.ConduitAPI.get_users")
@@ -212,10 +203,9 @@ class Commits(unittest.TestCase):
             ],
             submit.SubmitOptions(),
         )
-        self.assertEqual(
-            list(validation.errors.values()),
-            [[Contains("gonzo isn't a valid reviewer")]],
-        )
+        assert list(validation.errors.values()) == [
+            [Contains("gonzo isn't a valid reviewer")]
+        ]
 
         validation = validate(
             # Build a stack with an unavailable reviewer in the middle.
@@ -226,10 +216,9 @@ class Commits(unittest.TestCase):
             ],
             submit.SubmitOptions(),
         )
-        self.assertEqual(
-            list(validation.errors.values()),
-            [[Contains("goober isn't available until string")]],
-        )
+        assert list(validation.errors.values()) == [
+            [Contains("goober isn't available until string")]
+        ]
 
         validation = validate(
             [
@@ -239,16 +228,13 @@ class Commits(unittest.TestCase):
             ],
             submit.SubmitOptions(force=True),
         )
-        self.assertEqual(
-            list(validation.warnings.values()),
-            [[Contains("goober isn't available until string")]],
-        )
-        self.assertEqual(validation.errors, {})
+        assert list(validation.warnings.values()) == [
+            [Contains("goober isn't available until string")]
+        ]
+        assert validation.errors == {}
 
         validation = validate([commit("1", (["goofus"], []))], submit.SubmitOptions())
-        self.assertEqual(
-            list(validation.errors.values()), [[Contains("goofus is disabled")]]
-        )
+        assert list(validation.errors.values()) == [[Contains("goofus is disabled")]]
 
         # An unchanged disabled reviewer should not block unrelated updates.
         m_revs.return_value = [search_revision(reviewers=["PHID-USER-2"])]
@@ -256,14 +242,14 @@ class Commits(unittest.TestCase):
         validation = validate(
             [commit("1", (["goofus"], []), rev_id=1)], submit.SubmitOptions()
         )
-        self.assertEqual(validation.errors, {})
+        assert validation.errors == {}
 
         # Only genuinely new reviewers are validated in a mixed reviewer list.
         check_reviewers.reset_mock()
         validation = validate(
             [commit("1", (["goofus", "alice"], []), rev_id=1)], submit.SubmitOptions()
         )
-        self.assertEqual(validation.errors, {})
+        assert validation.errors == {}
         check_reviewers.assert_called_once_with({"request": ["alice"], "granted": []})
 
         # A newly introduced disabled reviewer should still fail validation.
@@ -271,9 +257,7 @@ class Commits(unittest.TestCase):
         validation = validate(
             [commit("1", (["goofus"], []), rev_id=1)], submit.SubmitOptions()
         )
-        self.assertEqual(
-            list(validation.errors.values()), [[Contains("goofus is disabled")]]
-        )
+        assert list(validation.errors.values()) == [[Contains("goofus is disabled")]]
 
         # An unresolved new reviewer on an otherwise unchanged revision must
         # still reach validation instead of being treated as no change.
@@ -284,10 +268,9 @@ class Commits(unittest.TestCase):
             [commit("1", (["gonzo"], []), rev_id=1, node="same-node")],
             submit.SubmitOptions(),
         )
-        self.assertEqual(
-            list(validation.errors.values()),
-            [[Contains("gonzo isn't a valid reviewer")]],
-        )
+        assert list(validation.errors.values()) == [
+            [Contains("gonzo isn't a valid reviewer")]
+        ]
 
     @mock.patch("mozphab.conduit.ConduitAPI.get_groups")
     @mock.patch("mozphab.conduit.ConduitAPI.get_users")
@@ -317,7 +300,7 @@ class Commits(unittest.TestCase):
             ],
             submit.SubmitOptions(),
         )
-        self.assertEqual(validation.errors, {})
+        assert validation.errors == {}
 
         validation = validate(
             [
@@ -327,7 +310,7 @@ class Commits(unittest.TestCase):
             ],
             submit.SubmitOptions(),
         )
-        self.assertEqual(validation.errors, {})
+        assert validation.errors == {}
 
         validation = validate(
             [
@@ -337,9 +320,9 @@ class Commits(unittest.TestCase):
             ],
             submit.SubmitOptions(),
         )
-        self.assertEqual(
-            validation.errors, {"c": [Contains("commit a refers to the same one D1")]}
-        )
+        assert validation.errors == {
+            "c": [Contains("commit a refers to the same one D1")]
+        }
 
         validation = validate(
             [
@@ -350,13 +333,10 @@ class Commits(unittest.TestCase):
             ],
             submit.SubmitOptions(),
         )
-        self.assertEqual(
-            validation.errors,
-            {
-                "c": [Contains("commit a refers to the same one D1")],
-                "d": [Contains("commit b refers to the same one D2")],
-            },
-        )
+        assert validation.errors == {
+            "c": [Contains("commit a refers to the same one D1")],
+            "d": [Contains("commit b refers to the same one D2")],
+        }
 
     @mock.patch("mozphab.conduit.ConduitAPI.get_groups")
     @mock.patch("mozphab.conduit.ConduitAPI.get_users")
@@ -384,42 +364,32 @@ class Commits(unittest.TestCase):
         )
 
         # Single batch call for users; deduped across commits.
-        self.assertEqual(m_get_users.call_count, 1)
-        self.assertEqual(
-            sorted(m_get_users.call_args.args[0]), ["alice", "bob", "charlie"]
-        )
+        assert m_get_users.call_count == 1
+        assert sorted(m_get_users.call_args.args[0]) == ["alice", "bob", "charlie"]
         # Single batch call for groups; deduped across commits.
-        self.assertEqual(m_get_groups.call_count, 1)
-        self.assertEqual(sorted(m_get_groups.call_args.args[0]), ["#release-managers"])
+        assert m_get_groups.call_count == 1
+        assert sorted(m_get_groups.call_args.args[0]) == ["#release-managers"]
 
     def test_commit_preview(self):
         build = helpers.build_commit_title
 
-        self.assertEqual(
-            "Bug 1, blah, r=turnip",
-            build(commit("1", ([], ["turnip"]), title="bug 1, blah, r=turnip")),
+        assert "Bug 1, blah, r=turnip" == build(
+            commit("1", ([], ["turnip"]), title="bug 1, blah, r=turnip")
         )
-        self.assertEqual(
-            "blah (Bug 1) r=turnip",
-            build(commit("1", ([], ["turnip"]), title="blah (bug 1) r=turnip")),
+        assert "blah (Bug 1) r=turnip" == build(
+            commit("1", ([], ["turnip"]), title="blah (bug 1) r=turnip")
         )
-        self.assertEqual(
-            "Bug 1 - blah r?turnip",
-            build(commit("1", (["turnip"], []), title="blah r?turnip")),
+        assert "Bug 1 - blah r?turnip" == build(
+            commit("1", (["turnip"], []), title="blah r?turnip")
         )
 
-        self.assertEqual(
-            "blah r=turnip", build(commit("", ([], ["turnip"]), title="blah r=turnip"))
+        assert "blah r=turnip" == build(
+            commit("", ([], ["turnip"]), title="blah r=turnip")
         )
-        self.assertEqual(
-            "Bug 1 - blah", build(commit("1", None, title="Bug 1 - blah r?turnip"))
-        )
-        self.assertEqual(
-            "Bug 1 - blah", build(commit("1", None, title="Bug 1 - blah r=turnip"))
-        )
-        self.assertEqual(
-            "Bug 1 - helper_bug2.html",
-            build(commit("1", None, title="Bug 1 - helper_bug2.html")),
+        assert "Bug 1 - blah" == build(commit("1", None, title="Bug 1 - blah r?turnip"))
+        assert "Bug 1 - blah" == build(commit("1", None, title="Bug 1 - blah r=turnip"))
+        assert "Bug 1 - helper_bug2.html" == build(
+            commit("1", None, title="Bug 1 - helper_bug2.html")
         )
 
     @mock.patch("mozphab.helpers.build_commit_title")
@@ -427,251 +397,197 @@ class Commits(unittest.TestCase):
         m_build_commit_title.side_effect = lambda x: x.title + " preview"
         commits = [Commit(title="a"), Commit(title="b")]
         helpers.update_commit_title_previews(commits)
-        self.assertEqual(
-            [
-                Commit(title="a", title_preview="a preview"),
-                Commit(title="b", title_preview="b preview"),
-            ],
-            commits,
-        )
+        assert [
+            Commit(title="a", title_preview="a preview"),
+            Commit(title="b", title_preview="b preview"),
+        ] == commits
 
     def test_replace_request_reviewers(self):
         replace = helpers.replace_reviewers
-        self.assertEqual("", replace("", reviewers_dict()))
-        self.assertEqual("Title", replace("Title", reviewers_dict()))
-        self.assertEqual(
-            "Title\n\nr?one r=two", replace("Title\n\nr?one r=two", reviewers_dict())
+        assert "" == replace("", reviewers_dict())
+        assert "Title" == replace("Title", reviewers_dict())
+        assert "Title\n\nr?one r=two" == replace(
+            "Title\n\nr?one r=two", reviewers_dict()
         )
-        self.assertEqual("r?one", replace("", reviewers_dict([["one"], []])))
-        self.assertEqual("r?one", replace("r?one", reviewers_dict([["one"], []])))
-        self.assertEqual("r?one,two", replace("", reviewers_dict([["one", "two"], []])))
-        self.assertEqual(
-            "Some Title r?one,two",
-            replace("Some Title", reviewers_dict([["one", "two"], []])),
+        assert "r?one" == replace("", reviewers_dict([["one"], []]))
+        assert "r?one" == replace("r?one", reviewers_dict([["one"], []]))
+        assert "r?one,two" == replace("", reviewers_dict([["one", "two"], []]))
+        assert "Some Title r?one,two" == replace(
+            "Some Title", reviewers_dict([["one", "two"], []])
         )
-        self.assertEqual(
-            "Title r?one\n\nDescr\niption",
-            replace("Title\n\nDescr\niption", reviewers_dict([["one"], []])),
+        assert "Title r?one\n\nDescr\niption" == replace(
+            "Title\n\nDescr\niption", reviewers_dict([["one"], []])
         )
-        self.assertEqual(
-            "Title r?one,two\n\nr?two",
-            replace("Title\n\nr?two", reviewers_dict([["one", "two"], []])),
+        assert "Title r?one,two\n\nr?two" == replace(
+            "Title\n\nr?two", reviewers_dict([["one", "two"], []])
         )
 
-        self.assertEqual("Title", replace("Title r?one", reviewers_dict()))
-        self.assertEqual("Title", replace("Title r?one,two", reviewers_dict()))
-        self.assertEqual("Title", replace("Title r?one r?two", reviewers_dict()))
-        self.assertEqual(
-            "Title r?one!", replace("Title r?one!", reviewers_dict([["one!"], []]))
+        assert "Title" == replace("Title r?one", reviewers_dict())
+        assert "Title" == replace("Title r?one,two", reviewers_dict())
+        assert "Title" == replace("Title r?one r?two", reviewers_dict())
+        assert "Title r?one!" == replace("Title r?one!", reviewers_dict([["one!"], []]))
+        assert "Title r?one" == replace("Title r?one!", reviewers_dict([["one"], []]))
+        assert "Title r?one!" == replace("Title r?one", reviewers_dict([["one!"], []]))
+        assert "Title r?one" == replace("Title r?one", reviewers_dict([["one"], []]))
+        assert "Title r?one one" == replace(
+            "Title r? one", reviewers_dict([["one"], []])
         )
-        self.assertEqual(
-            "Title r?one", replace("Title r?one!", reviewers_dict([["one"], []]))
+        assert "Title r?one,two" == replace(
+            "Title r?one,two", reviewers_dict([["one", "two"], []])
         )
-        self.assertEqual(
-            "Title r?one!", replace("Title r?one", reviewers_dict([["one!"], []]))
+        assert "Title r?one,two" == replace(
+            "Title r?two", reviewers_dict([["one", "two"], []])
         )
-        self.assertEqual(
-            "Title r?one", replace("Title r?one", reviewers_dict([["one"], []]))
+        assert "Title r?one,two" == replace(
+            "Title r?one r?two", reviewers_dict([["one", "two"], []])
         )
-        self.assertEqual(
-            "Title r?one one", replace("Title r? one", reviewers_dict([["one"], []]))
+        assert "Title r?one" == replace("Title r=one", reviewers_dict([["one"], []]))
+        assert "Title r?one" == replace(
+            "Title r=one,two", reviewers_dict([["one"], []])
         )
-        self.assertEqual(
-            "Title r?one,two",
-            replace("Title r?one,two", reviewers_dict([["one", "two"], []])),
+        assert "Title r?one,two" == replace(
+            "Title r=one,two", reviewers_dict([["one", "two"], []])
         )
-        self.assertEqual(
-            "Title r?one,two",
-            replace("Title r?two", reviewers_dict([["one", "two"], []])),
+        assert "Title r?one,two" == replace(
+            "Title r=one r=two", reviewers_dict([["one", "two"], []])
         )
-        self.assertEqual(
-            "Title r?one,two",
-            replace("Title r?one r?two", reviewers_dict([["one", "two"], []])),
-        )
-        self.assertEqual(
-            "Title r?one", replace("Title r=one", reviewers_dict([["one"], []]))
-        )
-        self.assertEqual(
-            "Title r?one", replace("Title r=one,two", reviewers_dict([["one"], []]))
-        )
-        self.assertEqual(
-            "Title r?one,two",
-            replace("Title r=one,two", reviewers_dict([["one", "two"], []])),
-        )
-        self.assertEqual(
-            "Title r?one,two",
-            replace("Title r=one r=two", reviewers_dict([["one", "two"], []])),
-        )
-        self.assertEqual(
-            "Title r?one,two",
-            replace("Title r?one r=two", reviewers_dict([["one", "two"], []])),
+        assert "Title r?one,two" == replace(
+            "Title r?one r=two", reviewers_dict([["one", "two"], []])
         )
 
     def test_replace_granted_reviewers(self):
         replace = helpers.replace_reviewers
-        self.assertEqual("r=one", replace("", reviewers_dict([[], ["one"]])))
-        self.assertEqual("r=one", replace("r=one", reviewers_dict([[], ["one"]])))
-        self.assertEqual("r=one,two", replace("", reviewers_dict([[], ["one", "two"]])))
-        self.assertEqual(
-            "Some Title r=one,two",
-            replace("Some Title", reviewers_dict([[], ["one", "two"]])),
+        assert "r=one" == replace("", reviewers_dict([[], ["one"]]))
+        assert "r=one" == replace("r=one", reviewers_dict([[], ["one"]]))
+        assert "r=one,two" == replace("", reviewers_dict([[], ["one", "two"]]))
+        assert "Some Title r=one,two" == replace(
+            "Some Title", reviewers_dict([[], ["one", "two"]])
         )
-        self.assertEqual(
-            "Title r=one\n\nDescr\niption",
-            replace("Title\n\nDescr\niption", reviewers_dict([[], ["one"]])),
+        assert "Title r=one\n\nDescr\niption" == replace(
+            "Title\n\nDescr\niption", reviewers_dict([[], ["one"]])
         )
-        self.assertEqual(
-            "Title r=one,two\n\nr?two",
-            replace("Title\n\nr?two", reviewers_dict([[], ["one", "two"]])),
+        assert "Title r=one,two\n\nr?two" == replace(
+            "Title\n\nr?two", reviewers_dict([[], ["one", "two"]])
         )
-        self.assertEqual("Title", replace("Title r=one", reviewers_dict()))
-        self.assertEqual("Title", replace("Title r=one,two", reviewers_dict()))
-        self.assertEqual("Title", replace("Title r=one r=two", reviewers_dict()))
-        self.assertEqual(
-            "Title r=one", replace("Title r=one", reviewers_dict([[], ["one"]]))
+        assert "Title" == replace("Title r=one", reviewers_dict())
+        assert "Title" == replace("Title r=one,two", reviewers_dict())
+        assert "Title" == replace("Title r=one r=two", reviewers_dict())
+        assert "Title r=one" == replace("Title r=one", reviewers_dict([[], ["one"]]))
+        assert "Title r=one!" == replace("Title r=one!", reviewers_dict([[], ["one!"]]))
+        assert "Title r=one" == replace("Title r=one!", reviewers_dict([[], ["one"]]))
+        assert "Title r=one!" == replace("Title r=one", reviewers_dict([[], ["one!"]]))
+        assert "Title r=one one" == replace(
+            "Title r= one", reviewers_dict([[], ["one"]])
         )
-        self.assertEqual(
-            "Title r=one!", replace("Title r=one!", reviewers_dict([[], ["one!"]]))
+        assert "Title r=one,two" == replace(
+            "Title r=one,two", reviewers_dict([[], ["one", "two"]])
         )
-        self.assertEqual(
-            "Title r=one", replace("Title r=one!", reviewers_dict([[], ["one"]]))
+        assert "Title r=one,two" == replace(
+            "Title r=two", reviewers_dict([[], ["one", "two"]])
         )
-        self.assertEqual(
-            "Title r=one!", replace("Title r=one", reviewers_dict([[], ["one!"]]))
+        assert "Title r=one,two" == replace(
+            "Title r=one r=two", reviewers_dict([[], ["one", "two"]])
         )
-        self.assertEqual(
-            "Title r=one one", replace("Title r= one", reviewers_dict([[], ["one"]]))
+        assert "Title r=one" == replace("Title r?one", reviewers_dict([[], ["one"]]))
+        assert "Title r=one" == replace(
+            "Title r?one,two", reviewers_dict([[], ["one"]])
         )
-        self.assertEqual(
-            "Title r=one,two",
-            replace("Title r=one,two", reviewers_dict([[], ["one", "two"]])),
+        assert "Title r=one,two" == replace(
+            "Title r?one,two", reviewers_dict([[], ["one", "two"]])
         )
-        self.assertEqual(
-            "Title r=one,two",
-            replace("Title r=two", reviewers_dict([[], ["one", "two"]])),
+        assert "Title r=one,two" == replace(
+            "Title r?one r?two", reviewers_dict([[], ["one", "two"]])
         )
-        self.assertEqual(
-            "Title r=one,two",
-            replace("Title r=one r=two", reviewers_dict([[], ["one", "two"]])),
-        )
-        self.assertEqual(
-            "Title r=one", replace("Title r?one", reviewers_dict([[], ["one"]]))
-        )
-        self.assertEqual(
-            "Title r=one", replace("Title r?one,two", reviewers_dict([[], ["one"]]))
-        )
-        self.assertEqual(
-            "Title r=one,two",
-            replace("Title r?one,two", reviewers_dict([[], ["one", "two"]])),
-        )
-        self.assertEqual(
-            "Title r=one,two",
-            replace("Title r?one r?two", reviewers_dict([[], ["one", "two"]])),
-        )
-        self.assertEqual(
-            "Title r=one,two",
-            replace("Title r=one r?two", reviewers_dict([[], ["one", "two"]])),
+        assert "Title r=one,two" == replace(
+            "Title r=one r?two", reviewers_dict([[], ["one", "two"]])
         )
 
     def test_replace_mixed_reviewers(self):
         replace = helpers.replace_reviewers
-        self.assertEqual(
-            "Title r?one r=two", replace("Title", reviewers_dict([["one"], ["two"]]))
+        assert "Title r?one r=two" == replace(
+            "Title", reviewers_dict([["one"], ["two"]])
         )
-        self.assertEqual(
-            "Title r?one r=two",
-            replace("Title r=one r?two", reviewers_dict([["one"], ["two"]])),
+        assert "Title r?one r=two" == replace(
+            "Title r=one r?two", reviewers_dict([["one"], ["two"]])
         )
-        self.assertEqual(
-            "Title r?one r=two",
-            replace("Title r?two r=one", reviewers_dict([["one"], ["two"]])),
+        assert "Title r?one r=two" == replace(
+            "Title r?two r=one", reviewers_dict([["one"], ["two"]])
         )
-        self.assertEqual(
-            "Title r?one,two r=three",
-            replace("Title r=one r?two", reviewers_dict([["one", "two"], ["three"]])),
+        assert "Title r?one,two r=three" == replace(
+            "Title r=one r?two", reviewers_dict([["one", "two"], ["three"]])
         )
-        self.assertEqual(
-            "Title r?one r=two,three",
-            replace("Title r=one r?two", reviewers_dict([["one"], ["two", "three"]])),
+        assert "Title r?one r=two,three" == replace(
+            "Title r=one r?two", reviewers_dict([["one"], ["two", "three"]])
         )
 
     @unittest.skip("These tests should pass we should fix the function")
     def test_badly_replaced_reviewers(self):
         replace = helpers.replace_reviewers
         # r?two
-        self.assertEqual("r?one", replace("r?two", reviewers_dict([["one"], []])))
+        assert "r?one" == replace("r?two", reviewers_dict([["one"], []]))
         # r=one
-        self.assertEqual("r?one", replace("r=one", reviewers_dict([["one"], []])))
+        assert "r?one" == replace("r=one", reviewers_dict([["one"], []]))
         # r? one
-        self.assertEqual("r?one one", replace("r? one", reviewers_dict([["one"], []])))
+        assert "r?one one" == replace("r? one", reviewers_dict([["one"], []]))
         # r?one,
-        self.assertEqual("r?one", replace("r?one,", reviewers_dict([["one"], []])))
+        assert "r?one" == replace("r?one,", reviewers_dict([["one"], []]))
         # r?one
-        self.assertEqual(
-            "r?one,two", replace("r?one", reviewers_dict([["one", "two"], []]))
-        )
+        assert "r?one,two" == replace("r?one", reviewers_dict([["one", "two"], []]))
         # r?one,two
-        self.assertEqual("r?one", replace("r?one,two", reviewers_dict([["one"], []])))
+        assert "r?one" == replace("r?one,two", reviewers_dict([["one"], []]))
         # Title r?one,two,,two
-        self.assertEqual(
-            "Title r?one,two",
-            replace("Title r?one,,two", reviewers_dict([["one"], ["two"], []])),
+        assert "Title r?one,two" == replace(
+            "Title r?one,,two", reviewers_dict([["one"], ["two"], []])
         )
         # r?one
-        self.assertEqual("", replace("r?one", reviewers_dict()))
+        assert "" == replace("r?one", reviewers_dict())
         # r?one,two
-        self.assertEqual("", replace("r?one,two", reviewers_dict()))
+        assert "" == replace("r?one,two", reviewers_dict())
         # r?one
-        self.assertEqual("", replace("r?one r?two", reviewers_dict()))
+        assert "" == replace("r?one r?two", reviewers_dict())
         # r?two
-        self.assertEqual(
-            "r?one,two", replace("r?two", reviewers_dict([["one", "two"], []]))
-        )
+        assert "r?one,two" == replace("r?two", reviewers_dict([["one", "two"], []]))
         # r?one r?one,two
-        self.assertEqual(
-            "r?one,two", replace("r?one r?two", reviewers_dict([["one", "two"], []]))
+        assert "r?one,two" == replace(
+            "r?one r?two", reviewers_dict([["one", "two"], []])
         )
         # r=one
-        self.assertEqual("r?one", replace("r=one", reviewers_dict([["one"], []])))
+        assert "r?one" == replace("r=one", reviewers_dict([["one"], []]))
         # r=one,two
-        self.assertEqual("r?one", replace("r=one,two", reviewers_dict([["one"], []])))
+        assert "r?one" == replace("r=one,two", reviewers_dict([["one"], []]))
         # r=one,two
-        self.assertEqual(
-            "r?one,two", replace("r=one,two", reviewers_dict([["one", "two"], []]))
-        )
+        assert "r?one,two" == replace("r=one,two", reviewers_dict([["one", "two"], []]))
         # r=one, r?one,two
-        self.assertEqual(
-            "r?one,two", replace("r=one r=two", reviewers_dict([["one", "two"], []]))
+        assert "r?one,two" == replace(
+            "r=one r=two", reviewers_dict([["one", "two"], []])
         )
         # r? one, r?one,two
-        self.assertEqual(
-            "r?one,two", replace("r?one r=two", reviewers_dict([["one", "two"], []]))
+        assert "r?one,two" == replace(
+            "r?one r=two", reviewers_dict([["one", "two"], []])
         )
 
         # Granted
         # r=two
-        self.assertEqual("r=one", replace("r=two", reviewers_dict([[], ["one"]])))
+        assert "r=one" == replace("r=two", reviewers_dict([[], ["one"]]))
         # r?one
-        self.assertEqual("r=one", replace("r?one", reviewers_dict([[], ["one"]])))
+        assert "r=one" == replace("r?one", reviewers_dict([[], ["one"]]))
         # r?one
-        self.assertEqual(
-            "r=one,two", replace("r=one", reviewers_dict([[], ["one", "two"]]))
-        )
+        assert "r=one,two" == replace("r=one", reviewers_dict([[], ["one", "two"]]))
         # r?one,two
-        self.assertEqual("r?one", replace("r?one,two", reviewers_dict([["one"], []])))
+        assert "r?one" == replace("r?one,two", reviewers_dict([["one"], []]))
 
     def test_show_commit_stack(self):
         submit.conduit.set_repo(repository.Repository("", "", "http://phab"))
 
         with self.assertLogs() as logging_watcher:
             submit.log_commit_stack_with_messages([commit(node="aaa000", title="A")])
-        self.assertEqual(logging_watcher.output, [Contains("(New) aaa000 A")])
+        assert logging_watcher.output == [Contains("(New) aaa000 A")]
 
         with self.assertLogs() as logging_watcher:
             submit.log_commit_stack_with_messages(
                 [commit(rev_id=12, node="aaa000", title="A")]
             )
-        self.assertEqual(logging_watcher.output, [Contains("(D12) aaa000 A")])
+        assert logging_watcher.output == [Contains("(D12) aaa000 A")]
 
         with self.assertLogs() as logging_watcher:
             submit.log_commit_stack_with_messages(
@@ -680,32 +596,29 @@ class Commits(unittest.TestCase):
                     commit(node="bbb000", title="B"),
                 ]
             )
-        self.assertEqual(
-            logging_watcher.output,
-            [Contains("(New) bbb000 B"), Contains("(New) aaa000 A")],
-        )
+        assert logging_watcher.output == [
+            Contains("(New) bbb000 B"),
+            Contains("(New) aaa000 A"),
+        ]
 
         with self.assertLogs() as logging_watcher:
             submit.show_commit_stack([commit(rev_id=123, node="aaa000", title="A")])
-        self.assertEqual(
-            logging_watcher.output,
-            [Contains("(D123) aaa000 A"), Contains("-> http://phab/D123")],
-        )
+        assert logging_watcher.output == [
+            Contains("(D123) aaa000 A"),
+            Contains("-> http://phab/D123"),
+        ]
 
         # Only show commits that were submitted.
         with self.assertLogs() as logging_watcher:
             submit.show_commit_stack(
                 [commit(rev_id=1, submit=False), commit(rev_id=2), commit(rev_id=3)]
             )
-        self.assertEqual(
-            logging_watcher.output,
-            [
-                Contains("(D3)"),
-                Contains("-> http://phab/D3"),
-                Contains("(D2)"),
-                Contains("-> http://phab/D2"),
-            ],
-        )
+        assert logging_watcher.output == [
+            Contains("(D3)"),
+            Contains("-> http://phab/D3"),
+            Contains("(D2)"),
+            Contains("-> http://phab/D2"),
+        ]
 
     @mock.patch("mozphab.conduit.ConduitAPI.get_pending_reviews")
     def test_show_review_queue_reminder(self, m_get_pending_reviews):
@@ -743,51 +656,46 @@ class Commits(unittest.TestCase):
         def is_reminded(commits, **kwargs):
             return bool(reminder_text(commits, **kwargs))
 
-        self.assertIn(
-            "3 revisions waiting on your review",
-            reminder_text([commit(rev_id=1)]),
-        )
+        assert "3 revisions waiting on your review" in reminder_text([commit(rev_id=1)])
         m_get_pending_reviews.assert_called_with(include_groups=True)
-        self.assertIn(
-            "3 revisions waiting on your review",
-            reminder_text([commit(rev_id=1)], include_groups=False),
+        assert "3 revisions waiting on your review" in reminder_text(
+            [commit(rev_id=1)], include_groups=False
         )
         m_get_pending_reviews.assert_called_with(include_groups=False)
-        self.assertIn("http://phab/differential/", reminder_text([commit(rev_id=1)]))
+        assert "http://phab/differential/" in reminder_text([commit(rev_id=1)])
 
         # A capped count is shown as "100+", and one review is singular.
         m_get_pending_reviews.return_value = (100, True)
-        self.assertIn("100+ revisions waiting", reminder_text([commit(rev_id=1)]))
+        assert "100+ revisions waiting" in reminder_text([commit(rev_id=1)])
 
         m_get_pending_reviews.return_value = (1, False)
-        self.assertIn("1 revision waiting", reminder_text([commit(rev_id=1)]))
+        assert "1 revision waiting" in reminder_text([commit(rev_id=1)])
 
         # An empty review queue is not worth mentioning.
         m_get_pending_reviews.return_value = (0, False)
-        self.assertFalse(is_reminded([commit(rev_id=1)]))
+        assert not is_reminded([commit(rev_id=1)])
 
         # A failure to check the queue must not be shown after a successful
         # submission.
         m_get_pending_reviews.side_effect = ConduitAPIError("nope")
-        self.assertFalse(is_reminded([commit(rev_id=1)]))
+        assert not is_reminded([commit(rev_id=1)])
         m_get_pending_reviews.side_effect = None
 
         m_get_pending_reviews.return_value = (3, False)
 
         # Work In Progress revisions don't ask for anyone's time.
-        self.assertFalse(is_reminded([commit(rev_id=1, wip=True)]))
-        self.assertTrue(
-            is_reminded([commit(rev_id=1, wip=True), commit(rev_id=2)]),
-            "A stack with a single non-WIP commit should still remind.",
-        )
+        assert not is_reminded([commit(rev_id=1, wip=True)])
+        assert is_reminded(
+            [commit(rev_id=1, wip=True), commit(rev_id=2)]
+        ), "A stack with a single non-WIP commit should still remind."
 
         # Commits that aren't being submitted don't count.
-        self.assertFalse(is_reminded([commit(rev_id=1, submit=False)]))
+        assert not is_reminded([commit(rev_id=1, submit=False)])
 
         # Contributors and opted-out users are left alone.
-        self.assertFalse(is_reminded([commit(rev_id=1)], is_employee=False))
-        self.assertFalse(is_reminded([commit(rev_id=1)], is_employee=None))
-        self.assertFalse(is_reminded([commit(rev_id=1)], frequency=0))
+        assert not is_reminded([commit(rev_id=1)], is_employee=False)
+        assert not is_reminded([commit(rev_id=1)], is_employee=None)
+        assert not is_reminded([commit(rev_id=1)], frequency=0)
 
         # The review queue isn't queried when the reminder wouldn't be shown.
         m_get_pending_reviews.reset_mock()
@@ -823,7 +731,7 @@ class Commits(unittest.TestCase):
         ):
             # The first submission reminds, and records when it did.
             remind()
-            self.assertTrue(m_logger.warning.called)
+            assert m_logger.warning.called
             m_save.assert_called_once_with(review_queue_last_reminder=now)
             user_data.review_queue_last_reminder = now
 
@@ -833,17 +741,16 @@ class Commits(unittest.TestCase):
             m_get_pending_reviews.reset_mock()
             m_time.return_value = now + frequency - 1
             remind()
-            self.assertFalse(m_logger.warning.called)
+            assert not m_logger.warning.called
             m_get_pending_reviews.assert_not_called()
 
             # Once the window has passed, remind again.
             m_time.return_value = now + frequency
             remind()
-            self.assertTrue(m_logger.warning.called)
-            self.assertEqual(
-                m_save.call_args.kwargs,
-                {"review_queue_last_reminder": m_time.return_value},
-            )
+            assert m_logger.warning.called
+            assert m_save.call_args.kwargs == {
+                "review_queue_last_reminder": m_time.return_value
+            }
             user_data.review_queue_last_reminder = m_time.return_value
 
             # A stamp in the future, e.g. after the clock moved backwards,
@@ -851,7 +758,7 @@ class Commits(unittest.TestCase):
             m_logger.reset_mock()
             user_data.review_queue_last_reminder = m_time.return_value + 10000
             remind()
-            self.assertTrue(m_logger.warning.called)
+            assert m_logger.warning.called
 
             # Finding an empty queue also uses up the window, so that people
             # with nothing to review aren't re-queried on every submit.
@@ -860,7 +767,7 @@ class Commits(unittest.TestCase):
             m_get_pending_reviews.return_value = (0, False)
             user_data.review_queue_last_reminder = 0
             remind()
-            self.assertFalse(m_logger.warning.called)
+            assert not m_logger.warning.called
             m_save.assert_called_once_with(
                 review_queue_last_reminder=m_time.return_value
             )
@@ -921,29 +828,27 @@ class Commits(unittest.TestCase):
         m_check_reviewers.return_value = []
 
         validation = validate([], submit.SubmitOptions())
-        self.assertEqual((validation.warnings, validation.errors), ({}, {}))
+        assert (validation.warnings, validation.errors) == ({}, {})
 
         validation = validate(
             [_commit(bug_orig="2", bug="1", granted=["alice"])], submit.SubmitOptions()
         )
-        self.assertEqual(
-            list(validation.warnings.values()), [["Bug ID changed from 2 to 1"]]
-        )
+        assert list(validation.warnings.values()) == [["Bug ID changed from 2 to 1"]]
 
         # Submit with missing bug ID.
         validation = validate(
             [_commit(bug="", request=["bob"])], submit.SubmitOptions(force=True)
         )
-        self.assertEqual(list(validation.warnings.values()), [["Missing bug ID"]])
+        assert list(validation.warnings.values()) == [["Missing bug ID"]]
 
         # Submit with missing reviewers.
         validation = validate([_commit()], submit.SubmitOptions())
-        self.assertEqual(list(validation.warnings.values()), [["Missing reviewers"]])
+        assert list(validation.warnings.values()) == [["Missing reviewers"]]
 
         # Submit with existing revision reviewers.
         m_get_revisions.return_value = [search_revision(reviewers=["PHID-USER-2"])]
         validation = validate([_commit(rev=1)], submit.SubmitOptions())
-        self.assertEqual((validation.warnings, validation.errors), ({}, {}))
+        assert (validation.warnings, validation.errors) == ({}, {})
 
         # Do not update not changed commits
         m_get_revisions.return_value = [
@@ -962,10 +867,9 @@ class Commits(unittest.TestCase):
             ],
             submit.SubmitOptions(),
         )
-        self.assertEqual(
-            validation.warnings,
-            {"aaa000aaa000": [Contains("revision will change from 1 to 2")]},
-        )
+        assert validation.warnings == {
+            "aaa000aaa000": [Contains("revision will change from 1 to 2")]
+        }
 
         # Adding only commit-title reviewers is enough to submit the revision.
         m_get_revisions.return_value = [search_revision(reviewers=["PHID-USER-2"])]
@@ -977,20 +881,19 @@ class Commits(unittest.TestCase):
         }
         changed_reviewers_commit = _commit(node="aaa000aaa000", rev=1, granted=["bob"])
         validation = validate([changed_reviewers_commit], submit.SubmitOptions())
-        self.assertEqual((validation.warnings, validation.errors), ({}, {}))
-        self.assertNotIn(changed_reviewers_commit.name, validation.unchanged)
+        assert (validation.warnings, validation.errors) == ({}, {})
+        assert changed_reviewers_commit.name not in validation.unchanged
 
         # Reviewers that were previously requested locally but removed in
         # Phabricator should not be re-added on a reviewer-only resubmit.
         m_get_revisions.return_value = [search_revision(reviewers=[])]
         removed_reviewer_commit = _commit(node="aaa000aaa000", rev=1, granted=["alice"])
         validation = validate([removed_reviewer_commit], submit.SubmitOptions())
-        self.assertEqual(validation.errors, {})
-        self.assertEqual(
-            validation.warnings,
-            {"aaa000aaa000": [Contains("revision has not changed")]},
-        )
-        self.assertIn(removed_reviewer_commit.name, validation.unchanged)
+        assert validation.errors == {}
+        assert validation.warnings == {
+            "aaa000aaa000": [Contains("revision has not changed")]
+        }
+        assert removed_reviewer_commit.name in validation.unchanged
 
         # Resigned reviewers remain in the revision attachment and should not
         # be re-added even when they are newly introduced in the local title.
@@ -1015,12 +918,11 @@ class Commits(unittest.TestCase):
             node="aaa000aaa000", rev=1, granted=["alice"]
         )
         validation = validate([resigned_reviewer_commit], submit.SubmitOptions())
-        self.assertEqual(validation.errors, {})
-        self.assertEqual(
-            validation.warnings,
-            {"aaa000aaa000": [Contains("revision has not changed")]},
-        )
-        self.assertIn(resigned_reviewer_commit.name, validation.unchanged)
+        assert validation.errors == {}
+        assert validation.warnings == {
+            "aaa000aaa000": [Contains("revision has not changed")]
+        }
+        assert resigned_reviewer_commit.name in validation.unchanged
 
         # Reviewers first requested on a WIP diff still need to be added once
         # the revision is ready, even if the commit SHA1 is unchanged.
@@ -1036,14 +938,14 @@ class Commits(unittest.TestCase):
             mozphab.conduit, "latest_non_wip_diff", return_value=None
         ):
             validation = validate([wip_reviewer_commit], submit.SubmitOptions())
-        self.assertEqual((validation.warnings, validation.errors), ({}, {}))
-        self.assertNotIn(wip_reviewer_commit.name, validation.unchanged)
+        assert (validation.warnings, validation.errors) == ({}, {})
+        assert wip_reviewer_commit.name not in validation.unchanged
 
         m_whoami.return_value = {"phid": "PHID-USER-2"}
         validation = validate(
             [_commit(rev=1, granted=["alice"])], submit.SubmitOptions()
         )
-        self.assertEqual(list(validation.warnings.values()), [[Contains("Commandeer")]])
+        assert list(validation.warnings.values()) == [[Contains("Commandeer")]]
 
         # Information about not updating the commit if not changed
         m_whoami.return_value = {"phid": "PHID-USER-1"}
@@ -1056,10 +958,9 @@ class Commits(unittest.TestCase):
             [_commit(node="aaa000aaa000", rev=1, granted=["alice"])],
             submit.SubmitOptions(),
         )
-        self.assertEqual(
-            validation.warnings,
-            {"aaa000aaa000": [Contains("revision has not changed")]},
-        )
+        assert validation.warnings == {
+            "aaa000aaa000": [Contains("revision has not changed")]
+        }
 
         # Removing the WIP state from the revision without changing the commit's SHA1
         m_get_revisions.return_value = [search_revision(status="changes-planned")]
@@ -1067,10 +968,9 @@ class Commits(unittest.TestCase):
             [_commit(node="aaa000aaa000", rev=1, granted=["alice"])],
             submit.SubmitOptions(),
         )
-        self.assertEqual(
-            validation.warnings,
-            {"aaa000aaa000": [Contains('"Changes Planned" status will change')]},
-        )
+        assert validation.warnings == {
+            "aaa000aaa000": [Contains('"Changes Planned" status will change')]
+        }
 
         # Adding the WIP state to the revision without changing the commit's SHA1
         m_get_revisions.return_value = [search_revision()]
@@ -1078,62 +978,52 @@ class Commits(unittest.TestCase):
             [_commit(node="aaa000aaa000", rev=1, granted=["alice"], wip=True)],
             submit.SubmitOptions(wip=True),
         )
-        self.assertEqual(
-            validation.warnings,
-            {"aaa000aaa000": [Contains('status will change to "Changes Planned"')]},
-        )
+        assert validation.warnings == {
+            "aaa000aaa000": [Contains('status will change to "Changes Planned"')]
+        }
 
         # Submit a new patch with reviewers.
         validation = validate([_commit(request=["alice"])], submit.SubmitOptions())
-        self.assertEqual((validation.warnings, validation.errors), ({}, {}))
+        assert (validation.warnings, validation.errors) == ({}, {})
 
         # Submit a new patch without reviewers.
         validation = validate(
             [_commit(rev=None, request=[], wip=True)], submit.SubmitOptions()
         )
-        self.assertEqual(
-            list(validation.warnings.values()),
-            [
-                [
-                    Contains("Missing reviewers"),
-                    Contains('submitted as "Changes Planned"'),
-                ]
-            ],
-        )
+        assert list(validation.warnings.values()) == [
+            [Contains("Missing reviewers"), Contains('submitted as "Changes Planned"')]
+        ]
 
         # Submit a new WIP patch with reviewers.
         validation = validate(
             [_commit(rev=None, request=["alice"], wip=True)],
             submit.SubmitOptions(wip=True),
         )
-        self.assertEqual((validation.warnings, validation.errors), ({}, {}))
+        assert (validation.warnings, validation.errors) == ({}, {})
 
         # Submit a new patch with the WIP prefix.
         validation = validate(
             [_commit(title="WIP: A", request=["alice"], wip=True)],
             submit.SubmitOptions(),
         )
-        self.assertEqual(
-            list(validation.warnings.values()),
-            [[Contains('submitted as "Changes Planned"')]],
-        )
+        assert list(validation.warnings.values()) == [
+            [Contains('submitted as "Changes Planned"')]
+        ]
 
         # Submitting a stack of two commits with one revision already on Phabricator
         # should find the existing revision's PHID.
         commits = [_commit(title="submitted", rev=1), _commit(title="new", rev=None)]
         validation = validate(commits, submit.SubmitOptions())
-        self.assertEqual(
-            validation.revision_phids,
-            {commits[0].name: "PHID-DREV-1"},
-            "Only the already submitted commit should have a revision PHID.",
-        )
+        assert validation.revision_phids == {
+            commits[0].name: "PHID-DREV-1"
+        }, "Only the already submitted commit should have a revision PHID."
 
         # Submitting a new uplift clears reviewers and shouldn't warn.
         validation = validate(
             [_commit(rev=None, granted=[], request=[])],
             submit.SubmitOptions(uplift=submit.UpliftSettings(repository=BETA)),
         )
-        self.assertEqual((validation.warnings, validation.errors), ({}, {}))
+        assert (validation.warnings, validation.errors) == ({}, {})
 
     @mock.patch("mozphab.conduit.ConduitAPI.get_groups")
     @mock.patch("mozphab.conduit.ConduitAPI.get_users")
@@ -1219,10 +1109,10 @@ class Commits(unittest.TestCase):
         commits = [_commit(1, title="reworded"), _commit(2), _commit(3)]
         with mock.patch("mozphab.conduit.ConduitAPI.call", side_effect=call) as m_call:
             unchanged = find_unchanged_patches(commits)
-        self.assertEqual(unchanged, frozenset(["new3" * 8]))
+        assert unchanged == frozenset(["new3" * 8])
         # Patches are only compared when the message is the same.
         repo.get_patches.assert_called_once_with(["new2" * 8, "new3" * 8])
-        self.assertEqual(m_call.call_count, 2)
+        assert m_call.call_count == 2
 
         # The revisions with an unchanged patch and message aren't submitted.
         options = submit.SubmitOptions()
@@ -1232,11 +1122,10 @@ class Commits(unittest.TestCase):
             submit.load_remote_state(commits, options),
             unchanged_patches=unchanged,
         )
-        self.assertEqual(validation.unchanged, frozenset([commits[2].name]))
-        self.assertEqual(
-            validation.warnings,
-            {commits[2].name: [Contains("revision has not changed")]},
-        )
+        assert validation.unchanged == frozenset([commits[2].name])
+        assert validation.warnings == {
+            commits[2].name: [Contains("revision has not changed")]
+        }
 
         # With --force, everything is submitted.
         commits = [_commit(3)]
@@ -1247,19 +1136,19 @@ class Commits(unittest.TestCase):
             submit.load_remote_state(commits, options),
             unchanged_patches=unchanged,
         )
-        self.assertEqual(validation.unchanged, frozenset())
+        assert validation.unchanged == frozenset()
 
         # Changing the author is submitted, without comparing patches.
         repo.get_patches.reset_mock()
         commits = [_commit(3)]
         commits[0].author_email = "other@example.com"
-        self.assertEqual(find_unchanged_patches(commits), frozenset())
+        assert find_unchanged_patches(commits) == frozenset()
         repo.get_patches.assert_not_called()
 
         # Failing to compare the patches submits the commits.
         repo.get_patches.side_effect = CommandError("boom")
         with mock.patch("mozphab.conduit.ConduitAPI.call", side_effect=call):
-            self.assertEqual(find_unchanged_patches([_commit(3)]), frozenset())
+            assert find_unchanged_patches([_commit(3)]) == frozenset()
 
     def test_update_commits_from_options(self):
         def lwr(revs):
@@ -1280,23 +1169,20 @@ class Commits(unittest.TestCase):
         commits = copy.deepcopy(_commits)
         commits[1].reviewers["granted"].append("two")
         update(commits, submit.SubmitOptions(), submit.RemoteState())
-        self.assertEqual(
-            commits,
-            [
-                Commit(
-                    title="A",
-                    reviewers={"granted": [], "request": []},
-                    bug_id=None,
-                    wip=True,
-                ),
-                Commit(
-                    title="B",
-                    reviewers={"granted": ["two"], "request": ["one"]},
-                    bug_id="1",
-                    wip=False,
-                ),
-            ],
-        )
+        assert commits == [
+            Commit(
+                title="A",
+                reviewers={"granted": [], "request": []},
+                bug_id=None,
+                wip=True,
+            ),
+            Commit(
+                title="B",
+                reviewers={"granted": ["two"], "request": ["one"]},
+                bug_id="1",
+                wip=False,
+            ),
+        ]
 
         # Adding and removing reviewers, forcing the bug ID
         commits = copy.deepcopy(_commits)
@@ -1406,44 +1292,41 @@ class Commits(unittest.TestCase):
         update(
             commits, submit.SubmitOptions(always_blocking=True), submit.RemoteState()
         )
-        self.assertEqual(
-            commits,
-            [
-                Commit(
-                    title="A",
-                    reviewers={"granted": [], "request": []},
-                    bug_id=None,
-                    wip=True,
-                ),
-                Commit(
-                    title="B",
-                    reviewers={"granted": ["two!"], "request": ["one!"]},
-                    bug_id="1",
-                    wip=False,
-                ),
-            ],
-        )
+        assert commits == [
+            Commit(
+                title="A",
+                reviewers={"granted": [], "request": []},
+                bug_id=None,
+                wip=True,
+            ),
+            Commit(
+                title="B",
+                reviewers={"granted": ["two!"], "request": ["one!"]},
+                bug_id="1",
+                wip=False,
+            ),
+        ]
 
     def test_update_commits_from_options_test_plan_single_commit(self):
         commits = [Commit(title="A", reviewers={"granted": [], "request": []})]
         submit.update_commits_from_options(
             commits, submit.SubmitOptions(test_plan="Run tests"), submit.RemoteState()
         )
-        self.assertEqual(commits[0].test_plan, "Run tests")
+        assert commits[0].test_plan == "Run tests"
 
     def test_update_commits_from_options_test_plan_multi_commit_raises(self):
         commits = [
             Commit(title="A", reviewers={"granted": [], "request": []}),
             Commit(title="B", reviewers={"granted": ["r"], "request": []}),
         ]
-        with self.assertRaises(exceptions.Error) as cm:
+        with pytest.raises(exceptions.Error) as cm:
             submit.update_commits_from_options(
                 commits,
                 submit.SubmitOptions(test_plan="Run tests"),
                 submit.RemoteState(),
             )
 
-        self.assertIn("--test-plan", str(cm.exception))
+        assert "--test-plan" in str(cm.value)
 
     def test_single_fails_with_end_rev(self):
         # --single is working with one SHA1 provided only
@@ -1494,15 +1377,12 @@ class TestUpdateCommitSummary(unittest.TestCase):
         ]
         mozphab.conduit.set_initial_revision_reviewers(t, c)
 
-        self.assertEqual(
-            m_get_users.call_args_list,
-            [
-                mock.call(["alice", "bob!", "frankie!"]),
-                mock.call(["alice"]),
-                mock.call(["bob", "frankie"]),
-            ],
-        )
-        self.assertListEqual(t, expected)
+        assert m_get_users.call_args_list == [
+            mock.call(["alice", "bob!", "frankie!"]),
+            mock.call(["alice"]),
+            mock.call(["bob", "frankie"]),
+        ]
+        assert t == expected
 
     def test_parse_api_response_with_no_problems(self):
         # Response comes from running:
@@ -1513,7 +1393,7 @@ class TestUpdateCommitSummary(unittest.TestCase):
             '"id":56,"phid":"PHID-DREV-ke6jhbdnwd5chtnk2q5w"},'
             '"transactions":[{"phid":"PHID-XACT-DREV-itlxgx7rsjrcnta"}]}} '
         )
-        self.assertEqual(None, helpers.parse_api_error(api_response))
+        assert None is helpers.parse_api_error(api_response)
 
     def test_parse_api_response_with_errors(self):
         # Error response from running:
@@ -1524,9 +1404,9 @@ class TestUpdateCommitSummary(unittest.TestCase):
             '\\"transactions\\" is not a list of transactions.",'
             '"response":null} '
         )
-        self.assertEqual(
-            'ERR-CONDUIT-CORE: Parameter "transactions" is not a list of transactions.',
-            helpers.parse_api_error(api_response),
+        assert (
+            'ERR-CONDUIT-CORE: Parameter "transactions" is not a list of transactions.'
+            == helpers.parse_api_error(api_response)
         )
 
 

@@ -7,6 +7,7 @@ import argparse
 import unittest
 from unittest import mock
 
+import pytest
 from callee import Contains
 
 from mozphab import exceptions
@@ -21,11 +22,11 @@ class TestCheckRevisionId(unittest.TestCase):
         """Test parsing single revision IDs."""
         # Basic integer
         result = abandon.check_revision_id("123")
-        self.assertEqual(result, 123)
+        assert result == 123
 
         # D-prefixed
         result = abandon.check_revision_id("D456")
-        self.assertEqual(result, 456)
+        assert result == 456
 
     def test_urls(self):
         """Test parsing Phabricator URLs."""
@@ -33,25 +34,25 @@ class TestCheckRevisionId(unittest.TestCase):
         result = abandon.check_revision_id(
             "https://phabricator.services.mozilla.com/D12345"
         )
-        self.assertEqual(result, 12345)
+        assert result == 12345
 
         # HTTP URL
         result = abandon.check_revision_id("http://phabricator.example.com/D678")
-        self.assertEqual(result, 678)
+        assert result == 678
 
     def test_invalid_format(self):
         """Test that invalid formats raise errors."""
-        with self.assertRaises(argparse.ArgumentTypeError) as cm:
+        with pytest.raises(argparse.ArgumentTypeError) as cm:
             abandon.check_revision_id("invalid")
-        self.assertIn("Invalid Revision ID", str(cm.exception))
+        assert "Invalid Revision ID" in str(cm.value)
 
-        with self.assertRaises(argparse.ArgumentTypeError) as cm:
+        with pytest.raises(argparse.ArgumentTypeError) as cm:
             abandon.check_revision_id("D")
-        self.assertIn("Invalid Revision ID", str(cm.exception))
+        assert "Invalid Revision ID" in str(cm.value)
 
-        with self.assertRaises(argparse.ArgumentTypeError) as cm:
+        with pytest.raises(argparse.ArgumentTypeError) as cm:
             abandon.check_revision_id("123-125")
-        self.assertIn("Invalid Revision ID", str(cm.exception))
+        assert "Invalid Revision ID" in str(cm.value)
 
 
 class TestAbandonRevisions(unittest.TestCase):
@@ -131,9 +132,9 @@ class TestAbandonRevisions(unittest.TestCase):
         mock_conduit.apply_transactions_to_revision.assert_not_called()
 
         # Verify warning was logged
-        self.assertIn(
-            Contains("All specified revisions are already abandoned."),
-            logging_watcher.output,
+        assert (
+            Contains("All specified revisions are already abandoned.")
+            in logging_watcher.output
         )
 
     @mock.patch("mozphab.commands.abandon.conduit")
@@ -141,12 +142,12 @@ class TestAbandonRevisions(unittest.TestCase):
         """Test handling of connection failures."""
         mock_conduit.check.return_value = False
 
-        with self.assertRaises(exceptions.Error) as cm:
+        with pytest.raises(exceptions.Error) as cm:
             abandon.abandon_revisions(
                 abandon.AbandonOptions(revision_ids=(123,), yes=True)
             )
 
-        self.assertIn("Failed to use Conduit API", str(cm.exception))
+        assert "Failed to use Conduit API" in str(cm.value)
 
     @mock.patch("mozphab.commands.abandon.conduit")
     def test_abandon_revisions_not_found(self, mock_conduit):
@@ -154,12 +155,12 @@ class TestAbandonRevisions(unittest.TestCase):
         mock_conduit.check.return_value = True
         mock_conduit.get_revisions.return_value = []
 
-        with self.assertRaises(exceptions.Error) as cm:
+        with pytest.raises(exceptions.Error) as cm:
             abandon.abandon_revisions(
                 abandon.AbandonOptions(revision_ids=(999,), yes=True)
             )
 
-        self.assertIn("No revisions found", str(cm.exception))
+        assert "No revisions found" in str(cm.value)
 
     @mock.patch("mozphab.commands.abandon.conduit")
     @mock.patch("mozphab.commands.abandon.prompt")
@@ -227,7 +228,7 @@ class TestAbandonRevisions(unittest.TestCase):
         mock_conduit.apply_transactions_to_revision.assert_has_calls(expected_calls)
 
         # Verify already abandoned message was logged
-        self.assertIn(Contains("Already abandoned: D124"), logging_watcher.output)
+        assert Contains("Already abandoned: D124") in logging_watcher.output
 
 
 class TestAbandonMainFunction(unittest.TestCase):
@@ -255,10 +256,10 @@ class TestAbandonMainFunction(unittest.TestCase):
         args = argparse.Namespace(revisions=[123], yes=False)
 
         # Verify error is propagated
-        with self.assertRaises(exceptions.Error) as cm:
+        with pytest.raises(exceptions.Error) as cm:
             abandon.abandon(None, args)
 
-        self.assertEqual(str(cm.exception), "Test error")
+        assert str(cm.value) == "Test error"
 
 
 class TestAbandonParser(unittest.TestCase):
@@ -275,15 +276,15 @@ class TestAbandonParser(unittest.TestCase):
 
         # Test parsing valid arguments (check_revision_id converts to int)
         args = parent_parser.parse_args(["abandon", "D123", "D124"])
-        self.assertEqual(args.revisions, [123, 124])
-        self.assertFalse(args.yes)
+        assert args.revisions == [123, 124]
+        assert not args.yes
 
         # Test with --yes flag
         args = parent_parser.parse_args(["abandon", "--yes", "D123"])
-        self.assertEqual(args.revisions, [123])
-        self.assertTrue(args.yes)
+        assert args.revisions == [123]
+        assert args.yes
 
         # Test with -y flag
         args = parent_parser.parse_args(["abandon", "-y", "D123"])
-        self.assertEqual(args.revisions, [123])
-        self.assertTrue(args.yes)
+        assert args.revisions == [123]
+        assert args.yes
