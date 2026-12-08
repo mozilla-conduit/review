@@ -23,20 +23,20 @@ from glean import testing
 # NOTE: Set the environment variables before importing any of mozphab modules.
 os.environ["MOZPHAB_NO_USER_CONFIG"] = "1"
 
-from mozphab import (  # noqa: E402
+from mozphab import (
     conduit,
     environment,
     mozphab,
     repository,
     user,
 )
-from mozphab import (  # noqa: E402
+from mozphab import (
     config as config_module,
 )
-from mozphab.git import Git  # noqa: E402
-from mozphab.logger import logger  # noqa: E402
-from mozphab.mercurial import Mercurial  # noqa: E402
-from mozphab.models import RemoteDiff, Revision  # noqa: E402
+from mozphab.git import Git
+from mozphab.logger import logger
+from mozphab.mercurial import Mercurial
+from mozphab.models import RemoteDiff, Revision
 
 environment.SHOW_SPINNER = False
 environment.HTTP_ALLOWED = True
