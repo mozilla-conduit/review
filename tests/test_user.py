@@ -140,13 +140,13 @@ def test_set_user_data(m_time, m_save, m_whoami, m_hashlib, user_data):
     m_hashlib.md5.return_value = hexdigest
     m_time.time.return_value = 123
     assert user_data.set_user_data()
-    assert {
+    assert user_data.to_dict() == {
         "user_code": user_code,
         "is_employee": False,
         "installation_id": "installation11111111111111111111",
         "last_check": 123,
         "review_queue_last_reminder": 0,
-    } == user_data.to_dict()
+    }
 
     # Create user_data file, employee
     user_data.path.unlink()

@@ -373,23 +373,28 @@ class Commits(unittest.TestCase):
     def test_commit_preview(self):
         build = helpers.build_commit_title
 
-        assert "Bug 1, blah, r=turnip" == build(
-            commit("1", ([], ["turnip"]), title="bug 1, blah, r=turnip")
+        assert (
+            build(commit("1", ([], ["turnip"]), title="bug 1, blah, r=turnip"))
+            == "Bug 1, blah, r=turnip"
         )
-        assert "blah (Bug 1) r=turnip" == build(
-            commit("1", ([], ["turnip"]), title="blah (bug 1) r=turnip")
+        assert (
+            build(commit("1", ([], ["turnip"]), title="blah (bug 1) r=turnip"))
+            == "blah (Bug 1) r=turnip"
         )
-        assert "Bug 1 - blah r?turnip" == build(
-            commit("1", (["turnip"], []), title="blah r?turnip")
+        assert (
+            build(commit("1", (["turnip"], []), title="blah r?turnip"))
+            == "Bug 1 - blah r?turnip"
         )
 
-        assert "blah r=turnip" == build(
-            commit("", ([], ["turnip"]), title="blah r=turnip")
+        assert (
+            build(commit("", ([], ["turnip"]), title="blah r=turnip"))
+            == "blah r=turnip"
         )
-        assert "Bug 1 - blah" == build(commit("1", None, title="Bug 1 - blah r?turnip"))
-        assert "Bug 1 - blah" == build(commit("1", None, title="Bug 1 - blah r=turnip"))
-        assert "Bug 1 - helper_bug2.html" == build(
-            commit("1", None, title="Bug 1 - helper_bug2.html")
+        assert build(commit("1", None, title="Bug 1 - blah r?turnip")) == "Bug 1 - blah"
+        assert build(commit("1", None, title="Bug 1 - blah r=turnip")) == "Bug 1 - blah"
+        assert (
+            build(commit("1", None, title="Bug 1 - helper_bug2.html"))
+            == "Bug 1 - helper_bug2.html"
         )
 
     @mock.patch("mozphab.helpers.build_commit_title")
@@ -397,184 +402,207 @@ class Commits(unittest.TestCase):
         m_build_commit_title.side_effect = lambda x: x.title + " preview"
         commits = [Commit(title="a"), Commit(title="b")]
         helpers.update_commit_title_previews(commits)
-        assert [
+        assert commits == [
             Commit(title="a", title_preview="a preview"),
             Commit(title="b", title_preview="b preview"),
-        ] == commits
+        ]
 
     def test_replace_request_reviewers(self):
         replace = helpers.replace_reviewers
-        assert "" == replace("", reviewers_dict())
-        assert "Title" == replace("Title", reviewers_dict())
-        assert "Title\n\nr?one r=two" == replace(
-            "Title\n\nr?one r=two", reviewers_dict()
+        assert replace("", reviewers_dict()) == ""
+        assert replace("Title", reviewers_dict()) == "Title"
+        assert (
+            replace("Title\n\nr?one r=two", reviewers_dict()) == "Title\n\nr?one r=two"
         )
-        assert "r?one" == replace("", reviewers_dict([["one"], []]))
-        assert "r?one" == replace("r?one", reviewers_dict([["one"], []]))
-        assert "r?one,two" == replace("", reviewers_dict([["one", "two"], []]))
-        assert "Some Title r?one,two" == replace(
-            "Some Title", reviewers_dict([["one", "two"], []])
+        assert replace("", reviewers_dict([["one"], []])) == "r?one"
+        assert replace("r?one", reviewers_dict([["one"], []])) == "r?one"
+        assert replace("", reviewers_dict([["one", "two"], []])) == "r?one,two"
+        assert (
+            replace("Some Title", reviewers_dict([["one", "two"], []]))
+            == "Some Title r?one,two"
         )
-        assert "Title r?one\n\nDescr\niption" == replace(
-            "Title\n\nDescr\niption", reviewers_dict([["one"], []])
+        assert (
+            replace("Title\n\nDescr\niption", reviewers_dict([["one"], []]))
+            == "Title r?one\n\nDescr\niption"
         )
-        assert "Title r?one,two\n\nr?two" == replace(
-            "Title\n\nr?two", reviewers_dict([["one", "two"], []])
+        assert (
+            replace("Title\n\nr?two", reviewers_dict([["one", "two"], []]))
+            == "Title r?one,two\n\nr?two"
         )
 
-        assert "Title" == replace("Title r?one", reviewers_dict())
-        assert "Title" == replace("Title r?one,two", reviewers_dict())
-        assert "Title" == replace("Title r?one r?two", reviewers_dict())
-        assert "Title r?one!" == replace("Title r?one!", reviewers_dict([["one!"], []]))
-        assert "Title r?one" == replace("Title r?one!", reviewers_dict([["one"], []]))
-        assert "Title r?one!" == replace("Title r?one", reviewers_dict([["one!"], []]))
-        assert "Title r?one" == replace("Title r?one", reviewers_dict([["one"], []]))
-        assert "Title r?one one" == replace(
-            "Title r? one", reviewers_dict([["one"], []])
+        assert replace("Title r?one", reviewers_dict()) == "Title"
+        assert replace("Title r?one,two", reviewers_dict()) == "Title"
+        assert replace("Title r?one r?two", reviewers_dict()) == "Title"
+        assert replace("Title r?one!", reviewers_dict([["one!"], []])) == "Title r?one!"
+        assert replace("Title r?one!", reviewers_dict([["one"], []])) == "Title r?one"
+        assert replace("Title r?one", reviewers_dict([["one!"], []])) == "Title r?one!"
+        assert replace("Title r?one", reviewers_dict([["one"], []])) == "Title r?one"
+        assert (
+            replace("Title r? one", reviewers_dict([["one"], []])) == "Title r?one one"
         )
-        assert "Title r?one,two" == replace(
-            "Title r?one,two", reviewers_dict([["one", "two"], []])
+        assert (
+            replace("Title r?one,two", reviewers_dict([["one", "two"], []]))
+            == "Title r?one,two"
         )
-        assert "Title r?one,two" == replace(
-            "Title r?two", reviewers_dict([["one", "two"], []])
+        assert (
+            replace("Title r?two", reviewers_dict([["one", "two"], []]))
+            == "Title r?one,two"
         )
-        assert "Title r?one,two" == replace(
-            "Title r?one r?two", reviewers_dict([["one", "two"], []])
+        assert (
+            replace("Title r?one r?two", reviewers_dict([["one", "two"], []]))
+            == "Title r?one,two"
         )
-        assert "Title r?one" == replace("Title r=one", reviewers_dict([["one"], []]))
-        assert "Title r?one" == replace(
-            "Title r=one,two", reviewers_dict([["one"], []])
+        assert replace("Title r=one", reviewers_dict([["one"], []])) == "Title r?one"
+        assert (
+            replace("Title r=one,two", reviewers_dict([["one"], []])) == "Title r?one"
         )
-        assert "Title r?one,two" == replace(
-            "Title r=one,two", reviewers_dict([["one", "two"], []])
+        assert (
+            replace("Title r=one,two", reviewers_dict([["one", "two"], []]))
+            == "Title r?one,two"
         )
-        assert "Title r?one,two" == replace(
-            "Title r=one r=two", reviewers_dict([["one", "two"], []])
+        assert (
+            replace("Title r=one r=two", reviewers_dict([["one", "two"], []]))
+            == "Title r?one,two"
         )
-        assert "Title r?one,two" == replace(
-            "Title r?one r=two", reviewers_dict([["one", "two"], []])
+        assert (
+            replace("Title r?one r=two", reviewers_dict([["one", "two"], []]))
+            == "Title r?one,two"
         )
 
     def test_replace_granted_reviewers(self):
         replace = helpers.replace_reviewers
-        assert "r=one" == replace("", reviewers_dict([[], ["one"]]))
-        assert "r=one" == replace("r=one", reviewers_dict([[], ["one"]]))
-        assert "r=one,two" == replace("", reviewers_dict([[], ["one", "two"]]))
-        assert "Some Title r=one,two" == replace(
-            "Some Title", reviewers_dict([[], ["one", "two"]])
+        assert replace("", reviewers_dict([[], ["one"]])) == "r=one"
+        assert replace("r=one", reviewers_dict([[], ["one"]])) == "r=one"
+        assert replace("", reviewers_dict([[], ["one", "two"]])) == "r=one,two"
+        assert (
+            replace("Some Title", reviewers_dict([[], ["one", "two"]]))
+            == "Some Title r=one,two"
         )
-        assert "Title r=one\n\nDescr\niption" == replace(
-            "Title\n\nDescr\niption", reviewers_dict([[], ["one"]])
+        assert (
+            replace("Title\n\nDescr\niption", reviewers_dict([[], ["one"]]))
+            == "Title r=one\n\nDescr\niption"
         )
-        assert "Title r=one,two\n\nr?two" == replace(
-            "Title\n\nr?two", reviewers_dict([[], ["one", "two"]])
+        assert (
+            replace("Title\n\nr?two", reviewers_dict([[], ["one", "two"]]))
+            == "Title r=one,two\n\nr?two"
         )
-        assert "Title" == replace("Title r=one", reviewers_dict())
-        assert "Title" == replace("Title r=one,two", reviewers_dict())
-        assert "Title" == replace("Title r=one r=two", reviewers_dict())
-        assert "Title r=one" == replace("Title r=one", reviewers_dict([[], ["one"]]))
-        assert "Title r=one!" == replace("Title r=one!", reviewers_dict([[], ["one!"]]))
-        assert "Title r=one" == replace("Title r=one!", reviewers_dict([[], ["one"]]))
-        assert "Title r=one!" == replace("Title r=one", reviewers_dict([[], ["one!"]]))
-        assert "Title r=one one" == replace(
-            "Title r= one", reviewers_dict([[], ["one"]])
+        assert replace("Title r=one", reviewers_dict()) == "Title"
+        assert replace("Title r=one,two", reviewers_dict()) == "Title"
+        assert replace("Title r=one r=two", reviewers_dict()) == "Title"
+        assert replace("Title r=one", reviewers_dict([[], ["one"]])) == "Title r=one"
+        assert replace("Title r=one!", reviewers_dict([[], ["one!"]])) == "Title r=one!"
+        assert replace("Title r=one!", reviewers_dict([[], ["one"]])) == "Title r=one"
+        assert replace("Title r=one", reviewers_dict([[], ["one!"]])) == "Title r=one!"
+        assert (
+            replace("Title r= one", reviewers_dict([[], ["one"]])) == "Title r=one one"
         )
-        assert "Title r=one,two" == replace(
-            "Title r=one,two", reviewers_dict([[], ["one", "two"]])
+        assert (
+            replace("Title r=one,two", reviewers_dict([[], ["one", "two"]]))
+            == "Title r=one,two"
         )
-        assert "Title r=one,two" == replace(
-            "Title r=two", reviewers_dict([[], ["one", "two"]])
+        assert (
+            replace("Title r=two", reviewers_dict([[], ["one", "two"]]))
+            == "Title r=one,two"
         )
-        assert "Title r=one,two" == replace(
-            "Title r=one r=two", reviewers_dict([[], ["one", "two"]])
+        assert (
+            replace("Title r=one r=two", reviewers_dict([[], ["one", "two"]]))
+            == "Title r=one,two"
         )
-        assert "Title r=one" == replace("Title r?one", reviewers_dict([[], ["one"]]))
-        assert "Title r=one" == replace(
-            "Title r?one,two", reviewers_dict([[], ["one"]])
+        assert replace("Title r?one", reviewers_dict([[], ["one"]])) == "Title r=one"
+        assert (
+            replace("Title r?one,two", reviewers_dict([[], ["one"]])) == "Title r=one"
         )
-        assert "Title r=one,two" == replace(
-            "Title r?one,two", reviewers_dict([[], ["one", "two"]])
+        assert (
+            replace("Title r?one,two", reviewers_dict([[], ["one", "two"]]))
+            == "Title r=one,two"
         )
-        assert "Title r=one,two" == replace(
-            "Title r?one r?two", reviewers_dict([[], ["one", "two"]])
+        assert (
+            replace("Title r?one r?two", reviewers_dict([[], ["one", "two"]]))
+            == "Title r=one,two"
         )
-        assert "Title r=one,two" == replace(
-            "Title r=one r?two", reviewers_dict([[], ["one", "two"]])
+        assert (
+            replace("Title r=one r?two", reviewers_dict([[], ["one", "two"]]))
+            == "Title r=one,two"
         )
 
     def test_replace_mixed_reviewers(self):
         replace = helpers.replace_reviewers
-        assert "Title r?one r=two" == replace(
-            "Title", reviewers_dict([["one"], ["two"]])
+        assert (
+            replace("Title", reviewers_dict([["one"], ["two"]])) == "Title r?one r=two"
         )
-        assert "Title r?one r=two" == replace(
-            "Title r=one r?two", reviewers_dict([["one"], ["two"]])
+        assert (
+            replace("Title r=one r?two", reviewers_dict([["one"], ["two"]]))
+            == "Title r?one r=two"
         )
-        assert "Title r?one r=two" == replace(
-            "Title r?two r=one", reviewers_dict([["one"], ["two"]])
+        assert (
+            replace("Title r?two r=one", reviewers_dict([["one"], ["two"]]))
+            == "Title r?one r=two"
         )
-        assert "Title r?one,two r=three" == replace(
-            "Title r=one r?two", reviewers_dict([["one", "two"], ["three"]])
+        assert (
+            replace("Title r=one r?two", reviewers_dict([["one", "two"], ["three"]]))
+            == "Title r?one,two r=three"
         )
-        assert "Title r?one r=two,three" == replace(
-            "Title r=one r?two", reviewers_dict([["one"], ["two", "three"]])
+        assert (
+            replace("Title r=one r?two", reviewers_dict([["one"], ["two", "three"]]))
+            == "Title r?one r=two,three"
         )
 
     @unittest.skip("These tests should pass we should fix the function")
     def test_badly_replaced_reviewers(self):
         replace = helpers.replace_reviewers
         # r?two
-        assert "r?one" == replace("r?two", reviewers_dict([["one"], []]))
+        assert replace("r?two", reviewers_dict([["one"], []])) == "r?one"
         # r=one
-        assert "r?one" == replace("r=one", reviewers_dict([["one"], []]))
+        assert replace("r=one", reviewers_dict([["one"], []])) == "r?one"
         # r? one
-        assert "r?one one" == replace("r? one", reviewers_dict([["one"], []]))
+        assert replace("r? one", reviewers_dict([["one"], []])) == "r?one one"
         # r?one,
-        assert "r?one" == replace("r?one,", reviewers_dict([["one"], []]))
+        assert replace("r?one,", reviewers_dict([["one"], []])) == "r?one"
         # r?one
-        assert "r?one,two" == replace("r?one", reviewers_dict([["one", "two"], []]))
+        assert replace("r?one", reviewers_dict([["one", "two"], []])) == "r?one,two"
         # r?one,two
-        assert "r?one" == replace("r?one,two", reviewers_dict([["one"], []]))
+        assert replace("r?one,two", reviewers_dict([["one"], []])) == "r?one"
         # Title r?one,two,,two
-        assert "Title r?one,two" == replace(
-            "Title r?one,,two", reviewers_dict([["one"], ["two"], []])
+        assert (
+            replace("Title r?one,,two", reviewers_dict([["one"], ["two"], []]))
+            == "Title r?one,two"
         )
         # r?one
-        assert "" == replace("r?one", reviewers_dict())
+        assert replace("r?one", reviewers_dict()) == ""
         # r?one,two
-        assert "" == replace("r?one,two", reviewers_dict())
+        assert replace("r?one,two", reviewers_dict()) == ""
         # r?one
-        assert "" == replace("r?one r?two", reviewers_dict())
+        assert replace("r?one r?two", reviewers_dict()) == ""
         # r?two
-        assert "r?one,two" == replace("r?two", reviewers_dict([["one", "two"], []]))
+        assert replace("r?two", reviewers_dict([["one", "two"], []])) == "r?one,two"
         # r?one r?one,two
-        assert "r?one,two" == replace(
-            "r?one r?two", reviewers_dict([["one", "two"], []])
+        assert (
+            replace("r?one r?two", reviewers_dict([["one", "two"], []])) == "r?one,two"
         )
         # r=one
-        assert "r?one" == replace("r=one", reviewers_dict([["one"], []]))
+        assert replace("r=one", reviewers_dict([["one"], []])) == "r?one"
         # r=one,two
-        assert "r?one" == replace("r=one,two", reviewers_dict([["one"], []]))
+        assert replace("r=one,two", reviewers_dict([["one"], []])) == "r?one"
         # r=one,two
-        assert "r?one,two" == replace("r=one,two", reviewers_dict([["one", "two"], []]))
+        assert replace("r=one,two", reviewers_dict([["one", "two"], []])) == "r?one,two"
         # r=one, r?one,two
-        assert "r?one,two" == replace(
-            "r=one r=two", reviewers_dict([["one", "two"], []])
+        assert (
+            replace("r=one r=two", reviewers_dict([["one", "two"], []])) == "r?one,two"
         )
         # r? one, r?one,two
-        assert "r?one,two" == replace(
-            "r?one r=two", reviewers_dict([["one", "two"], []])
+        assert (
+            replace("r?one r=two", reviewers_dict([["one", "two"], []])) == "r?one,two"
         )
 
         # Granted
         # r=two
-        assert "r=one" == replace("r=two", reviewers_dict([[], ["one"]]))
+        assert replace("r=two", reviewers_dict([[], ["one"]])) == "r=one"
         # r?one
-        assert "r=one" == replace("r?one", reviewers_dict([[], ["one"]]))
+        assert replace("r?one", reviewers_dict([[], ["one"]])) == "r=one"
         # r?one
-        assert "r=one,two" == replace("r=one", reviewers_dict([[], ["one", "two"]]))
+        assert replace("r=one", reviewers_dict([[], ["one", "two"]])) == "r=one,two"
         # r?one,two
-        assert "r?one" == replace("r?one,two", reviewers_dict([["one"], []]))
+        assert replace("r?one,two", reviewers_dict([["one"], []])) == "r?one"
 
     def test_show_commit_stack(self):
         submit.conduit.set_repo(repository.Repository("", "", "http://phab"))
@@ -1393,7 +1421,7 @@ class TestUpdateCommitSummary(unittest.TestCase):
             '"id":56,"phid":"PHID-DREV-ke6jhbdnwd5chtnk2q5w"},'
             '"transactions":[{"phid":"PHID-XACT-DREV-itlxgx7rsjrcnta"}]}} '
         )
-        assert None is helpers.parse_api_error(api_response)
+        assert helpers.parse_api_error(api_response) is None
 
     def test_parse_api_response_with_errors(self):
         # Error response from running:
@@ -1405,8 +1433,9 @@ class TestUpdateCommitSummary(unittest.TestCase):
             '"response":null} '
         )
         assert (
-            'ERR-CONDUIT-CORE: Parameter "transactions" is not a list of transactions.'
-            == helpers.parse_api_error(api_response)
+            helpers.parse_api_error(api_response)
+            == 'ERR-CONDUIT-CORE: Parameter "transactions" is not a list of '
+            "transactions."
         )
 
 

@@ -320,30 +320,32 @@ def test_ask_include_children_asks(m_prompt, m_config, answer, expected):
 def test_strip_depends_on():
     strip = helpers.strip_depends_on
 
-    assert "" == strip("Depends on D123")
-    assert "" == strip("\n Depends on D1\n")
-    assert "title" == strip("title\n\nDepends on D1")
-    assert "title\n\nbefore\n\nafter" == strip("title\n\nbefore\nDepends on D1\nafter")
-    assert "Depends on DA" == strip("Depends on DA")
+    assert strip("Depends on D123") == ""
+    assert strip("\n Depends on D1\n") == ""
+    assert strip("title\n\nDepends on D1") == "title"
+    assert strip("title\n\nbefore\nDepends on D1\nafter") == "title\n\nbefore\n\nafter"
+    assert strip("Depends on DA") == "Depends on DA"
 
 
 def test_prepare_body():
     prep = helpers.prepare_body
-    assert "\n\nDifferential Revision: http://phabricator.test/D1" == prep(
-        "", "", 1, "http://phabricator.test"
-    )
-    assert "\n\nDifferential Revision: http://phabricator.test/D2" == prep(
-        "", "", 2, "http://phabricator.test"
-    )
-    assert "title\n\n" "Differential Revision: http://phabricator.test/D2" == prep(
-        "title", "", 2, "http://phabricator.test"
+    assert (
+        prep("", "", 1, "http://phabricator.test")
+        == "\n\nDifferential Revision: http://phabricator.test/D1"
     )
     assert (
-        "title\n\n"
+        prep("", "", 2, "http://phabricator.test")
+        == "\n\nDifferential Revision: http://phabricator.test/D2"
+    )
+    assert (
+        prep("title", "", 2, "http://phabricator.test") == "title\n\n"
+        "Differential Revision: http://phabricator.test/D2"
+    )
+    assert (
+        prep("title", "some\nsummary", 2, "http://phabricator.test") == "title\n\n"
         "some\n"
         "summary\n\n"
         "Differential Revision: http://phabricator.test/D2"
-        == prep("title", "some\nsummary", 2, "http://phabricator.test")
     )
 
 

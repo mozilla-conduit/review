@@ -242,23 +242,23 @@ def test_branches_to_rebase(m_git_git_out, git):
 
     # No branch returned - not a real case - we don't work without branches
     m_git_git_out.return_value = []
-    assert {} == git_find([Commit(orig_node="_aaa", node="aaa")])
+    assert git_find([Commit(orig_node="_aaa", node="aaa")]) == {}
 
     # No amend, no branches to rebase
     m_git_git_out.return_value = ["branch"]
-    assert {} == git_find([Commit(orig_node="aaa", node="aaa")])
+    assert git_find([Commit(orig_node="aaa", node="aaa")]) == {}
 
     # One commit, one branch
     m_git_git_out.return_value = ["branch"]
-    assert {"branch": ["aaa", "_aaa"]} == git_find(
-        [Commit(orig_node="_aaa", node="aaa")]
-    )
+    assert git_find([Commit(orig_node="_aaa", node="aaa")]) == {
+        "branch": ["aaa", "_aaa"]
+    }
 
     # Two commits one branch
     m_git_git_out.return_value = ["branch"]
-    assert {"branch": ["bbb", "_bbb"]} == git_find(
+    assert git_find(
         [Commit(orig_node="_aaa", node="aaa"), Commit(orig_node="_bbb", node="bbb")]
-    )
+    ) == {"branch": ["bbb", "_bbb"]}
 
     # Two branches one commit
     # ... (branch1)
@@ -267,18 +267,19 @@ def test_branches_to_rebase(m_git_git_out, git):
     # * aaa
     # More realistic output from the git command
     m_git_git_out.return_value = ["*  branch1", "  branch2"]
-    assert {"branch1": ["aaa", "_aaa"], "branch2": ["aaa", "_aaa"]} == git_find(
-        [Commit(orig_node="_aaa", node="aaa")]
-    )
+    assert git_find([Commit(orig_node="_aaa", node="aaa")]) == {
+        "branch1": ["aaa", "_aaa"],
+        "branch2": ["aaa", "_aaa"],
+    }
 
     # ... (branch1)
     # | * bbb (branch2)
     # |/
     # * aaa
     m_git_git_out.side_effect = (["branch1", "branch2"], ["branch2"])
-    assert {"branch1": ["aaa", "_aaa"], "branch2": ["bbb", "_bbb"]} == git_find(
+    assert git_find(
         [Commit(orig_node="_aaa", node="aaa"), Commit(orig_node="_bbb", node="bbb")]
-    )
+    ) == {"branch1": ["aaa", "_aaa"], "branch2": ["bbb", "_bbb"]}
 
     # * ... (master)
     # | * ... (feature1)
@@ -298,28 +299,28 @@ def test_branches_to_rebase(m_git_git_out, git):
         ["feature1", "feature1_1"],  # ccc
         ["feature1_1"],  # ddd
     )
-    assert {
-        "master": ["bbb", "_bbb"],
-        "feature1": ["ccc", "_ccc"],
-        "feature2": ["bbb", "_bbb"],
-        "feature1_1": ["ddd", "_ddd"],
-    } == git_find(
+    assert git_find(
         [
             Commit(orig_node="_aaa", node="aaa"),
             Commit(orig_node="_bbb", node="bbb"),
             Commit(orig_node="_ccc", node="ccc"),
             Commit(orig_node="_ddd", node="ddd"),
         ]
-    )
+    ) == {
+        "master": ["bbb", "_bbb"],
+        "feature1": ["ccc", "_ccc"],
+        "feature2": ["bbb", "_bbb"],
+        "feature1_1": ["ddd", "_ddd"],
+    }
 
 
 def test_get_direct_children(git):
     get_children = git._get_direct_children
     rev_list = ["aaa bbb ccc", "bbb", "ccc ddd"]
-    assert ["bbb", "ccc"] == get_children("aaa", rev_list)
-    assert [] == get_children("bbb", rev_list)
-    assert ["ddd"] == get_children("ccc", rev_list)
-    assert [] == get_children("xxx", rev_list)
+    assert get_children("aaa", rev_list) == ["bbb", "ccc"]
+    assert get_children("bbb", rev_list) == []
+    assert get_children("ccc", rev_list) == ["ddd"]
+    assert get_children("xxx", rev_list) == []
 
 
 def test_is_child(git):
@@ -404,7 +405,7 @@ def test_configure(m_git_git_out, m_git_get_first, m_parse_config, m_config, git
     git.git.command = ["git"]
     m_parse_config.return_value = {"user.email": "email"}
     configure()
-    assert ["git"] == git.git.command
+    assert git.git.command == ["git"]
     m_git_get_first.assert_not_called()
 
     m_parse_config.return_value = {
@@ -413,8 +414,8 @@ def test_configure(m_git_git_out, m_git_get_first, m_parse_config, m_config, git
         "cinnabar.helper": "string",
     }
     configure()
-    assert ["git"] == git.git.command
-    assert ["cinnabar"] == git.git.extensions
+    assert git.git.command == ["git"]
+    assert git.git.extensions == ["cinnabar"]
 
     safe_options = (
         ["git"]
@@ -424,8 +425,8 @@ def test_configure(m_git_git_out, m_git_get_first, m_parse_config, m_config, git
     )
     configure(safe_mode=True)
     assert safe_options == git.git.command
-    assert "" == git.git._env["HOME"]
-    assert "" == git.git._env["XDG_CONFIG_HOME"]
+    assert git.git._env["HOME"] == ""
+    assert git.git._env["XDG_CONFIG_HOME"] == ""
 
 
 @mock.patch("mozphab.git.Git.git_out")
@@ -480,7 +481,7 @@ def test_check_node(m_phab_vcs, m_git_is_node, m_hg2git, git):
     assert "Mercurial SHA1 detected, but commit not found" in str(e.value)
 
     m_git_is_node.side_effect = (False, True)
-    assert "git_aabbcc" == git.check_node(node)
+    assert git.check_node(node) == "git_aabbcc"
 
 
 @mock.patch("mozphab.git.Git.get_current_node")

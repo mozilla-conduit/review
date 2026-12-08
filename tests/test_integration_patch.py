@@ -205,16 +205,16 @@ def test_patch_no_commit(
     }[method]
 
     mozphab.main(["patch", "D1", "--no-commit"], is_development=True)
-    assert [".arcconfig", ".hg", "X"] == sorted(os.listdir(str(hg_repo_path)))
+    assert sorted(os.listdir(str(hg_repo_path))) == [".arcconfig", ".hg", "X"]
     test_file = hg_repo_path / "X"
-    assert "a\n" == test_file.read_text()
+    assert test_file.read_text() == "a\n"
     result = hg_out("log", "-G")
     assert "@  changeset:   0:" in result
     test_file.unlink()
 
     m_call_conduit.side_effect = [BIN_PATCH_DIFF]
     mozphab.main(["patch", "D1", "--no-commit"], is_development=True)
-    assert [".arcconfig", ".hg", "sample.bin"] == sorted(os.listdir(str(hg_repo_path)))
+    assert sorted(os.listdir(str(hg_repo_path))) == [".arcconfig", ".hg", "sample.bin"]
     test_file = hg_repo_path / "sample.bin"
     test_file.unlink()
 
@@ -228,9 +228,9 @@ def test_patch_no_commit(
         2: PATCH_2_DIFF,
     }[args["diffID"]]
     mozphab.main(["patch", "D2", "--no-commit"], is_development=True)
-    assert [".arcconfig", ".hg", "X"] == sorted(os.listdir(str(hg_repo_path)))
+    assert sorted(os.listdir(str(hg_repo_path))) == [".arcconfig", ".hg", "X"]
     test_file = hg_repo_path / "X"
-    assert "b\n" == test_file.read_text()
+    assert test_file.read_text() == "b\n"
     test_file.unlink()
 
 
@@ -259,26 +259,26 @@ def test_git_patch_with_commit(
     }[method]
 
     mozphab.main(["patch", "D1", "--apply-to", "here"], is_development=True)
-    assert [".arcconfig", ".git", "X"] == sorted(os.listdir(str(git_repo_path)))
+    assert sorted(os.listdir(str(git_repo_path))) == [".arcconfig", ".git", "X"]
     test_file = git_repo_path / "X"
-    assert "a\n" == test_file.read_text()
+    assert test_file.read_text() == "a\n"
     result = git_out("log", "--all", "--format=[%at] %an <%ae>%n%s %P%n%b")
-    assert 1 == result.count("[1547806078] user <author@example.com>")
-    assert 1 == result.count("title R1")
-    assert 1 == result.count("Differential Revision: http://example.test/D1")
+    assert result.count("[1547806078] user <author@example.com>") == 1
+    assert result.count("title R1") == 1
+    assert result.count("Differential Revision: http://example.test/D1") == 1
     result = git_out("branch")
     assert "* phab-D1" in result
 
     time.sleep(1)  # to ensure the patch is applied with a different timestamp
     m_call_conduit.side_effect = [PATCH_1_DIFF]
     mozphab.main(["patch", "D1"], is_development=True)
-    assert [".arcconfig", ".git", "X"] == sorted(os.listdir(str(git_repo_path)))
+    assert sorted(os.listdir(str(git_repo_path))) == [".arcconfig", ".git", "X"]
     test_file = git_repo_path / "X"
-    assert "a\n" == test_file.read_text()
+    assert test_file.read_text() == "a\n"
     result = git_out("log", "--all", "--format=[%at] %an <%ae>%n%s %P%n%b")
-    assert 2 == result.count("[1547806078] user <author@example.com>")
-    assert 2 == result.count("title R1")
-    assert 2 == result.count("Differential Revision: http://example.test/D1")
+    assert result.count("[1547806078] user <author@example.com>") == 2
+    assert result.count("title R1") == 2
+    assert result.count("Differential Revision: http://example.test/D1") == 2
     result = git_out("branch")
     assert "* phab-D1_1" in result
     assert "  phab-D1" in result
@@ -288,15 +288,17 @@ def test_git_patch_with_commit(
     m_get_diffs.return_value = {"PHID-DIFF-3": diff_1}
     m_call_conduit.side_effect = [BIN_PATCH_DIFF]
     mozphab.main(["patch", "D3"], is_development=True)
-    assert [".arcconfig", ".git", "sample.bin"] == sorted(
-        os.listdir(str(git_repo_path))
-    )
+    assert sorted(os.listdir(str(git_repo_path))) == [
+        ".arcconfig",
+        ".git",
+        "sample.bin",
+    ]
     result = git_out("log", "--all", "--format=[%at] %an <%ae>%n%s %P%n%b")
-    assert 3 == result.count("[1547806078] user <author@example.com>")
-    assert 1 == result.count("title BIN")
-    assert 1 == result.count("Differential Revision: http://example.test/D3")
-    assert 2 == result.count("title R1")
-    assert 2 == result.count("Differential Revision: http://example.test/D1")
+    assert result.count("[1547806078] user <author@example.com>") == 3
+    assert result.count("title BIN") == 1
+    assert result.count("Differential Revision: http://example.test/D3") == 1
+    assert result.count("title R1") == 2
+    assert result.count("Differential Revision: http://example.test/D1") == 2
     result = git_out("branch")
     assert "* phab-D3" in result
     assert "  phab-D1_1" in result
@@ -313,16 +315,16 @@ def test_git_patch_with_commit(
         2: PATCH_2_DIFF,
     }[args["diffID"]]
     mozphab.main(["patch", "D2"], is_development=True)
-    assert [".arcconfig", ".git", "X"] == sorted(os.listdir(str(git_repo_path)))
+    assert sorted(os.listdir(str(git_repo_path))) == [".arcconfig", ".git", "X"]
     test_file = git_repo_path / "X"
-    assert "b\n" == test_file.read_text()
+    assert test_file.read_text() == "b\n"
     result = git_out("log", "--all", "--format=[%at] %an <%ae>%n%s %P%n%b")
-    assert 5 == result.count("[1547806078] user <author@example.com>")
-    assert 3 == result.count("title R1")
-    assert 3 == result.count("Differential Revision: http://example.test/D1")
-    assert 1 == result.count("Differential Revision: http://example.test/D2")
-    assert 1 == result.count("title BIN")
-    assert 1 == result.count("Differential Revision: http://example.test/D3")
+    assert result.count("[1547806078] user <author@example.com>") == 5
+    assert result.count("title R1") == 3
+    assert result.count("Differential Revision: http://example.test/D1") == 3
+    assert result.count("Differential Revision: http://example.test/D2") == 1
+    assert result.count("title BIN") == 1
+    assert result.count("Differential Revision: http://example.test/D3") == 1
     result = git_out("branch")
     assert "* phab-D2" in result
     assert "  phab-D3" in result
@@ -489,9 +491,9 @@ def test_hg_patch_with_commit(
     }[method]
 
     mozphab.main(["patch", "D1", "--apply-to", "here"], is_development=True)
-    assert [".arcconfig", ".hg", "X"] == sorted(os.listdir(str(hg_repo_path)))
+    assert sorted(os.listdir(str(hg_repo_path))) == [".arcconfig", ".hg", "X"]
     test_file = hg_repo_path / "X"
-    assert "a\n" == test_file.read_text()
+    assert test_file.read_text() == "a\n"
     result = hg_out("log", "-G")
     assert "@  changeset:   1:" in result
     assert "|  bookmark:    phab-D1" in result
@@ -502,7 +504,7 @@ def test_hg_patch_with_commit(
 
     m_call_conduit.side_effect = [BIN_PATCH_DIFF, 67]
     mozphab.main(["patch", "D1"], is_development=True)
-    assert [".arcconfig", ".hg", "sample.bin"] == sorted(os.listdir(str(hg_repo_path)))
+    assert sorted(os.listdir(str(hg_repo_path))) == [".arcconfig", ".hg", "sample.bin"]
     result = hg_out("log", "-G")
     assert "@  changeset:   2" in result
     assert "|  bookmark:    phab-D1_1" in result
@@ -522,11 +524,14 @@ def test_hg_patch_with_commit(
         2: PATCH_2_DIFF,
     }[args["diffID"]]
     mozphab.main(["patch", "D2"], is_development=True)
-    assert [".arcconfig", ".hg", "X", "unknown"] == sorted(
-        os.listdir(str(hg_repo_path))
-    )
+    assert sorted(os.listdir(str(hg_repo_path))) == [
+        ".arcconfig",
+        ".hg",
+        "X",
+        "unknown",
+    ]
     test_file = hg_repo_path / "X"
-    assert "b\n" == test_file.read_text()
+    assert test_file.read_text() == "b\n"
     result = hg_out("log", "-G")
     assert "@  changeset:   3:" in result
     assert "|  bookmark:    phab-D2" in result

@@ -44,10 +44,10 @@ def test_get_public_base_node(m_hg_log, hg):
 @mock.patch("mozphab.mercurial.Mercurial.hg_out")
 def test_get_successor(m_hg_hg_out, hg):
     m_hg_hg_out.return_value = []
-    assert (None, None) == hg._get_successor("x")
+    assert hg._get_successor("x") == (None, None)
 
     m_hg_hg_out.return_value = ["1 abcde"]
-    assert ("1", "abcde") == hg._get_successor("x")
+    assert hg._get_successor("x") == ("1", "abcde")
 
     m_hg_hg_out.return_value = ["a", "b"]
     with pytest.raises(exceptions.Error):
@@ -189,7 +189,7 @@ def test_select_stack(m_hg_hg_log, hg):
     m_hg_hg_log.side_effect = [("123456789012",), ("098765432109",)]
     hg.select_stack(StackSelection())
     assert (
-        "123456789012::098765432109" == hg.revset
+        hg.revset == "123456789012::098765432109"
     ), "The draft commits up to the working directory should be selected."
 
     m_hg_hg_log.side_effect = IndexError
@@ -199,7 +199,7 @@ def test_select_stack(m_hg_hg_log, hg):
     m_hg_hg_log.reset_mock()
     m_hg_hg_log.side_effect = [("123456789012",), ("123456789012",)]
     hg.select_stack(StackSelection(single=True))
-    assert "123456789012" == hg.revset, "`--single` should select one commit."
+    assert hg.revset == "123456789012", "`--single` should select one commit."
     assert m_hg_hg_log.call_args_list == [
         mock.call(".")
     ], "`--single` should select the working directory's commit."
@@ -207,7 +207,7 @@ def test_select_stack(m_hg_hg_log, hg):
     m_hg_hg_log.reset_mock()
     m_hg_hg_log.side_effect = [("123456789012",), ("123456789012",)]
     hg.select_stack(StackSelection(start_rev="start", single=True))
-    assert "123456789012" == hg.revset, "`--single` should select one commit."
+    assert hg.revset == "123456789012", "`--single` should select one commit."
     assert m_hg_hg_log.call_args_list == [
         mock.call("start")
     ], "`--single` with a start should select the start."
@@ -346,7 +346,7 @@ def test_check_node(m_is_node, hg):
     with pytest.raises(exceptions.NotFoundError) as e:
         hg.check_node(node)
 
-    assert "" == str(e.value)
+    assert str(e.value) == ""
 
 
 @mock.patch("mozphab.mercurial.Mercurial.hg_out_binary")

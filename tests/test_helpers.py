@@ -35,35 +35,35 @@ class Helpers(unittest.TestCase):
     @mock.patch("mozphab.helpers.json")
     def test_read_json_field(self, m_json, m_open):
         m_open.side_effect = FileNotFoundError
-        assert None is helpers.read_json_field(["nofile"], ["not existing"])
+        assert helpers.read_json_field(["nofile"], ["not existing"]) is None
 
         m_open.side_effect = NotADirectoryError
         with pytest.raises(NotADirectoryError):
             helpers.read_json_field(["nofile"], ["not existing"])
 
         m_open.side_effect = ValueError()
-        assert None is helpers.read_json_field(["nofile"], ["not existing"])
+        assert helpers.read_json_field(["nofile"], ["not existing"]) is None
 
         m_open.side_effect = None
         m_json.load.return_value = {"a": "value A", "b": 3}
-        assert None is helpers.read_json_field(["filename"], ["not existing"])
-        assert "value A" == helpers.read_json_field(["filename"], ["a"])
+        assert helpers.read_json_field(["filename"], ["not existing"]) is None
+        assert helpers.read_json_field(["filename"], ["a"]) == "value A"
 
         m_json.load.side_effect = (
             {"a": "value A", "b": 3},
             {"b": "value B", "c": {"a": "value CA"}},
         )
-        assert 3 == helpers.read_json_field(["file_a", "file_b"], ["b"])
+        assert helpers.read_json_field(["file_a", "file_b"], ["b"]) == 3
         m_json.load.side_effect = (
             {"b": "value B", "c": {"a": "value CA"}},
             {"a": "value A", "b": 3},
         )
-        assert "value B" == helpers.read_json_field(["file_b", "file_a"], ["b"])
+        assert helpers.read_json_field(["file_b", "file_a"], ["b"]) == "value B"
         m_json.load.side_effect = (
             {"a": "value A", "b": 3},
             {"b": "value B", "c": {"a": "value CA"}},
         )
-        assert "value CA" == helpers.read_json_field(["file_a", "file_b"], ["c", "a"])
+        assert helpers.read_json_field(["file_a", "file_b"], ["c", "a"]) == "value CA"
 
     @mock.patch.object(builtins, "input")
     @mock.patch("mozphab.mozphab.sys")
@@ -77,7 +77,7 @@ class Helpers(unittest.TestCase):
 
         # Default
         input_response = ""
-        assert "AAA" == helpers.prompt("", ["AAA", "BBB"])
+        assert helpers.prompt("", ["AAA", "BBB"]) == "AAA"
 
         # Escape
         m_sys.exit.side_effect = SystemExit()
@@ -90,49 +90,64 @@ class Helpers(unittest.TestCase):
             helpers.prompt("")
 
         input_response = "aaa"
-        assert "AAA" == helpers.prompt("", ["AAA", "BBB"])
+        assert helpers.prompt("", ["AAA", "BBB"]) == "AAA"
         input_response = "a"
-        assert "AAA" == helpers.prompt("", ["AAA", "BBB"])
+        assert helpers.prompt("", ["AAA", "BBB"]) == "AAA"
         input_response = "b"
-        assert "BBB" == helpers.prompt("", ["AAA", "BBB"])
+        assert helpers.prompt("", ["AAA", "BBB"]) == "BBB"
         input_response = "abc"
-        assert "abc" == helpers.prompt("")
+        assert helpers.prompt("") == "abc"
 
     def test_strip_differential_revision_from_commit_body(self):
-        assert "" == helpers.strip_differential_revision("\n\n")
-        assert "" == helpers.strip_differential_revision(
-            "\nDifferential Revision: http://phabricator.test/D123"
+        assert helpers.strip_differential_revision("\n\n") == ""
+        assert (
+            helpers.strip_differential_revision(
+                "\nDifferential Revision: http://phabricator.test/D123"
+            )
+            == ""
         )
-        assert "" == helpers.strip_differential_revision(
-            "Differential Revision: http://phabricator.test/D123"
+        assert (
+            helpers.strip_differential_revision(
+                "Differential Revision: http://phabricator.test/D123"
+            )
+            == ""
         )
-        assert "title" == helpers.strip_differential_revision(
-            "title\nDifferential Revision: http://phabricator.test/D123"
+        assert (
+            helpers.strip_differential_revision(
+                "title\nDifferential Revision: http://phabricator.test/D123"
+            )
+            == "title"
         )
-        assert "title" == helpers.strip_differential_revision(
-            "title\n\nDifferential Revision: http://phabricator.test/D123"
+        assert (
+            helpers.strip_differential_revision(
+                "title\n\nDifferential Revision: http://phabricator.test/D123"
+            )
+            == "title"
         )
-        assert "title\n\nsummary" == helpers.strip_differential_revision(
-            "title\n\n"
-            "summary\n\n"
-            "Differential Revision: http://phabricator.test/D123"
+        assert (
+            helpers.strip_differential_revision(
+                "title\n\n"
+                "summary\n\n"
+                "Differential Revision: http://phabricator.test/D123"
+            )
+            == "title\n\nsummary"
         )
 
     def test_amend_commit_message_body_with_new_revision_url(self):
         assert (
-            "Differential Revision: http://phabricator.test/D123"
-            == submit.amend_revision_url("", "http://phabricator.test/D123")
+            submit.amend_revision_url("", "http://phabricator.test/D123")
+            == "Differential Revision: http://phabricator.test/D123"
         )
         assert (
-            "title\n\nDifferential Revision: http://phabricator.test/D123"
-            == submit.amend_revision_url("title", "http://phabricator.test/D123")
+            submit.amend_revision_url("title", "http://phabricator.test/D123")
+            == "title\n\nDifferential Revision: http://phabricator.test/D123"
         )
         assert (
-            "Differential Revision: http://phabricator.test/D123"
-            == submit.amend_revision_url(
+            submit.amend_revision_url(
                 "Differential Revision: http://phabricator.test/D999",
                 "http://phabricator.test/D123",
             )
+            == "Differential Revision: http://phabricator.test/D123"
         )
 
     @mock.patch("mozphab.helpers.os.access")
@@ -171,7 +186,7 @@ def test_valid_reviewers_in_phabricator_returns_no_errors(call_conduit):
         "granted": [],
         "request": ["alice", "#user-group", "#alias1", "#alias2"],
     }
-    assert [] == conduit.conduit.check_for_invalid_reviewers(reviewers)
+    assert conduit.conduit.check_for_invalid_reviewers(reviewers) == []
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.call")
@@ -187,7 +202,7 @@ def test_disabled_reviewers(call_conduit):
         {"data": [], "maps": {"slugMap": {}}},
     )
     expected_errors = [{"name": "goober", "disabled": True}]
-    assert expected_errors == conduit.conduit.check_for_invalid_reviewers(reviewers)
+    assert conduit.conduit.check_for_invalid_reviewers(reviewers) == expected_errors
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.call")
@@ -231,7 +246,7 @@ def test_non_existent_reviewers_or_groups_generates_error_list(call_conduit):
 
     errors = conduit.conduit.check_for_invalid_reviewers(reviewers)
     errors.sort(key=lambda k: k["name"])
-    assert expected_errors == errors
+    assert errors == expected_errors
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.call")
@@ -246,12 +261,12 @@ def test_reviewer_case_sensitivity(call_conduit):
             "maps": {"slugMap": {}},
         },
     )
-    assert [] == conduit.conduit.check_for_invalid_reviewers(reviewers)
+    assert conduit.conduit.check_for_invalid_reviewers(reviewers) == []
 
 
 def test_get_users_no_users():
     conduit = mozphab.conduit
-    assert [] == conduit.get_users([])
+    assert conduit.get_users([]) == []
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.call")
@@ -260,7 +275,7 @@ def test_get_users_with_user(m_conduit):
 
     user = {"userName": "alice", "phid": "PHID-USER-1"}
     m_conduit.return_value = [user]
-    assert [user] == conduit.get_users(["alice"])
+    assert conduit.get_users(["alice"]) == [user]
     m_conduit.assert_called_once()
 
     conduit.get_users(["alice"])
@@ -269,7 +284,7 @@ def test_get_users_with_user(m_conduit):
     conduit.cache.reset()
     m_conduit.reset_mock()
     m_conduit.return_value = []
-    assert [] == conduit.get_users(["alice"])
+    assert conduit.get_users(["alice"]) == []
     m_conduit.assert_called_once()
 
 
@@ -305,15 +320,16 @@ def test_check_output(m_check_output, caplog: pytest.LogCaptureFixture):
     assert "output msg" in caplog.messages
 
     m_check_output.side_effect = ("response \nline \n",)
-    assert ["response ", "line"] == subprocess_wrapper.check_output(["command"])
+    assert subprocess_wrapper.check_output(["command"]) == ["response ", "line"]
 
     m_check_output.side_effect = ("response \nline \n",)
-    assert ["response ", "line "] == subprocess_wrapper.check_output(
-        ["command"], strip=False
-    )
+    assert subprocess_wrapper.check_output(["command"], strip=False) == [
+        "response ",
+        "line ",
+    ]
 
     m_check_output.side_effect = ("response \nline \n",)
-    assert "response \nline" == subprocess_wrapper.check_output_text(["command"])
+    assert subprocess_wrapper.check_output_text(["command"]) == "response \nline"
 
 
 def test_git_find_repo(git_repo_path):
@@ -432,18 +448,18 @@ def test_fail_find_repo():
 def test_probe_repo(m_jj, m_git, m_hg):
     m_hg.return_value = "HG"
 
-    assert "HG" == detect_repository.probe_repo("path")
+    assert detect_repository.probe_repo("path") == "HG"
 
     m_hg.side_effect = ValueError
 
     m_jj.return_value = "JJ"
-    assert "JJ" == detect_repository.probe_repo("path")
+    assert detect_repository.probe_repo("path") == "JJ"
 
     m_git.return_value = "GIT"
-    assert "GIT" == detect_repository.probe_repo("path", avoid_jj=True)
+    assert detect_repository.probe_repo("path", avoid_jj=True) == "GIT"
 
     m_jj.side_effect = ValueError
-    assert "GIT" == detect_repository.probe_repo("path")
+    assert detect_repository.probe_repo("path") == "GIT"
 
     m_git.side_effect = ValueError
     assert detect_repository.probe_repo("path") is None
@@ -767,35 +783,35 @@ class TestJoinLineseps:
         lines = []
         expected = []
         actual = helpers.join_lineseps(lines)
-        assert expected == actual
+        assert actual == expected
 
     def test_one_line(self):
         """A list with a single entry should return the same entry back."""
         lines = ["line1"]
         expected = ["line1"]
         actual = helpers.join_lineseps(lines)
-        assert expected == actual
+        assert actual == expected
 
     def test_one_line_with_newline(self):
         """A list of two entries should return one entry with the joined string."""
         lines = ["line1", "\n"]
         expected = ["line1\n"]
         actual = helpers.join_lineseps(lines)
-        assert expected == actual
+        assert actual == expected
 
     def test_two_lines_no_eof_newline(self):
         """A list of three entries should return the first two joined and the last."""
         lines = ["line1", "\n", "line2"]
         expected = ["line1\n", "line2"]
         actual = helpers.join_lineseps(lines)
-        assert expected == actual
+        assert actual == expected
 
     def test_two_lines_with_eof_newline(self):
         """A list of four entries should return a list of two joined strings."""
         lines = ["line1", "\n", "line2", "\n"]
         expected = ["line1\n", "line2\n"]
         actual = helpers.join_lineseps(lines)
-        assert expected == actual
+        assert actual == expected
 
     def test_two_empty_lines(self):
         """A list of four entries should return a list of two joined strings.
@@ -806,14 +822,14 @@ class TestJoinLineseps:
         lines = ["", "\n", "", "\n"]
         expected = ["\n", "\n"]
         actual = helpers.join_lineseps(lines)
-        assert expected == actual
+        assert actual == expected
 
     def test_form_feed_character(self):
         """Form feed character should be treated like any other character."""
         lines = ["line1", "\n", "line2\fstill on line2"]
         expected = ["line1\n", "line2\fstill on line2"]
         actual = helpers.join_lineseps(lines)
-        assert expected == actual
+        assert actual == expected
 
 
 def test_augment_commits_from_body():

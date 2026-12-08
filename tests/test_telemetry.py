@@ -38,8 +38,8 @@ def test_vcs(get_telemetry):
 
     t = get_telemetry
     t.set_vcs(Repo(Vcs.HG, "5.2"))
-    assert "hg" == t.environment.vcs.name.test_get_value()
-    assert "5.2" == t.environment.vcs.version.test_get_value()
+    assert t.environment.vcs.name.test_get_value() == "hg"
+    assert t.environment.vcs.version.test_get_value() == "5.2"
 
 
 @mock.patch("mozphab.telemetry.platform")
@@ -49,21 +49,21 @@ def test_set_os(m_distro, m_platform, get_telemetry):
     m_platform.uname.side_effect = (("Linux", "node", "release", None, None, None),)
     m_distro.linux_distribution.side_effect = (("debian", "2020.1", None),)
     t._set_os()
-    assert "debian 2020.1" == t.environment.distribution_version.test_get_value()
+    assert t.environment.distribution_version.test_get_value() == "debian 2020.1"
 
     m_platform.uname.side_effect = (("Windows", "node", "release", None, None, None),)
     m_platform.win32_ver.side_effect = (("10", "10.0.18362", "", "multiprocessor"),)
     t._set_os()
-    assert "10.0.18362" == t.environment.distribution_version.test_get_value()
+    assert t.environment.distribution_version.test_get_value() == "10.0.18362"
 
     m_platform.uname.side_effect = (("Darwin", "node", "release", None, None, None),)
     m_platform.mac_ver.side_effect = (("10.15.3", ("", "", ""), "x86_64"),)
     t._set_os()
-    assert "10.15.3" == t.environment.distribution_version.test_get_value()
+    assert t.environment.distribution_version.test_get_value() == "10.15.3"
 
     m_platform.uname.side_effect = (("Something", "node", "release", None, None, None),)
     t._set_os()
-    assert "release" == t.environment.distribution_version.test_get_value()
+    assert t.environment.distribution_version.test_get_value() == "release"
 
 
 @mock.patch("mozphab.telemetry.platform")
@@ -71,7 +71,7 @@ def test_set_python(m_platform, get_telemetry):
     m_platform.python_version.side_effect = ("3.7.6",)
     t = get_telemetry
     t._set_python()
-    assert "3.7.6" == t.environment.python_version.test_get_value()
+    assert t.environment.python_version.test_get_value() == "3.7.6"
 
 
 @mock.patch("mozphab.telemetry.config")
@@ -144,7 +144,7 @@ def test_set_metrics(m_config, m_update_user_data, get_telemetry):
     t.set_metrics(Args(needs_repo=True), m_user_data)
     t._set_os.assert_called_once()
     t._set_python.assert_called_once()
-    assert "submit" == t.usage.command.test_get_value()
+    assert t.usage.command.test_get_value() == "submit"
     assert t.usage.override_switch.test_get_value() is False
     # `command_time.start()` has been called, but not stop, it has no value yet
     assert t.usage.command_time.test_get_value() is None

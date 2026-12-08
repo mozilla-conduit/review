@@ -12,7 +12,7 @@ from mozphab.commits import Commit
 
 class CommitParsing(unittest.TestCase):
     def assertParsed(self, result, parsed):
-        assert {"request": result[0], "granted": result[1]} == parsed
+        assert parsed == {"request": result[0], "granted": result[1]}
 
     def test_bug_id(self):
         parse = helpers.parse_bugs
@@ -207,34 +207,34 @@ class CommitParsing(unittest.TestCase):
             submit.morph_blocking_reviewers(commits)
             return commits[0].title
 
-        assert "stuff" == morph("stuff")
-        assert "stuff; r=romulus!" == morph("stuff; r!romulus")
-        assert "stuff; r=romulus!, r=remus!" == morph("stuff; r!romulus, r!remus")
-        assert "stuff; r=romulus!,remus!" == morph("stuff; r!romulus,remus")
-        assert "stuff; r=romulus!, r=remus" == morph("stuff; r!romulus, r=remus")
-        assert "stuff; r=romulus!" == morph("stuff; r!romulus!")
-        assert "stuff; r=romulus!" == morph("stuff; r=romulus!")
-        assert "stuff; r=romulus!." == morph("stuff; r!romulus.")
+        assert morph("stuff") == "stuff"
+        assert morph("stuff; r!romulus") == "stuff; r=romulus!"
+        assert morph("stuff; r!romulus, r!remus") == "stuff; r=romulus!, r=remus!"
+        assert morph("stuff; r!romulus,remus") == "stuff; r=romulus!,remus!"
+        assert morph("stuff; r!romulus, r=remus") == "stuff; r=romulus!, r=remus"
+        assert morph("stuff; r!romulus!") == "stuff; r=romulus!"
+        assert morph("stuff; r=romulus!") == "stuff; r=romulus!"
+        assert morph("stuff; r!romulus.") == "stuff; r=romulus!."
 
-        assert "stuff; r=a!,a.b!" == morph("stuff; r!a,a.b")
-        assert "stuff; r=a!, r=a.b" == morph("stuff; r!a, r=a.b")
-        assert "stuff; r=a.b!" == morph("stuff; r!a.b!")
-        assert "stuff; r=a.b!" == morph("stuff; r=a.b!")
-        assert "stuff; r=a.b!." == morph("stuff; r!a.b.")
+        assert morph("stuff; r!a,a.b") == "stuff; r=a!,a.b!"
+        assert morph("stuff; r!a, r=a.b") == "stuff; r=a!, r=a.b"
+        assert morph("stuff; r!a.b!") == "stuff; r=a.b!"
+        assert morph("stuff; r=a.b!") == "stuff; r=a.b!"
+        assert morph("stuff; r!a.b.") == "stuff; r=a.b!."
 
     def test_arc_diff_rev(self):
         parse = helpers.parse_arc_diff_rev
 
-        assert 1 == parse("Differential Revision: https://example.com/D1")
-        assert 22 == parse("Differential Revision: https://example.com/D22")
-        assert 1 == parse("Differential Revision:https://example.com/D1")
-        assert 1 == parse("Differential Revision:   https://example.com/D1")
-        assert 22 == parse("   Differential Revision: https://example.com/D22")
-        assert 1 == parse("Differential Revision: https://example.com/D1  ")
-        assert 1 == parse("\n  Differential Revision: https://example.com/D1")
-        assert 1 == parse("Differential Revision: https://example.com/D1\n")
+        assert parse("Differential Revision: https://example.com/D1") == 1
+        assert parse("Differential Revision: https://example.com/D22") == 22
+        assert parse("Differential Revision:https://example.com/D1") == 1
+        assert parse("Differential Revision:   https://example.com/D1") == 1
+        assert parse("   Differential Revision: https://example.com/D22") == 22
+        assert parse("Differential Revision: https://example.com/D1  ") == 1
+        assert parse("\n  Differential Revision: https://example.com/D1") == 1
+        assert parse("Differential Revision: https://example.com/D1\n") == 1
         assert parse("Differential Revision: https://example.com/D1 1") is None
-        assert 1 == parse("Differential Revision: http://example.com/D1")
+        assert parse("Differential Revision: http://example.com/D1") == 1
         assert parse("\n  Differential Revision: http://example.com/Q1") is None
 
     def test_arc_reject(self):
