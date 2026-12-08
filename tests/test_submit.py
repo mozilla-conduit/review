@@ -1983,7 +1983,8 @@ def test_ai_review_config_hint_shown(m_conduit, m_repo, m_validate, m_logger, m_
     submit._submit(m_repo, options, UserData())
 
     m_logger.info.assert_any_call(
-        "Tip: to always request AI review on new revisions, set submit.ai_review to true in %s",
+        "Tip: to always request AI review on new revisions, set "
+        "submit.ai_review to true in %s",
         m_config.filename,
     )
 

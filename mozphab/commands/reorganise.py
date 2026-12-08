@@ -733,7 +733,8 @@ def reorganise_inner(repo: Repository, options: ReorgOptions):
                                 f" * {linked_node_id} {action} {linked_parent_id}"
                             )
 
-    # Show glossary with commit messages for all referenced revisions (but not in verbose mode)
+    # Show a glossary with commit messages for all referenced revisions, except in
+    # verbose mode.
     if not options.verbose:
         show_revision_glossary(transactions, revisions, repo, options.hyperlinks)
     else:

@@ -1616,7 +1616,7 @@ def test_apply_patch_diff_in_body_is_not_applied(in_process, hg_repo_path):
     log_desc = hg_out("log", "-r", ".", "-T", "{desc}").strip()
     assert (
         "INJECTED" in log_desc
-    ), "The injected diff text should appear in the commit message, not as a file change."
+    ), "Injected diff text should appear in the commit message, not as a file change."
     assert (
         log_desc == malicious_body
     ), "The entire body should be preserved as the commit message."

@@ -48,7 +48,7 @@ NOT_IN_DICT = {"in_dict": False}
 
 @dataclass
 class MergeConflictDiffs:
-    """The diffs showing an uplift's merge conflict on a revision, then its resolution."""
+    """The diffs showing an uplift's merge conflict on a revision, then its fix."""
 
     # The diff showing the merge conflict, uploaded before the resolution.
     conflict: CreateRawDiffResult
@@ -134,7 +134,7 @@ class Commit:
 
     @property
     def message(self) -> str:
-        """Return the full commit message: the title and body separated by a blank line."""
+        """Return the full commit message: the title, a blank line, then the body."""
         if not self.body:
             return self.title
         return f"{self.title}\n\n{self.body}"

@@ -540,7 +540,7 @@ class Repository(object):
         raise NotImplementedError()
 
     def rebase_node(self, source_node: str, dest_node: str):
-        """Rebase the commits after `source_node`, up to the current tip, onto `dest_node`."""
+        """Rebase the commits after `source_node`, up to the tip, onto `dest_node`."""
 
     def abort_rebase(self):
         """Abort an interrupted rebase, if the VCS leaves one behind on failure."""

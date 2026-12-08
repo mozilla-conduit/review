@@ -782,10 +782,10 @@ def test_submit_create_no_checkout(in_process, git_repo_path: pathlib.Path, init
     )
     assert (
         "Differential Revision: http://example.test/D123" in second_log[1]
-    ), "The commits in the second branch should contain the first Differential Revision."
+    ), "Commits in the second branch should contain the first Differential Revision."
     assert (
         "Differential Revision: http://example.test/D124" in second_log[0]
-    ), "The commits in the second branch should contain the second Differential Revision."
+    ), "Commits in the second branch should contain the second Differential Revision."
 
     # Files mtimes should not have changed.
     assert (
@@ -1355,7 +1355,10 @@ def test_uplift_create(
     )
     assert (
         "Couldn't find a head for firefox-beta in version control" not in caplog.text
-    ), "Git branch mapping from Phabricator was not correctly performed, and the uplift base could not be found."
+    ), (
+        "Git branch mapping from Phabricator was not correctly performed, and the "
+        "uplift base could not be found."
+    )
 
     assert out_file.exists(), "Expected `--output-file` to be created."
     data = json.loads(out_file.read_text(encoding="utf-8"))

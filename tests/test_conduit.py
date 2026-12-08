@@ -1251,7 +1251,7 @@ def test_submit_diff_uplift(m_call, git):
 
 @mock.patch("mozphab.repository.conduit.call")
 def test_submit_diff_lando(m_call, git, monkeypatch):
-    """Test that MOZPHAB_PHABRICATOR_API_TOKEN env var adds 'lando' to creationMethod."""
+    """Test that `MOZPHAB_PHABRICATOR_API_TOKEN` adds `lando` to `creationMethod`."""
     monkeypatch.setenv("MOZPHAB_PHABRICATOR_API_TOKEN", "some-token")
     mozphab.conduit.set_repo(git)
     diff = Diff()
@@ -1294,7 +1294,7 @@ def test_submit_diff_lando(m_call, git, monkeypatch):
 
 @mock.patch("mozphab.repository.conduit.call")
 def test_submit_diff_uplift_and_lando(m_call, git, monkeypatch):
-    """Test that both uplift command and lando env var are reflected in creationMethod."""
+    """Test that the uplift command and `lando` env var are in `creationMethod`."""
     monkeypatch.setenv("MOZPHAB_PHABRICATOR_API_TOKEN", "some-token")
     mozphab.conduit.set_repo(git)
     diff = Diff()
@@ -1338,7 +1338,7 @@ def test_submit_diff_uplift_and_lando(m_call, git, monkeypatch):
 @mock.patch("mozphab.git.Git.get_public_node")
 @mock.patch("mozphab.repository.conduit.call")
 def test_submit_diff_cinnabar_uplift_lando(m_call, m_get_public_node, git, monkeypatch):
-    """Test that cinnabar, uplift, and lando all appear in creationMethod in correct order."""
+    """Test that cinnabar, uplift and lando appear in `creationMethod` in order."""
     git._cinnabar_installed = True
     # Make cinnabar required by setting phab_vcs different from local vcs
     git._phab_vcs = "hg"  # git.vcs is "git", so is_cinnabar_required will be True
@@ -1371,7 +1371,8 @@ def test_submit_diff_cinnabar_uplift_lando(m_call, m_get_public_node, git, monke
         {
             "changes": mock.ANY,
             "sourceMachine": mock.ANY,
-            "sourceControlSystem": "hg",  # When phab_vcs is "hg", sourceControlSystem is "hg"
+            # When `phab_vcs` is "hg", `sourceControlSystem` is "hg".
+            "sourceControlSystem": "hg",
             "sourceControlPath": "/",
             "sourceControlBaseRevision": "def",
             "creationMethod": "moz-phab-git-cinnabar-uplift-lando",

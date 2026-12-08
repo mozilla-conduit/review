@@ -727,7 +727,8 @@ def validate_commit_stack(
         elif commit.rev_id:
             errors.setdefault(commit.name, []).append(
                 "Phabricator didn't return a query result for revision "
-                f"{revision_monogram(commit.rev_id)}. It might be inaccessible or not exist at all."
+                f"{revision_monogram(commit.rev_id)}. It might be inaccessible or not "
+                "exist at all."
             )
             # Unrecoverable error for this commit.
             continue
@@ -993,7 +994,7 @@ def update_commits_from_options(
 def update_commits_for_uplift(
     commits: list[Commit], train_repository: PhabricatorRepository, remote: RemoteState
 ):
-    """Prepares a set of commits for uplifting to the release train `train_repository`."""
+    """Prepares a set of commits for uplifting to the `train_repository` train."""
     for commit in commits:
         # Clear all reviewers from the revision.
         commit.reviewers = {
@@ -1638,7 +1639,8 @@ def _submit(
 
     if options.ai and not options.ai_review and has_new_revisions:
         logger.info(
-            "Tip: to always request AI review on new revisions, set submit.ai_review to true in %s",
+            "Tip: to always request AI review on new revisions, set "
+            "submit.ai_review to true in %s",
             config.filename,
         )
 
@@ -1714,7 +1716,9 @@ def add_submit_arguments(parser):
     )
     parser.add_argument(
         "--test-plan",
-        help="Set the Test Plan field on the Phabricator revision (single commit only).",
+        help=(
+            "Set the Test Plan field on the Phabricator revision (single commit only)."
+        ),
     )
     parser.add_argument(
         "--force",

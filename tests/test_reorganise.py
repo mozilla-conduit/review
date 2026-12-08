@@ -629,7 +629,8 @@ def test_force_stack_transactions(remote_phids, local_phids, abandoned, expected
             True,
             {"B": [UNLINK], "C": [UNLINK], "A": [UNLINK]},
         ),
-        # With no_abandon_unconnected=False: abandon remote revisions not in local (default behavior)
+        # With `no_abandon_unconnected=False`, abandon remote revisions missing locally
+        # (the default behaviour).
         (
             ["A", "B", "C"],
             ["A"],
@@ -703,7 +704,7 @@ def test_reorg_force_mode(
     stacks,
     expected_args,
 ):
-    """Test that force mode calls force_stack_transactions instead of stack_transactions."""
+    """Test that force mode calls `force_stack_transactions`."""
     phabstack, commits, rev_ids, force_mode = stacks
 
     class Args(argparse.Namespace):
@@ -741,7 +742,7 @@ def test_reorg_force_mode(
 @mock.patch("mozphab.conduit.ConduitAPI.check")
 @mock.patch("mozphab.commands.reorganise.augment_commits_from_body")
 def test_force_mode_requires_all_local_revisions_on_phabricator(_augment, _check, git):
-    """Test that force mode requires all local revisions to be present on Phabricator."""
+    """Test that force mode requires all local revisions to exist on Phabricator."""
 
     class Args(argparse.Namespace):
         force = True

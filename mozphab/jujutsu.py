@@ -119,9 +119,9 @@ class Jujutsu(Repository):
         resolved_path = Path(path).resolve(strict=True)
         logger.debug(f"resolved_path: {resolved_path}")
 
-        # `.jj` already exists, so further issues are internal to `jj` (commonly a broken config).
-        # Raise `Error` to surface them, rather than a `ValueError`. Otherwise, `probe_repo` would
-        # swallow them as "Not a repository".
+        # `.jj` already exists, so further issues are internal to `jj` (commonly a
+        # broken config). Raise `Error` to surface them, rather than a `ValueError`.
+        # Otherwise, `probe_repo` would swallow them as "Not a repository".
 
         try:
             self.git_path = Path(self.__check_output_text(["jj", "git", "root"]))
@@ -134,7 +134,10 @@ class Jujutsu(Repository):
                         ["jj", "util", "backend", "name"]
                     )
                 except CommandError as backend_exc:
-                    message = f"{path}: `jj util backend name` failed, your `jj` config may be broken."
+                    message = (
+                        f"{path}: `jj util backend name` failed, your `jj` config may "
+                        "be broken."
+                    )
                     if backend_exc.stderr:
                         message = f"{message}\n{backend_exc.stderr.rstrip()}"
                     raise Error(message)
@@ -163,7 +166,8 @@ class Jujutsu(Repository):
             logger.debug("Git repo initialized")
         except Exception as exc:
             raise Error(
-                f"internal error: failed to initialize Git repo from {self.git_path}: {exc}"
+                "internal error: failed to initialize Git repo from "
+                f"{self.git_path}: {exc}"
             ) from exc
 
         # Populate common fields expected from a `Repository`
@@ -366,9 +370,9 @@ class Jujutsu(Repository):
         return commits
 
     def after_submit(self):
-        # `moz-phab submit` operations on the Jujutsu backend don't change the change [sic] that the
-        # current workspace is working with—including the Git commands we issue, which should be
-        # read-only. So, we don't have to do anything. Yay!
+        # `moz-phab submit` operations on the Jujutsu backend don't change the change
+        # [sic] that the current workspace is working with—including the Git commands
+        # we issue, which should be read-only. So, we don't have to do anything. Yay!
         pass
 
     def untracked(self) -> list[str]:
@@ -460,8 +464,8 @@ class Jujutsu(Repository):
         pass
 
     def cleanup(self):
-        # NOTE: This backend only `jj describe`s changes, and doesn't change them, so we haven't
-        # changed any state that we might need to restore.
+        # NOTE: This backend only `jj describe`s changes, and doesn't change them, so we
+        # haven't changed any state that we might need to restore.
         pass
 
     def refresh_commit_stack(self, commits: list[Commit]):
@@ -605,7 +609,8 @@ class Jujutsu(Repository):
         author_date: int | None,
         attempt: PatchAttempt | None = None,
     ):
-        # NOTE: `before_patch` ensures that we are editing a new, empty commit on the base we want.
+        # NOTE: `before_patch` ensures that we are editing a new, empty commit on the
+        # base we want.
 
         # apply the patch as a binary file to ensure the correct line endings
         # is used.
@@ -740,13 +745,14 @@ class Jujutsu(Repository):
                 f"format.\n"
                 f"Please run `jj config set user.email someone@example.com …` to set "
                 f"the correct value.\n"
-                # NOTE: Unlike with a Git repository, it's not easy to specify a custom author from
-                # the CLI. There is upstream work to track a better CLI for this:
+                # NOTE: Unlike with a Git repository, it's not easy to specify a
+                # custom author from the CLI. There is upstream work to track a better
+                # CLI for this:
                 # <https://github.com/martinvonz/jj/issues/4170>
             )
 
     def _get_stack_end(self, kind: str, revset: str) -> str | None:
-        """Gets the first or the last of the current stack of mutable changes, but _only_ if there's one.
+        """Gets the first or last change of the mutable stack, _only_ if there's one.
 
         `revset` is `STACK_ROOTS` for the first or `STACK_HEADS` for the last, and
         `kind` names them in the error.
@@ -786,7 +792,7 @@ class Jujutsu(Repository):
 
     @staticmethod
     def __root_file_fileset(path: str) -> str:
-        """Return a fileset expression matching exactly `path` from the workspace root."""
+        """Return a fileset expression matching exactly `path` relative to the root."""
         escaped = path.replace("\\", "\\\\").replace('"', '\\"')
         return f'root-file:"{escaped}"'
 
@@ -797,8 +803,8 @@ class Jujutsu(Repository):
         length = 0
         for arg in args:
             # Windows limits a command line to around 32K characters. The default
-            # `max_length` comfortably keeps us within this limit even accounting for the
-            # rest of the command line other than `args`, escaping, etc.
+            # `max_length` comfortably keeps us within this limit even accounting for
+            # the rest of the command line other than `args`, escaping, etc.
             if batch and length + len(arg) + 1 > max_length:
                 yield batch
                 batch = []

@@ -37,7 +37,8 @@ def probe_repo(
     except ValueError:
         pass
 
-    # NOTE: Jujutsu may have a co-located `.git` directory, so let's detect a `.jj` directory first.
+    # NOTE: Jujutsu may have a co-located `.git` directory, so let's detect a `.jj`
+    # directory first.
     if not avoid_jj:
         try:
             return Jujutsu(path, options=options)

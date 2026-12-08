@@ -71,7 +71,7 @@ class RawRecord:
 
     @classmethod
     def parse(cls, raw: str) -> RawRecord:
-        """Parse `<modes> <blobs> <status>`, a NUL, then one or two paths split by a NUL."""
+        """Parse `<modes> <blobs> <status>`, a NUL, then one or two NUL-split paths."""
         fields, *paths = raw.split("\0")
         old_mode, new_mode, old_blob, new_blob, status = fields.split(" ")
         # Only a rename or a copy has a second path.
@@ -412,7 +412,7 @@ class Git(Repository):
         self.revset = (commits[0].node, commits[-1].node)
 
     def get_base_remote_args(self) -> list[str]:
-        """Return a list of `--remotes` arguments to limit commits to official remotes."""
+        """Return `--remotes` arguments that limit commits to official remotes."""
         remote_args = [f"--remotes={remote}" for remote in self.get_base_remotes()]
 
         return remote_args if remote_args else ["--remotes"]
@@ -1061,7 +1061,8 @@ class Git(Repository):
                 f"Rebasing your uplift commits {self.revset} onto {dest} failed.\n\n"
                 "This means your patch will fail to apply on landing due to conflicts "
                 "with your desired uplift train.\n\n"
-                f"Try rebasing the {mozphab_uplift_branch} branch onto {dest} manually, "
+                f"Try rebasing the {mozphab_uplift_branch} branch onto {dest} "
+                "manually, "
                 "resolving merge conflicts, and resubmitting."
             ) from exc
 
@@ -1084,8 +1085,8 @@ class Git(Repository):
     def _rebase_branch(self, branch: str, newbase: str, upstream: str):
         """Rebase `branch` from `upstream` onto `newbase` without checking it out.
 
-        This rewrites all the commits in `usptream..branch` into new commits rooted in `newbase`,
-        reusing the git tree object of the original commit.
+        This rewrites all the commits in `upstream..branch` into new commits rooted in
+        `newbase`, reusing the git tree object of the original commit.
 
         The branch reference is then updated to the last-rewritten commit.
 
@@ -1099,8 +1100,8 @@ class Git(Repository):
             if not c_info:
                 continue
             commit = self._commit_from_info(c_info)
-            # _commit_from_info parses tree_hash and author_date as necessary for _commit_tree,
-            # even if the Commit object allows them to be None.
+            # `_commit_from_info` parses `tree_hash` and `author_date` as necessary for
+            # `_commit_tree`, even if the `Commit` object allows them to be `None`.
             base = self._commit_tree(
                 base,
                 commit.tree_hash,
