@@ -26,11 +26,11 @@ LOG_MAX_SIZE = 1024 * 1024 * 50
 LOG_BACKUPS = 5
 
 
-_handlers: list[logging.Handler] = []
+handlers: list[logging.Handler] = []
 
 # Name given to the stdout handler so it can be looked up later (e.g. to
 # silence non-error output while keeping the log file complete).
-_STDOUT_HANDLER_NAME = "moz-phab-stdout"
+STDOUT_HANDLER_NAME = "moz-phab-stdout"
 
 
 class ColourFormatter(logging.Formatter):
@@ -88,11 +88,11 @@ def init_logging():
     """Initialize logging."""
     log_file = os.path.join(environment.MOZBUILD_PATH, "moz-phab.log")
     handler = logging.StreamHandler(sys.stdout)
-    handler.set_name(_STDOUT_HANDLER_NAME)
+    handler.set_name(STDOUT_HANDLER_NAME)
     handler.setFormatter(ColourFormatter())
     handler.setLevel(logging.DEBUG if environment.DEBUG else logging.INFO)
     logger.addHandler(handler)
-    _handlers.append(handler)
+    handlers.append(handler)
 
     handler = logging.handlers.RotatingFileHandler(
         filename=log_file,
@@ -105,7 +105,7 @@ def init_logging():
     )
     handler.setLevel(logging.DEBUG)
     logger.addHandler(handler)
-    _handlers.append(handler)
+    handlers.append(handler)
 
     logger.setLevel(logging.DEBUG)
 
@@ -126,15 +126,15 @@ def init_logging():
 
 def disable_stdout_logging():
     """Suppress non-error output on stdout, keeping the log file complete."""
-    for handler in _handlers:
-        if handler.name == _STDOUT_HANDLER_NAME:
+    for handler in handlers:
+        if handler.name == STDOUT_HANDLER_NAME:
             handler.setLevel(logging.ERROR)
 
 
 def stop_logging():
     """Remove our logging handlers and close files."""
 
-    for handler in _handlers:
+    for handler in handlers:
         logger.removeHandler(handler)
         if isinstance(handler, logging.FileHandler):
             handler.close()

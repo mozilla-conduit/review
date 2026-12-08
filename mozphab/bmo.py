@@ -27,8 +27,8 @@ class BMOAPIError(Error):
 
 class BMOAPI:
     def get(self, method: str, headers: dict | None = None) -> dict:
-        req_args = self._build_request(method=method, headers=headers)
-        logger.debug("%s %s", req_args["url"], self._sanitise_req(req_args))
+        req_args = self.build_request(method=method, headers=headers)
+        logger.debug("%s %s", req_args["url"], self.sanitise_req(req_args))
 
         try:
             with (
@@ -49,7 +49,7 @@ class BMOAPI:
         return res
 
     @staticmethod
-    def _build_request(*, method: str, headers: dict | None = None) -> dict:
+    def build_request(*, method: str, headers: dict | None = None) -> dict:
         """Return dict with Request args for calling the specified BMO method."""
         bmo_url = conduit.repo.bmo_url
         if not bmo_url:
@@ -63,13 +63,13 @@ class BMOAPI:
         }
 
     @staticmethod
-    def _sanitise_req(req_args: dict) -> dict:
+    def sanitise_req(req_args: dict) -> dict:
         sanitised = copy.deepcopy(req_args)
         if "X-PHABRICATOR-TOKEN" in sanitised.get("headers", {}):
             sanitised["headers"]["X-PHABRICATOR-TOKEN"] = "cli-XXXX"
         return sanitised
 
-    def _req_with_retries(
+    def req_with_retries(
         self, endpoint: str, headers: dict | None = None, retries: int = 3
     ) -> dict:
         for attempt in range(retries):
@@ -87,7 +87,7 @@ class BMOAPI:
         return result
 
     def whoami(self) -> dict:
-        return self._req_with_retries(
+        return self.req_with_retries(
             "whoami", headers={"X-PHABRICATOR-TOKEN": conduit.load_api_token()}
         )
 

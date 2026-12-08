@@ -6,7 +6,7 @@
 
 The benchmark suite under `tests/benchmarks/` measures how long each
 workflow takes; this test asserts what each workflow *does*. It mocks
-`ConduitAPI.call` with a `Counter` and runs `submit._submit` and
+`ConduitAPI.call` with a `Counter` and runs `submit.submit_stack` and
 `patch.patch` end-to-end. Any change that adds a redundant network
 trip, breaks a `SimpleCache` invariant, or rearranges the batched
 fetch pattern will move at least one counter and fail the assertion.
@@ -396,7 +396,7 @@ def call_harness(
         conduit.repo = None
 
 
-# Expected ConduitAPI.call shape for `_submit` of an N-commit stack of
+# Expected ConduitAPI.call shape for `submit_stack` of an N-commit stack of
 # updates with no reviewers, AI review enabled, and per-commit SHA1
 # changes. Re-derive these from a fresh run if the workflow is
 # refactored intentionally.
@@ -454,7 +454,7 @@ def test_submit_call_count(
         fake_config.always_full_stack = False
         fake_config.filename = "/fake/.moz-phab-config"
 
-        submit._submit(repo, build_submit_options(), UserData())
+        submit.submit_stack(repo, build_submit_options(), UserData())
 
     expected = SUBMIT_EXPECTED[num_commits]
     assert dict(calls) == expected, (
@@ -497,7 +497,7 @@ def test_submit_with_reviewers_uses_preloaded_revision_and_diff(
         fake_config.always_full_stack = False
         fake_config.filename = "/fake/.moz-phab-config"
 
-        submit._submit(repo, build_submit_options(), UserData())
+        submit.submit_stack(repo, build_submit_options(), UserData())
 
     expected = {
         **SUBMIT_EXPECTED[num_commits],
@@ -532,7 +532,7 @@ def test_wip_history_lookup_is_one_call_per_revision(
         fake_config.always_full_stack = False
         fake_config.filename = "/fake/.moz-phab-config"
 
-        submit._submit(repo, build_submit_options(), UserData())
+        submit.submit_stack(repo, build_submit_options(), UserData())
 
     expected = {
         **SUBMIT_EXPECTED[num_commits],

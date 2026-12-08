@@ -1407,7 +1407,7 @@ def submit_revision(
             conduit.set_diff_property(diff.id, commit, message, first_public_parent)
 
 
-def _submit(
+def submit_stack(
     repo: Repository, options: SubmitOptions, user_data: UserData
 ) -> list[Commit]:
     telemetry().submission.preparation_time.start()
@@ -1664,7 +1664,7 @@ def run_submit(
     # failed `submit`.
     repo.select_stack(options.stack)
     try:
-        return _submit(repo, options, user_data)
+        return submit_stack(repo, options, user_data)
     except StackSelectionError:
         raise
     except Exception as e:

@@ -366,10 +366,10 @@ class Git(Repository):
 
     def cleanup(self):
         self.git_call(["gc", "--auto", "--quiet"])
-        if self.branch and not self._is_head_on_branch(self.branch):
+        if self.branch and not self.is_head_on_branch(self.branch):
             self.checkout(self.branch)
 
-    def _find_branches_to_rebase(self, commits: list[Commit]) -> dict:
+    def find_branches_to_rebase(self, commits: list[Commit]) -> dict:
         """Create a list of branches to rebase."""
         branches_to_rebase = {}
         for commit in commits:
@@ -392,17 +392,17 @@ class Git(Repository):
 
     def finalize(self, commits: list[Commit]):
         """Rebase all branches based on changed commits from the stack."""
-        branches_to_rebase = self._find_branches_to_rebase(commits)
+        branches_to_rebase = self.find_branches_to_rebase(commits)
 
         for branch, (newbase, upstream) in branches_to_rebase.items():
-            self._rebase_branch(branch, newbase, upstream)
+            self.rebase_branch(branch, newbase, upstream)
 
         # Skip the restoring checkout when HEAD is still on the original branch.
         # Normal submit never moves HEAD: amend/rebase rewrite via commit-tree +
         # update-ref, leaving HEAD, index, and worktree mtimes untouched. Only
         # paths that actually moved HEAD (e.g. uplift's `git switch -c`) need the
         # checkout to restore.
-        if self.branch and not self._is_head_on_branch(self.branch):
+        if self.branch and not self.is_head_on_branch(self.branch):
             self.checkout(self.branch)
 
     def refresh_commit_stack(self, commits: list[Commit]):
@@ -460,7 +460,7 @@ class Git(Repository):
         logger.debug(f"Using all detected remotes: {remotes}.")
         return remotes
 
-    def _get_first_unpublished_node(self, end: str = "HEAD") -> str | None:
+    def get_first_unpublished_node(self, end: str = "HEAD") -> str | None:
         """Check which commits should be pushed and return the oldest one."""
         # Iterate from the bottom of the list.
         for ref in reversed(self._get_public_boundary_refs(end)):
@@ -502,7 +502,7 @@ class Git(Repository):
         elif selection.single:
             start_rev = "HEAD"
         else:
-            start_rev = self._get_first_unpublished_node()
+            start_rev = self.get_first_unpublished_node()
 
         if start_rev is None:
             return
@@ -516,7 +516,7 @@ class Git(Repository):
         end = start_rev if selection.single else selection.end_rev
         self.revset = (start, end)
 
-    def _git_get_children(self, node: str) -> list[str]:
+    def git_get_children(self, node: str) -> list[str]:
         """Get commits SHA1 with their children.
 
         Args:
@@ -533,12 +533,12 @@ class Git(Repository):
         )
 
     @staticmethod
-    def _get_direct_children(node: str, rev_list: list[str]) -> list[str]:
+    def get_direct_children(node: str, rev_list: list[str]) -> list[str]:
         """Return direct children of the commit.
 
         Args:
             node: The SHA1 of a node to check for direct children
-            rev_list: A list of SHA1 strings - result of the _git_get_children method
+            rev_list: A list of SHA1 strings - result of the git_get_children method
 
         Returns: A list of SHA1 representing direct children of a commit
         """
@@ -551,7 +551,7 @@ class Git(Repository):
 
         return []
 
-    def _get_commits_info(self, start: str, end: str) -> list[str]:
+    def get_commits_info(self, start: str, end: str) -> list[str]:
         """Log useful info about the commits within the desired range.
 
         Returns a list of strings
@@ -582,24 +582,24 @@ class Git(Repository):
         )[: -len(boundary) - 1]
         return log.split("%s\n" % boundary)
 
-    def _is_child(self, parent: str, node: str, rev_list: list[str]) -> bool:
+    def is_child(self, parent: str, node: str, rev_list: list[str]) -> bool:
         """Check if `node` is a direct or indirect child of the `parent`.
 
         Args:
             parent: The parent node whose children will be searched
             node: The string we check if it's in parent-child relation to the `parent`
-            rev_list: A response from the git _git_get_children method - a list of
+            rev_list: A response from the git git_get_children method - a list of
                 "aaaa bbbb cccc"" strings, where "bbbb" and cccc" are SHA1 of direct
                 children of "aaaa"
 
         Returns: a Boolean True if the `node` represents a child of the `parent`.
         """
-        direct_children = self._get_direct_children(parent, rev_list)
+        direct_children = self.get_direct_children(parent, rev_list)
         if node in direct_children:
             return True
 
         for child in direct_children:
-            if self._is_child(child, node, rev_list):
+            if self.is_child(child, node, rev_list):
                 return True
 
         return False
@@ -615,7 +615,7 @@ class Git(Repository):
         commits = []
         rev_list: list[str] = []
         first_node = ""
-        for log_line in self._get_commits_info(*self.revset):
+        for log_line in self.get_commits_info(*self.revset):
             if not log_line:
                 continue
 
@@ -624,9 +624,9 @@ class Git(Repository):
             if not single:
                 # Check if the commit is a child of the first one
                 if not first_node:
-                    rev_list = self._git_get_children(commit.node)
+                    rev_list = self.git_get_children(commit.node)
                     first_node = commit.node
-                elif not self._is_child(first_node, commit.node, rev_list):
+                elif not self.is_child(first_node, commit.node, rev_list):
                     raise Error(
                         "Commit %s is not a child of %s, unable to continue"
                         % (short_node(commit.node), short_node(first_node))
@@ -637,7 +637,7 @@ class Git(Repository):
         return commits
 
     def _commit_from_info(self, log_info: str, first_node: str | None = None) -> Commit:
-        """Parse the ouptut of _get_commits_info into a Commit object.
+        """Parse the ouptut of get_commits_info into a Commit object.
 
         Note: This does some validation to prevent merge commits,
         unless the node currently getting parsed is the `first_node`.
@@ -881,7 +881,7 @@ class Git(Repository):
         except (CommandError, IndexError, OSError):
             return None
 
-    def _is_head_on_branch(self, branch: str) -> bool:
+    def is_head_on_branch(self, branch: str) -> bool:
         """Return True if HEAD is a symbolic ref to the given branch.
 
         Returns False when HEAD can't be resolved to a branch name at all
@@ -909,7 +909,7 @@ class Git(Repository):
         """Return the SHA1 of given branch."""
         return self.git_out_text(["rev-parse", branch])
 
-    def _commit_tree(
+    def commit_tree(
         self,
         parent: str,
         tree_hash: str,
@@ -962,7 +962,7 @@ class Git(Repository):
             return
 
         # Create a new commit with the updated body.
-        new_parent_sha = self._commit_tree(
+        new_parent_sha = self.commit_tree(
             commit.parent,
             commit.tree_hash,
             updated_body,
@@ -984,7 +984,7 @@ class Git(Repository):
 
             # Update parent information and create a new commit
             stack_commit.parent = new_parent_sha
-            new_parent_sha = self._commit_tree(
+            new_parent_sha = self.commit_tree(
                 new_parent_sha,
                 stack_commit.tree_hash,
                 stack_commit.message,
@@ -1082,7 +1082,7 @@ class Git(Repository):
     def _rebase(self, newbase: str, upstream: str):
         self.git_call(["rebase", "--quiet", "--onto", newbase, upstream])
 
-    def _rebase_branch(self, branch: str, newbase: str, upstream: str):
+    def rebase_branch(self, branch: str, newbase: str, upstream: str):
         """Rebase `branch` from `upstream` onto `newbase` without checking it out.
 
         This rewrites all the commits in `upstream..branch` into new commits rooted in
@@ -1092,7 +1092,7 @@ class Git(Repository):
 
         """
         # Get list of commits from upstream.
-        commits = self._get_commits_info(upstream, branch)
+        commits = self.get_commits_info(upstream, branch)
 
         # Rebase each commit on the precedent.
         base = newbase
@@ -1101,8 +1101,8 @@ class Git(Repository):
                 continue
             commit = self._commit_from_info(c_info)
             # `_commit_from_info` parses `tree_hash` and `author_date` as necessary for
-            # `_commit_tree`, even if the `Commit` object allows them to be `None`.
-            base = self._commit_tree(
+            # `commit_tree`, even if the `Commit` object allows them to be `None`.
+            base = self.commit_tree(
                 base,
                 commit.tree_hash,
                 commit.message,
@@ -1135,7 +1135,7 @@ class Git(Repository):
             position = end + int(size) + 2
         return contents
 
-    def _parse_diff_change(
+    def parse_diff_change(
         self,
         record: RawRecord,
         diff: Diff,
@@ -1342,7 +1342,7 @@ class Git(Repository):
         for node_changes in changes:
             diff = Diff()
             for change in node_changes:
-                self._parse_diff_change(
+                self.parse_diff_change(
                     change.record,
                     diff,
                     blobs,

@@ -110,7 +110,7 @@ class Telemetry:
     def submission(self):
         return self._metrics.submission
 
-    def _set_os(self):
+    def set_os(self):
         """Collect human readable information about the OS version.
 
         For Linux it is setting a distribution name and version.
@@ -130,7 +130,7 @@ class Telemetry:
 
         self.environment.distribution_version.set(distribution_version)
 
-    def _set_python(self):
+    def set_python(self):
         self.environment.python_version.set(platform.python_version())
 
     def set_vcs(self, repo):
@@ -146,8 +146,8 @@ class Telemetry:
     def set_metrics(self, args, user_data: UserData):
         """Sets metrics common to all commands."""
         self.usage.command.set(args.command)
-        self._set_os()
-        self._set_python()
+        self.set_os()
+        self.set_python()
         self.usage.override_switch.set(
             getattr(args, "force_vcs", False) or getattr(args, "force", False)
         )

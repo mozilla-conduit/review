@@ -162,7 +162,7 @@ class Jujutsu(Repository):
             bare_path = None if is_colocated else str(self.git_path)
             # The wrapped `Git` isn't configured, so `--safe-mode` doesn't isolate
             # its `git` calls from the user's Git configuration.
-            self.__git_repo = Git(path, bare_path=bare_path, options=options)
+            self.git_repo = Git(path, bare_path=bare_path, options=options)
             logger.debug("Git repo initialized")
         except Exception as exc:
             raise Error(
@@ -264,7 +264,7 @@ class Jujutsu(Repository):
 
         boundary = "--%s--\n" % uuid.uuid4().hex
         # The template has an element for each field of `LogEntry`.
-        log = self.__cli_log_text(
+        log = self.cli_log_text(
             use_reversed=True,
             template="".join(
                 [
@@ -361,8 +361,8 @@ class Jujutsu(Repository):
         trees = [f"{commit.node}:./" for commit in commits]
         tree_hashes = [
             tree_hash
-            for batch in Jujutsu.__batch_args(trees)
-            for tree_hash in self.__git_repo.git_out(["rev-parse", *batch])
+            for batch in Jujutsu.batch_args(trees)
+            for tree_hash in self.git_repo.git_out(["rev-parse", *batch])
         ]
         for commit, tree_hash in zip(commits, tree_hashes, strict=True):
             commit.tree_hash = tree_hash
@@ -384,20 +384,20 @@ class Jujutsu(Repository):
 
     def get_diff(self, commit: Commit, less_context: bool = False) -> Diff:
         """Create a Diff object with changes."""
-        return self.__git_repo.get_diff(commit, less_context)
+        return self.git_repo.get_diff(commit, less_context)
 
     def get_diffs(
         self, commits: list[Commit], less_context: bool = False
     ) -> list[Diff]:
         """Create the Diff object of each commit."""
-        return self.__git_repo.get_diffs(commits, less_context)
+        return self.git_repo.get_diffs(commits, less_context)
 
     def get_patches(self, nodes: list[str]) -> dict[str, bytes]:
         """Return the patch of each commit, with the whole files as context.
 
         See `Repository.get_patches`.
         """
-        return self.__git_repo.get_patches(nodes)
+        return self.git_repo.get_patches(nodes)
 
     def amend_commit(self, commit: Commit, commits: list[Commit]):
         """Amend the commit with an updated message.
@@ -475,28 +475,28 @@ class Jujutsu(Repository):
     @property
     def is_cinnabar_installed(self) -> bool:
         """Check if Cinnabar extension is callable."""
-        return self.__git_repo.is_cinnabar_installed
+        return self.git_repo.is_cinnabar_installed
 
     @property
     def is_cinnabar_required(self) -> bool:
         """Check if local VCS is different than the remote one."""
-        return self.__git_repo.is_cinnabar_required
+        return self.git_repo.is_cinnabar_required
 
     def get_public_node(self, node: str) -> str:
         """Return a Mercurial node if Cinnabar is required."""
-        return self.__git_repo.get_public_node(node)
+        return self.git_repo.get_public_node(node)
 
     def is_public(self, node: str) -> bool:
         """Return `True` if `node` is an ancestor of an official remote branch."""
-        return self.__git_repo.is_public(node)
+        return self.git_repo.is_public(node)
 
     def get_latest_landing_node(self, before: int | None = None) -> str | None:
         """Return the most recent autoland-to-mozilla-central merge on a remote."""
-        return self.__git_repo.get_latest_landing_node(before=before)
+        return self.git_repo.get_latest_landing_node(before=before)
 
     def get_current_node(self) -> str:
         """Return the node currently checked out in the working directory."""
-        return self.__cli_log_text(template='commit_id ++ "\\n"', revset="@")
+        return self.cli_log_text(template='commit_id ++ "\\n"', revset="@")
 
     def rebase_node(self, source_node: str, dest_node: str):
         # `source_node` is a shared ancestor (eg. a public commit) that must
@@ -506,7 +506,7 @@ class Jujutsu(Repository):
 
     def get_public_base_node(self, node: str) -> str | None:
         """Return the public ancestor automation should use as the diff base."""
-        return self.__git_repo.get_public_base_node(node)
+        return self.git_repo.get_public_base_node(node)
 
     # TODO: Functionality to make `local_uplift_if_possible` work?
 
@@ -538,7 +538,7 @@ class Jujutsu(Repository):
         except CommandError:
             # Call the git backend as well, as it will try to resolve any
             # cinnabar hashes.
-            return self.__git_repo.check_node(node)
+            return self.git_repo.check_node(node)
 
     def before_patch(
         self,
@@ -624,15 +624,15 @@ class Jujutsu(Repository):
                 for path in self.__patch_paths(patch_file)
                 if not os.path.lexists(os.path.join(self.path, path))
             ]
-            # NOTE: We avoid `self.__git_repo.git_call` because it changes the CWD.
-            self.__git_repo.git.call(["apply", patch_file], cwd=self.path)
+            # NOTE: We avoid `self.git_repo.git_call` because it changes the CWD.
+            self.git_repo.git.call(["apply", patch_file], cwd=self.path)
 
         # New files may not automatically be tracked, either due to `.gitignore`,
         # excessive file size, or `snapshot.auto-track` configuration. We must therefore
         # explicitly track them. When the list of files to track is excessively large we
         # must batch into multiple commands to remain within operating systems' maximum
         # command line lengths.
-        for batch in Jujutsu.__batch_args(new_files):
+        for batch in Jujutsu.batch_args(new_files):
             check_call(
                 ["jj", "file", "track", "--quiet", "--include-ignored", "--", *batch],
                 cwd=self.path,
@@ -725,7 +725,7 @@ class Jujutsu(Repository):
             **kwargs,
         )
 
-    def __cli_log_text(
+    def cli_log_text(
         self, *, revset: str, template: str, use_reversed: bool = False, **kwargs
     ) -> str:
         """Return the `jj log` output as a single string."""
@@ -773,7 +773,7 @@ class Jujutsu(Repository):
         This includes added, modified and deleted files, and both the source and
         destination of renames and copies.
         """
-        output = self.__git_repo.git.output_text(
+        output = self.git_repo.git.output_text(
             ["apply", "--numstat", "-z", patch_file], cwd=self.path, strip=False
         )
         # The output ends with a NUL, so drop the empty field left after it.
@@ -797,7 +797,7 @@ class Jujutsu(Repository):
         return f'root-file:"{escaped}"'
 
     @staticmethod
-    def __batch_args(args: list[str], max_length: int = 8192) -> Iterator[list[str]]:
+    def batch_args(args: list[str], max_length: int = 8192) -> Iterator[list[str]]:
         """Split `args` into batches to keep command lines within OS limits."""
         batch = []
         length = 0

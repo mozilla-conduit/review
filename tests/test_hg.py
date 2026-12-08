@@ -20,11 +20,11 @@ from .conftest import assert_attributes, create_temp_fn
 
 
 def test_get_extensions():
-    assert Mercurial._get_extensions(
+    assert Mercurial.get_extensions(
         ["extensions.mq", "extensions.hgext.evolve", "ui.username"]
     ) == ["evolve", "mq"], "Only `extensions.*` settings should be reported, sorted."
 
-    assert Mercurial._get_extensions(
+    assert Mercurial.get_extensions(
         name for name, _value in [("extensions.mq", "")]
     ) == ["mq"], "The safe mode config pairs should be accepted as names."
 
@@ -44,17 +44,17 @@ def test_get_public_base_node(m_hg_log, hg):
 @mock.patch("mozphab.mercurial.Mercurial.hg_out")
 def test_get_successor(m_hg_hg_out, hg):
     m_hg_hg_out.return_value = []
-    assert hg._get_successor("x") == (None, None)
+    assert hg.get_successor("x") == (None, None)
 
     m_hg_hg_out.return_value = ["1 abcde"]
-    assert hg._get_successor("x") == ("1", "abcde")
+    assert hg.get_successor("x") == ("1", "abcde")
 
     m_hg_hg_out.return_value = ["a", "b"]
     with pytest.raises(exceptions.Error):
-        hg._get_successor("x")
+        hg.get_successor("x")
 
 
-@mock.patch("mozphab.mercurial.Mercurial._get_successor")
+@mock.patch("mozphab.mercurial.Mercurial.get_successor")
 @mock.patch("mozphab.mercurial.Mercurial.rebase_commit")
 @mock.patch("mozphab.mercurial.Mercurial._get_parent")
 def test_finalize(m_get_parent, m_hg_rebase, m_hg_get_successor, hg):
@@ -138,29 +138,26 @@ def test_configure(m_hglib_open, m_hg_hg_log, m_hg_hg_out, m_parse_config, hg):
     }
 
     # evolve & topic & shelve
-    hg._hg = []
     configure()
 
-    assert "extensions.rebase" in hg._config_options
-    assert hg._config_options["rebase.experimental.inmemory"] == "true"
-    assert hg._extra_options["--pager"] == "never"
+    assert "extensions.rebase" in hg.config_options
+    assert hg.config_options["rebase.experimental.inmemory"] == "true"
+    assert hg.extra_options["--pager"] == "never"
     assert hg.use_evolve
     assert hg.use_topic
     assert not hg.has_shelve
 
     # inmemory rebase requires hg 4.5+
     hg.mercurial_version = Version("4.0")
-    hg._hg = []
     configure()
-    assert "extensions.rebase" in hg._config_options
-    assert "rebase.experimental.inmemory" not in hg._config_options
-    assert hg._extra_options["--pager"] == "never"
+    assert "extensions.rebase" in hg.config_options
+    assert "rebase.experimental.inmemory" not in hg.config_options
+    assert hg.extra_options["--pager"] == "never"
     hg.mercurial_version = Version("4.5")
 
     # safe_mode
-    hg._hg = []
     configure(safe_mode=True)
-    options = hg._get_config_options()
+    options = hg.get_config_options()
     assert options == [
         ("extensions.rebase", ""),
         ("ui.username", "username"),
@@ -170,9 +167,8 @@ def test_configure(m_hglib_open, m_hg_hg_log, m_hg_hg_out, m_parse_config, hg):
 
     # no evolve
     m_parse_config.return_value = {"ui.username": "username", "extensions.shelve": ""}
-    hg._hg = []
     configure()
-    options = hg._get_config_options()
+    options = hg.get_config_options()
     assert options == [
         ("extensions.rebase", ""),
         ("rebase.experimental.inmemory", "true"),
@@ -360,7 +356,7 @@ def test_hg_cat(m_hg, hg):
 @mock.patch("mozphab.mercurial.Mercurial.hg_cat")
 def test_file_meta(m_cat, hg):
     m_cat.return_value = b"spam\nham"
-    meta = hg._get_file_meta("fn", "rev")
+    meta = hg.get_file_meta("fn", "rev")
     assert meta == {
         "binary": False,
         "mime": "TEXT",
@@ -378,7 +374,7 @@ def test_file_meta_binary(m_cat, m_mime, hg, monkeypatch):
     # rather than allocate a buffer over the real one.
     monkeypatch.setattr(environment, "MAX_TEXT_SIZE", len(b"spam\nham") - 1)
     m_cat.return_value = b"spam\nham"
-    meta = hg._get_file_meta("fn", "rev")
+    meta = hg.get_file_meta("fn", "rev")
     assert meta == {
         "binary": True,
         "mime": "MIMETYPE",
@@ -387,11 +383,11 @@ def test_file_meta_binary(m_cat, m_mime, hg, monkeypatch):
         "file_size": len(b"spam\nham"),
     }
 
-    hg._get_file_meta.cache_clear()
+    hg.get_file_meta.cache_clear()
     hg.hg_cat.cache_clear()
 
     m_cat.return_value = b"\0spam\nham"
-    meta = hg._get_file_meta("fn", "rev")
+    meta = hg.get_file_meta("fn", "rev")
     assert meta == {
         "binary": True,
         "mime": "MIMETYPE",
@@ -401,7 +397,7 @@ def test_file_meta_binary(m_cat, m_mime, hg, monkeypatch):
     }
 
 
-@mock.patch("mozphab.mercurial.Mercurial._get_file_meta")
+@mock.patch("mozphab.mercurial.Mercurial.get_file_meta")
 @mock.patch("mozphab.diff.Diff.Change.set_as_binary")
 def test_change_add(m_set_as_binary, m_get_file_meta, hg):
     change = Diff.Change("x")
@@ -411,7 +407,7 @@ def test_change_add(m_set_as_binary, m_get_file_meta, hg):
         "body": "abc\n",
         "file_size": 123,
     }
-    hg._change_add(change, "fn", None, "parent", "node")
+    hg.change_add(change, "fn", None, "parent", "node")
     m_set_as_binary.assert_not_called()
     assert len(change.hunks) == 1
     assert_attributes(
@@ -435,7 +431,7 @@ def test_change_add(m_set_as_binary, m_get_file_meta, hg):
         "file_size": 123,
         "mime": "MIME",
     }
-    hg._change_add(change, "fn", None, "parent", "node")
+    hg.change_add(change, "fn", None, "parent", "node")
     assert not change.hunks
     m_set_as_binary.assert_called_once_with(
         a_body=b"",
@@ -453,12 +449,12 @@ def test_change_add(m_set_as_binary, m_get_file_meta, hg):
         "body": "",
         "file_size": 0,
     }
-    hg._change_add(change, "fn", None, "parent", "node")
+    hg.change_add(change, "fn", None, "parent", "node")
     assert not change.hunks
     m_set_as_binary.assert_not_called()
 
 
-@mock.patch("mozphab.mercurial.Mercurial._get_file_meta")
+@mock.patch("mozphab.mercurial.Mercurial.get_file_meta")
 @mock.patch("mozphab.diff.Diff.Change.set_as_binary")
 def test_change_del(m_set_as_binary, m_get_file_meta, hg):
     change = Diff.Change("x")
@@ -468,7 +464,7 @@ def test_change_del(m_set_as_binary, m_get_file_meta, hg):
         "body": "abc\n",
         "file_size": 123,
     }
-    hg._change_del(change, "fn", None, "parent", "node")
+    hg.change_del(change, "fn", None, "parent", "node")
     assert len(change.hunks) == 1
     assert_attributes(
         change.hunks[0],
@@ -492,7 +488,7 @@ def test_change_del(m_set_as_binary, m_get_file_meta, hg):
         "file_size": 123,
         "mime": "MIME",
     }
-    hg._change_del(change, "fn", None, "parent", "node")
+    hg.change_del(change, "fn", None, "parent", "node")
     assert not change.hunks
     m_set_as_binary.assert_called_once_with(
         a_body=b"abc\n",
@@ -510,12 +506,12 @@ def test_change_del(m_set_as_binary, m_get_file_meta, hg):
         "body": "",
         "file_size": 0,
     }
-    hg._change_del(change, "fn", None, "parent", "node")
+    hg.change_del(change, "fn", None, "parent", "node")
     assert not change.hunks
     m_set_as_binary.assert_not_called()
 
 
-@mock.patch("mozphab.mercurial.Mercurial._get_file_meta")
+@mock.patch("mozphab.mercurial.Mercurial.get_file_meta")
 @mock.patch("mozphab.diff.Diff.Change.set_as_binary")
 @mock.patch("mozphab.diff.Diff.Change.from_git_diff")
 @mock.patch("mozphab.mercurial.Mercurial.hg_out_binary")
@@ -535,7 +531,7 @@ diff --git a/fn b/fn
 -abc
 +def
 """
-    hg._change_mod(change, "fn", "old_fn", "parent", "node")
+    hg.change_mod(change, "fn", "old_fn", "parent", "node")
     m_hg_out.assert_called_once_with(
         ["diff"]
         + ["--git"]
@@ -548,7 +544,7 @@ diff --git a/fn b/fn
     # --less-content honoured
     m_hg_out.reset_mock()
     m_get_file_meta.side_effect = text_side_effect
-    hg._change_mod(change, "fn", "old_fn", "parent", "node", less_context=True)
+    hg.change_mod(change, "fn", "old_fn", "parent", "node", less_context=True)
     m_hg_out.assert_called_once_with(
         ["diff", "--git", "--unified", "100", "--rev", "parent", "fn"]
     )
@@ -571,7 +567,7 @@ diff --git a/fn b/fn
             "mime": "TEXT",
         },
     )
-    hg._change_mod(change, "fn", "old_fn", "parent", "node")
+    hg.change_mod(change, "fn", "old_fn", "parent", "node")
     m_set_as_binary.assert_called_once_with(
         a_body=b"abc\n", a_mime="MIME", b_body=b"def\n", b_mime="TEXT"
     )
@@ -584,7 +580,7 @@ def test_get_file_modes(m_hg, hg):
         [" :file name"],  # files - parent
         [" :file name"],  # files - node
     )
-    actual = hg._get_file_modes(Commit(node="aaa", parent="bbb"))
+    actual = hg.get_file_modes(Commit(node="aaa", parent="bbb"))
     expected = {"file name": {"old_mode": "100644", "new_mode": "100644"}}
     assert actual == expected
 
@@ -593,7 +589,7 @@ def test_get_file_modes(m_hg, hg):
         [" :file name"],  # files - parent
         ["x:file name"],  # files - node
     )
-    actual = hg._get_file_modes(Commit(node="aaa", parent="bbb"))
+    actual = hg.get_file_modes(Commit(node="aaa", parent="bbb"))
     expected = {"file name": {"old_mode": "100644", "new_mode": "100755"}}
     assert actual == expected
 
@@ -602,7 +598,7 @@ def test_get_file_modes(m_hg, hg):
         [],  # files - parent
         ["x:file name"],  # files - node
     )
-    actual = hg._get_file_modes(Commit(node="aaa", parent="bbb"))
+    actual = hg.get_file_modes(Commit(node="aaa", parent="bbb"))
     expected = {"file name": {"new_mode": "100755"}}
     assert actual == expected
 
@@ -611,7 +607,7 @@ def test_get_file_modes(m_hg, hg):
         [" :file name"],  # files - parent
         [],  # files - node
     )
-    actual = hg._get_file_modes(Commit(node="aaa", parent="bbb"))
+    actual = hg.get_file_modes(Commit(node="aaa", parent="bbb"))
     expected = {"file name": {"old_mode": "100644"}}
     assert actual == expected
 
@@ -624,7 +620,7 @@ def test_get_file_modes_symlink(m_hg, hg):
         [],  # files - parent
         ["l:file name"],  # files - node
     )
-    assert hg._get_file_modes(Commit(node="aaa", parent="bbb")) == {
+    assert hg.get_file_modes(Commit(node="aaa", parent="bbb")) == {
         "file name": {"new_mode": "120000"}
     }, "An added symlink should have a new mode of `120000`."
 
@@ -633,7 +629,7 @@ def test_get_file_modes_symlink(m_hg, hg):
         ["l:file name"],  # files - parent
         [" :file name"],  # files - node
     )
-    assert hg._get_file_modes(Commit(node="aaa", parent="bbb")) == {
+    assert hg.get_file_modes(Commit(node="aaa", parent="bbb")) == {
         "file name": {"old_mode": "120000", "new_mode": "100644"}
     }, "A symlink replaced by a regular file should change mode from `120000`."
 
@@ -641,7 +637,7 @@ def test_get_file_modes_symlink(m_hg, hg):
 def test_check_vcs(hg):
     assert hg.check_vcs()
 
-    hg._phab_vcs = "git"
+    hg.cached_phab_vcs = "git"
 
     # This just produces a warning now.
     # See bug 1963878.
@@ -671,7 +667,7 @@ def test_repository_cached(m_which, m_is_dir, m_os_chdir, m_phab_url, m_open, *p
 
     hg = Mercurial("x", options=RepositoryOptions(safe_mode=True))
 
-    hg._repo = None
+    hg.cached_repository = None
     hg.configure()
     current_repo = hg.repository
     assert current_repo is not None

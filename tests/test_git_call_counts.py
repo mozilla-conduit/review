@@ -183,7 +183,7 @@ def make_patch_raw_dispatcher() -> Callable[..., Any]:
 # this test exists to pin so future reductions surface explicitly.
 #
 # Note the absence of `checkout`: the three restoring checkouts in
-# `Git.cleanup` / `Git.finalize` are guarded by `_is_head_on_branch`,
+# `Git.cleanup` / `Git.finalize` are guarded by `is_head_on_branch`,
 # which submit never trips because it rewrites commits via
 # `commit-tree` + `update-ref` rather than moving HEAD. Each guard
 # spends one cheap `symbolic-ref` read instead (hence `symbolic-ref: 4`

@@ -21,7 +21,7 @@ def jj():
     can be asserted directly.
     """
     jj = object.__new__(Jujutsu)
-    jj._Jujutsu__git_repo = mock.Mock()  # type: ignore
+    jj.git_repo = mock.Mock()
     return jj
 
 
@@ -35,7 +35,7 @@ def jj():
     ),
 )
 def test_delegates_to_git(jj, method, args, kwargs, return_value):
-    git_method = getattr(jj._Jujutsu__git_repo, method)
+    git_method = getattr(jj.git_repo, method)
     git_method.return_value = return_value
 
     assert getattr(jj, method)(*args, **kwargs) == return_value
@@ -57,7 +57,7 @@ def test_discard_patch_attempt_without_a_bookmark(m_check_call, jj):
     m_check_call.assert_called_once_with(["jj", "abandon", "--quiet", "sha111..@"])
 
 
-@mock.patch.object(Jujutsu, "_Jujutsu__cli_log_text")
+@mock.patch.object(Jujutsu, "cli_log_text")
 def test_get_current_node_queries_working_copy_commit(m_cli_log_text, jj):
     m_cli_log_text.return_value = "wc_commit_id"
 
@@ -65,7 +65,7 @@ def test_get_current_node_queries_working_copy_commit(m_cli_log_text, jj):
     m_cli_log_text.assert_called_once_with(template='commit_id ++ "\\n"', revset="@")
 
 
-@mock.patch.object(Jujutsu, "_Jujutsu__cli_log_text")
+@mock.patch.object(Jujutsu, "cli_log_text")
 def test_commit_stack_raises_on_change_with_no_description(m_cli_log_text, jj):
     jj.revset = ("start_id", "end_id")
 
@@ -85,7 +85,7 @@ def test_commit_stack_raises_on_change_with_no_description(m_cli_log_text, jj):
     )
 
     # "0" * 37 required because in commit_stack, the log is trimmed with
-    # log = self.__cli_log_text(...)[: -len(boundary)]. Without it we would
+    # log = self.cli_log_text(...)[: -len(boundary)]. Without it we would
     # consume the log line.
     #
     # boundary = "--%s--\n" % uuid.uuid4().hex which adds up to:
@@ -108,7 +108,7 @@ def test_contained_in_template():
 
 
 def test_batch_args():
-    batch_args = Jujutsu._Jujutsu__batch_args  # type: ignore
+    batch_args = Jujutsu.batch_args
     assert list(batch_args([], max_length=10)) == []
     assert list(batch_args(["aaaa", "bbbb", "cccc"], max_length=10)) == [
         ["aaaa", "bbbb"],

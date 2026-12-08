@@ -219,8 +219,8 @@ def git(
     m_git_git_out.side_effect = ("git version 2.25.0",)
     m_git_get_current_head.return_value = "branch"
     git = Git("x")
-    git._phab_vcs = "git"
-    git._phab_repo = {
+    git.cached_phab_vcs = "git"
+    git.cached_phab_repo = {
         "fields": {
             "defaultBranch": "beta",
             "shortName": "firefox-beta",
@@ -258,8 +258,8 @@ def hg(
     hg = Mercurial("x")
     hg.use_evolve = True
     hg.has_mq = False
-    hg._phab_vcs = "hg"
-    hg._phab_repo = {
+    hg.cached_phab_vcs = "hg"
+    hg.cached_phab_repo = {
         "fields": {
             "defaultBranch": "default",
             "shortName": "beta",

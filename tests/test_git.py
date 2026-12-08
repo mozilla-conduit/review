@@ -44,7 +44,7 @@ from .conftest import create_temp_fn
 def test_first_unpublished(m_git_git_out, git, revisions, expected):
     m_git_git_out.return_value = revisions
 
-    result = git._get_first_unpublished_node()
+    result = git.get_first_unpublished_node()
     assert result == expected, "Incorrect first unpublished node detected."
 
 
@@ -238,7 +238,7 @@ def test_get_latest_landing_node_before(mock_get_base_remote_args, m_git_out_tex
 
 @mock.patch("mozphab.git.Git.git_out")
 def test_branches_to_rebase(m_git_git_out, git):
-    git_find = git._find_branches_to_rebase
+    git_find = git.find_branches_to_rebase
 
     # No branch returned - not a real case - we don't work without branches
     m_git_git_out.return_value = []
@@ -315,7 +315,7 @@ def test_branches_to_rebase(m_git_git_out, git):
 
 
 def test_get_direct_children(git):
-    get_children = git._get_direct_children
+    get_children = git.get_direct_children
     rev_list = ["aaa bbb ccc", "bbb", "ccc ddd"]
     assert get_children("aaa", rev_list) == ["bbb", "ccc"]
     assert get_children("bbb", rev_list) == []
@@ -324,7 +324,7 @@ def test_get_direct_children(git):
 
 
 def test_is_child(git):
-    is_child = git._is_child
+    is_child = git.is_child
     # * ccc
     # * bbb
     # * aaa
@@ -355,7 +355,7 @@ def test_is_child(git):
     assert not is_child("ccc", "ddd", nodes)
 
 
-@mock.patch("mozphab.git.Git._get_first_unpublished_node")
+@mock.patch("mozphab.git.Git.get_first_unpublished_node")
 def test_select_stack(m_git_get_first, git):
     git.select_stack(StackSelection(start_rev="start"))
     assert git.revset == ("start", "."), "An explicit start should be exclusive."
@@ -392,7 +392,7 @@ def test_select_stack(m_git_get_first, git):
 
 @mock.patch("mozphab.mozphab.config")
 @mock.patch("mozphab.gitcommand.parse_config")
-@mock.patch("mozphab.git.Git._get_first_unpublished_node")
+@mock.patch("mozphab.git.Git.get_first_unpublished_node")
 @mock.patch("mozphab.git.Git.git_out")
 def test_configure(m_git_git_out, m_git_get_first, m_parse_config, m_config, git):
     def configure(safe_mode=False):
@@ -425,8 +425,8 @@ def test_configure(m_git_git_out, m_git_get_first, m_parse_config, m_config, git
     )
     configure(safe_mode=True)
     assert safe_options == git.git.command
-    assert git.git._env["HOME"] == ""
-    assert git.git._env["XDG_CONFIG_HOME"] == ""
+    assert git.git.env["HOME"] == ""
+    assert git.git.env["XDG_CONFIG_HOME"] == ""
 
 
 @mock.patch("mozphab.git.Git.git_out")
@@ -462,14 +462,14 @@ def test_check_node(m_phab_vcs, m_git_is_node, m_hg2git, git):
     mozphab.conduit.set_repo(git)
     assert node == git.check_node(node)
 
-    git._phab_vcs = "hg"
-    git.git._cinnabar_installed = False
+    git.cached_phab_vcs = "hg"
+    git.git.cinnabar_installed = False
     m_git_is_node.return_value = False
     with pytest.raises(exceptions.NotFoundError) as e:
         git.check_node(node)
     assert "Cinnabar extension not enabled" in str(e.value)
 
-    git.git._cinnabar_installed = True
+    git.git.cinnabar_installed = True
     m_hg2git.return_value = "0" * 40
     with pytest.raises(exceptions.NotFoundError) as e:
         git.check_node(node)
@@ -678,7 +678,7 @@ def test_is_cinnabar_installed(m_git_out, m_git_out_text, m_which, git, tmp_path
     m_git_out.reset_mock()
     m_git_out.return_value = ["External commands", "   revise"]
     m_git_out_text.return_value = str(tmp_path)
-    git.git._cinnabar_installed = None
+    git.git.cinnabar_installed = None
     assert git.is_cinnabar_installed
     assert _without_str(m_git_out.mock_calls) == [mock.call(["help", "--all"])]
     m_git_out_text.assert_called_once_with(["--exec-path"])
@@ -690,7 +690,7 @@ def test_is_cinnabar_installed(m_git_out, m_git_out_text, m_which, git, tmp_path
     m_git_out.reset_mock()
     m_git_out.return_value = ["External commands", "   revise"]
     m_which.return_value = str(cinnabar)
-    git.git._cinnabar_installed = None
+    git.git.cinnabar_installed = None
     assert git.is_cinnabar_installed
     assert _without_str(m_git_out.mock_calls) == [mock.call(["help", "--all"])]
 
@@ -698,7 +698,7 @@ def test_is_cinnabar_installed(m_git_out, m_git_out_text, m_which, git, tmp_path
     m_git_out.reset_mock()
     m_git_out.return_value = ["External commands", "   revise"]
     m_which.return_value = None
-    git.git._cinnabar_installed = None
+    git.git.cinnabar_installed = None
     assert not git.is_cinnabar_installed
     assert _without_str(m_git_out.mock_calls) == [mock.call(["help", "--all"])]
 
@@ -706,7 +706,7 @@ def test_is_cinnabar_installed(m_git_out, m_git_out_text, m_which, git, tmp_path
 @mock.patch("mozphab.git.Git.git_out_text")
 def test_unicode_in_windows_env(m_git_out, git, monkeypatch):
     monkeypatch.setattr(environment, "IS_WINDOWS", True)
-    git._commit_tree("parent", "tree_hash", "message", "ćwikła", "ćwikła", "date")
+    git.commit_tree("parent", "tree_hash", "message", "ćwikła", "ćwikła", "date")
     m_git_out.assert_called_once_with(
         ["commit-tree", "-p", "parent", "-F", mock.ANY, "tree_hash"],
         extra_env={
@@ -720,22 +720,22 @@ def test_unicode_in_windows_env(m_git_out, git, monkeypatch):
 def test_check_vcs(git):
     assert git.check_vcs()
 
-    git.git._cinnabar_installed = True
-    git._phab_vcs = "hg"
+    git.git.cinnabar_installed = True
+    git.cached_phab_vcs = "hg"
     assert git.check_vcs()
 
-    git.git._cinnabar_installed = False
+    git.git.cinnabar_installed = False
 
     # This just produces a warning now.
     # See bug 1963878.
     git.check_vcs()
 
 
-@mock.patch("mozphab.git.Git._get_commits_info")
-@mock.patch("mozphab.git.Git._git_get_children")
-@mock.patch("mozphab.git.Git._is_child")
+@mock.patch("mozphab.git.Git.get_commits_info")
+@mock.patch("mozphab.git.Git.git_get_children")
+@mock.patch("mozphab.git.Git.is_child")
 def test_commit_stack_single(_1, _2, _3, git):
-    git._get_commits_info.return_value = [
+    git.get_commits_info.return_value = [
         """\
 Tue, 22 Jan 2019 13:42:48 +0000
 Conduit User
@@ -750,8 +750,8 @@ description
     ]
     git.revset = ["HEAD^", "HEAD"]
     git.commit_stack(single=True)
-    git._git_get_children.assert_not_called()
-    git._is_child.assert_not_called()
+    git.git_get_children.assert_not_called()
+    git.is_child.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -762,7 +762,7 @@ description
         ("title", True),
     ),
 )
-@mock.patch("mozphab.git.Git._commit_tree")
+@mock.patch("mozphab.git.Git.commit_tree")
 @mock.patch("mozphab.git.Git.git_out_text")
 def test_amend_commit_skips_unchanged_message(
     m_git_out_text, m_commit_tree, git, current_message, amended
@@ -798,8 +798,8 @@ def test_amend_commit_skips_unchanged_message(
     ),
 )
 @mock.patch("mozphab.git.Git.git_call")
-@mock.patch("mozphab.git.Git._commit_tree")
-@mock.patch("mozphab.git.Git._get_commits_info")
+@mock.patch("mozphab.git.Git.commit_tree")
+@mock.patch("mozphab.git.Git.get_commits_info")
 def test_rebase_branch_keeps_commit_message(
     m_get_commits_info, m_commit_tree, m_git_call, git, description, expected_message
 ):
@@ -816,7 +816,7 @@ aaa000aaa000aaa000aaa000aaa000aaa000aaa0
     ]
     m_commit_tree.return_value = "new_node"
 
-    git._rebase_branch("refs/heads/topic", "new_base", "upstream")
+    git.rebase_branch("refs/heads/topic", "new_base", "upstream")
 
     m_commit_tree.assert_called_once_with(
         "new_base",
@@ -872,21 +872,21 @@ def test_git_get_repo_head_branch(
 @mock.patch("mozphab.git.Git._get_current_head")
 def test_is_head_on_branch(m_get_current_head, git):
     m_get_current_head.return_value = "branch"
-    assert git._is_head_on_branch("branch") is True
-    assert git._is_head_on_branch("other") is False
+    assert git.is_head_on_branch("branch") is True
+    assert git.is_head_on_branch("other") is False
 
     # A detached HEAD makes `git symbolic-ref HEAD` fail, and an
     # unexpected ref shape makes the `refs/heads/` split fail. Both mean
     # "HEAD isn't on that branch", so the caller restores explicitly.
     m_get_current_head.side_effect = exceptions.CommandError("detached HEAD")
-    assert git._is_head_on_branch("branch") is False
+    assert git.is_head_on_branch("branch") is False
 
     m_get_current_head.side_effect = IndexError
-    assert git._is_head_on_branch("branch") is False
+    assert git.is_head_on_branch("branch") is False
 
 
 @mock.patch("mozphab.git.Git.checkout")
-@mock.patch("mozphab.git.Git._is_head_on_branch")
+@mock.patch("mozphab.git.Git.is_head_on_branch")
 @mock.patch("mozphab.git.Git.git_call")
 def test_cleanup_skips_checkout_when_head_on_branch(
     m_git_call, m_is_head_on_branch, m_checkout, git
@@ -906,8 +906,8 @@ def test_cleanup_skips_checkout_when_head_on_branch(
 
 
 @mock.patch("mozphab.git.Git.checkout")
-@mock.patch("mozphab.git.Git._is_head_on_branch")
-@mock.patch("mozphab.git.Git._find_branches_to_rebase")
+@mock.patch("mozphab.git.Git.is_head_on_branch")
+@mock.patch("mozphab.git.Git.find_branches_to_rebase")
 def test_finalize_skips_checkout_when_head_on_branch(
     m_find_branches, m_is_head_on_branch, m_checkout, git
 ):

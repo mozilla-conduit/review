@@ -125,15 +125,15 @@ class Mercurial(Repository):
         if not which_path(self._hg_binary):
             raise Error(f"Failed to find hg executable ({self._hg_binary})")
 
-        self._config_options = {}
+        self.config_options = {}
         self._safe_config_options = {}
-        self._extra_options = {}
+        self.extra_options = {}
         self._safe_mode = False
         self._repo_path = path
         # `hglib` spawns `hg` from this global, which it types as its default
         # value, so the configured path needs a cast to be assignable.
         hglib.HGPATH = cast(Any, self._hg_binary)
-        self._repo = None
+        self.cached_repository = None
         self._configs = []
         major, minor, micro, *_ = self.repository.version
         self.mercurial_version = Version(f"{major}.{minor}.{micro}")
@@ -154,25 +154,27 @@ class Mercurial(Repository):
 
         If the config has changed, recreate the instance.
         """
-        configs = [f"{key}={value}" for key, value in self._get_config_options()]
+        configs = [f"{key}={value}" for key, value in self.get_config_options()]
         configs.sort()
         # returns the repo instance if the config has not changed.
-        if self._repo is not None and self._configs == configs:
-            return self._repo
+        if self.cached_repository is not None and self._configs == configs:
+            return self.cached_repository
 
-        if self._repo:
-            self._repo.close()
+        if self.cached_repository:
+            self.cached_repository.close()
 
         self._configs = configs
-        self._repo = hglib.open(self._repo_path, encoding="UTF-8", configs=configs)
-        return self._repo
+        self.cached_repository = hglib.open(
+            self._repo_path, encoding="UTF-8", configs=configs
+        )
+        return self.cached_repository
 
-    def _get_config_options(self) -> list[tuple]:
+    def get_config_options(self) -> list[tuple]:
         """Returns the `--config` options for `hg`.
 
         Updated with the safe ones when safe mode is used.
         """
-        options = dict(self._config_options)
+        options = dict(self.config_options)
         if self._safe_mode:
             options.update(self._safe_config_options)
         return list(options.items())
@@ -191,7 +193,7 @@ class Mercurial(Repository):
         return None
 
     @staticmethod
-    def _get_extensions(setting_names: Iterable[str]) -> list[str]:
+    def get_extensions(setting_names: Iterable[str]) -> list[str]:
         """Return the extensions enabled by the given `hg` setting names."""
         return sorted(
             re.sub(r"^extensions\.(?:hgext\.)?", "", name)
@@ -241,7 +243,7 @@ class Mercurial(Repository):
                 exit_code,
             )
 
-        for arg, value in self._extra_options.items():
+        for arg, value in self.extra_options.items():
             command.extend([arg, value])
 
         debug_log_command(["hg"] + command)
@@ -388,7 +390,7 @@ class Mercurial(Repository):
         commit.node = node
         commit.name = f"{rev}:{short_node(node)}"
 
-    def _get_successor(self, node: str) -> tuple[str | None, str | None]:
+    def get_successor(self, node: str) -> tuple[str | None, str | None]:
         """Get the successor of the commit represented by its node.
 
         Returns: a tuple containing rev and node.
@@ -412,7 +414,7 @@ class Mercurial(Repository):
     def refresh_commit_stack(self, commits: list[Commit]):
         """Update all commits to point to their superseded commit."""
         for commit in commits:
-            (rev, node) = self._get_successor(commit.node)
+            (rev, node) = self.get_successor(commit.node)
             if rev and node:
                 self._refresh_commit(commit, node, rev)
 
@@ -437,8 +439,8 @@ class Mercurial(Repository):
 
         self._safe_mode = self.options.safe_mode
         self._safe_config_options.clear()
-        self._config_options.clear()
-        self._extra_options.clear()
+        self.config_options.clear()
+        self.extra_options.clear()
 
         # Need to use the correct username.
         if "ui.username" not in hg_config:
@@ -447,14 +449,14 @@ class Mercurial(Repository):
         self.username = hg_config["ui.username"]
 
         # Always need rebase.
-        self._config_options["extensions.rebase"] = ""
+        self.config_options["extensions.rebase"] = ""
 
         # Mercurial should never paginate the response.
-        self._extra_options["--pager"] = "never"
+        self.extra_options["--pager"] = "never"
 
         # Perform rebases in-memory to improve performance (requires v4.5+).
         if not self._safe_mode and self.mercurial_version >= Version("4.5"):
-            self._config_options["rebase.experimental.inmemory"] = "true"
+            self.config_options["rebase.experimental.inmemory"] = "true"
 
         # Enable evolve if the user's currently using it.  evolve makes amending
         # commits with children trivial (amongst other things).
@@ -466,8 +468,8 @@ class Mercurial(Repository):
         # Otherwise just enable obsolescence markers, and when we're done remove
         # the obsstore we created.
         else:
-            self._config_options["experimental.evolution.createmarkers"] = "true"
-            self._config_options["extensions.strip"] = ""
+            self.config_options["experimental.evolution.createmarkers"] = "true"
+            self.config_options["extensions.strip"] = ""
             self.use_evolve = False
             self.obsstore = os.path.join(self.path, ".hg", "store", "obsstore")
             self.unlink_obsstore = not os.path.exists(self.obsstore)
@@ -499,15 +501,15 @@ class Mercurial(Repository):
         # Disable the user's hgrc file, to ensure we run without rogue extensions.
         if self._safe_mode:
             os.environ["HGRCPATH"] = ""
-            options = self._get_config_options()
+            options = self.get_config_options()
             logger.debug(
                 "hg extensions (safe mode): %s",
-                ", ".join(self._get_extensions(name for name, _value in options)),
+                ", ".join(self.get_extensions(name for name, _value in options)),
             )
         else:
             logger.debug(
                 "hg extensions: %s",
-                ", ".join(self._get_extensions(hg_config)),
+                ", ".join(self.get_extensions(hg_config)),
             )
 
     def select_stack(self, selection: StackSelection):
@@ -777,7 +779,7 @@ class Mercurial(Repository):
             commit_parent = self._get_parent(commit.node)
             if parent and parent.node not in commit_parent:
                 self.rebase_commit(commit, parent)
-                (rev, node) = self._get_successor(commit.node)
+                (rev, node) = self.get_successor(commit.node)
                 if rev and node:
                     self._refresh_commit(commit, node, rev)
 
@@ -1035,7 +1037,7 @@ class Mercurial(Repository):
                 err.append("You can enable the shelve extension via `hg config --edit`")
             raise Error("\n".join(err))
 
-    def _get_file_modes(self, commit: Commit) -> dict:
+    def get_file_modes(self, commit: Commit) -> dict:
         """Get modes of the modified files."""
 
         # build list of modified files
@@ -1101,7 +1103,7 @@ class Mercurial(Repository):
         self.checkout(commit.node)
         parent = self._get_parent(commit.node)
         commit.parent = parent
-        file_modes = self._get_file_modes(commit)
+        file_modes = self.get_file_modes(commit)
 
         # Get changed files.
         file_divider = "--%s--" % uuid.uuid4().hex
@@ -1123,7 +1125,7 @@ class Mercurial(Repository):
             fn.split(file_divider) for fn in all_files.split(type_divider)
         ]
         changes = []
-        change_mod = partial(self._change_mod, less_context=less_context)
+        change_mod_with_context = partial(self.change_mod, less_context=less_context)
 
         fn_renames = []
         fn_renamed = []  # collection of `old_fn`.
@@ -1140,7 +1142,7 @@ class Mercurial(Repository):
                         filename=new_fn,
                         old_filename=old_fn,
                         kind="R" if is_move else "C",
-                        func=change_mod,
+                        func=change_mod_with_context,
                     )
                 )
                 fn_renames.append((new_fn, old_fn))
@@ -1154,13 +1156,14 @@ class Mercurial(Repository):
         fn_mods = [fn for fn in fn_mods if fn]
 
         changes.extend(
-            FileChange(filename=fn, kind="A", func=self._change_add) for fn in fn_adds
+            FileChange(filename=fn, kind="A", func=self.change_add) for fn in fn_adds
         )
         changes.extend(
-            FileChange(filename=fn, kind="D", func=self._change_del) for fn in fn_dels
+            FileChange(filename=fn, kind="D", func=self.change_del) for fn in fn_dels
         )
         changes.extend(
-            FileChange(filename=fn, kind="M", func=change_mod) for fn in fn_mods
+            FileChange(filename=fn, kind="M", func=change_mod_with_context)
+            for fn in fn_mods
         )
 
         # Create changes.
@@ -1191,7 +1194,7 @@ class Mercurial(Repository):
         return self.hg_out_binary(["cat", "-r", node, filename])
 
     @lru_cache(maxsize=128)  # noqa: B019
-    def _get_file_meta(self, filename: str, rev: str) -> dict:
+    def get_file_meta(self, filename: str, rev: str) -> dict:
         """Collect information about the file."""
         binary = False
         bin_body = self.hg_cat(filename, rev)
@@ -1224,7 +1227,7 @@ class Mercurial(Repository):
 
         return meta
 
-    def _change_add(
+    def change_add(
         self,
         change: Diff.Change,
         filename: str,
@@ -1233,7 +1236,7 @@ class Mercurial(Repository):
         node: str,
     ):
         """Create a change about adding a file to the commit."""
-        meta = self._get_file_meta(filename, node)
+        meta = self.get_file_meta(filename, node)
         telemetry().submission.files_size.accumulate(meta["file_size"])
 
         if meta["binary"]:
@@ -1264,7 +1267,7 @@ class Mercurial(Repository):
             )
         )
 
-    def _change_del(
+    def change_del(
         self,
         change: Diff.Change,
         filename: str,
@@ -1273,7 +1276,7 @@ class Mercurial(Repository):
         _node: str,
     ):
         """Create a change about deleting a file from the commit."""
-        meta = self._get_file_meta(filename, parent)
+        meta = self.get_file_meta(filename, parent)
         telemetry().submission.files_size.accumulate(meta["file_size"])
 
         if meta["binary"]:
@@ -1302,7 +1305,7 @@ class Mercurial(Repository):
             )
         )
 
-    def _change_mod(
+    def change_mod(
         self,
         change: Diff.Change,
         filename: str,
@@ -1312,8 +1315,8 @@ class Mercurial(Repository):
         less_context: bool = False,
     ):
         """Create a change about modified file in the commit."""
-        a_meta = self._get_file_meta(old_filename, parent)
-        b_meta = self._get_file_meta(filename, node)
+        a_meta = self.get_file_meta(old_filename, parent)
+        b_meta = self.get_file_meta(filename, node)
         file_size = max(a_meta["file_size"], b_meta["file_size"])
         telemetry().submission.files_size.accumulate(file_size)
 

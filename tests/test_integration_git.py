@@ -1211,7 +1211,7 @@ def test_submit_update_revision_not_found(
         {},
         # diffusion.repository.search
         {"data": [{"phid": "PHID-REPO-1", "fields": {"vcs": "git"}}]},
-        # differential.revision.search, from `_submit`, then from
+        # differential.revision.search, from `submit_stack`, then from
         # `validate_commit_stack`, as missing revisions aren't cached.
         {"data": []},
         {"data": []},

@@ -34,7 +34,7 @@ def _checkout(repo, name):
     hg_out("update", repo["rev_map"][name])
 
 
-def _submit(repo, start, end, expected, wip=False):
+def submit_stack(repo, start, end, expected, wip=False):
     mozphab.main(
         [
             "submit",
@@ -87,7 +87,7 @@ def test_submit_wip(in_process, hg_repo_path):
     call_conduit.side_effect = _conduit_side_effect()  # TODO verify bool
 
     _add_commit(repo, "R0", "A1")
-    _submit(
+    submit_stack(
         repo,
         "A1",
         "A1",
@@ -125,7 +125,7 @@ def test_submit_single_1(in_process, hg_repo_path):
     _add_commit(repo, "R0", "A1")
     _add_commit(repo, "A1", "B1")
     _add_commit(repo, "B1", "C1")
-    _submit(
+    submit_stack(
         repo,
         "A1",
         "A1",
@@ -151,7 +151,7 @@ def test_submit_single_2(in_process, hg_repo_path):
     _add_commit(repo, "R0", "A1")
     _add_commit(repo, "A1", "B1")
     _add_commit(repo, "A1", "B2")
-    _submit(
+    submit_stack(
         repo,
         "A1",
         "A1",
@@ -178,7 +178,7 @@ def test_submit_single_3(in_process, hg_repo_path):
     _add_commit(repo, "A1", "B1")
     _add_commit(repo, "B1", "C1")
     _add_commit(repo, "B1", "C2")
-    _submit(
+    submit_stack(
         repo,
         "A1",
         "A1",
@@ -206,7 +206,7 @@ def test_submit_stack_1(in_process, hg_repo_path):
     _add_commit(repo, "R0", "A1")
     _add_commit(repo, "A1", "B1")
     _checkout(repo, "A1")
-    _submit(
+    submit_stack(
         repo,
         "A1",
         "B1",
@@ -230,7 +230,7 @@ def test_submit_stack_2(in_process, hg_repo_path):
     _add_commit(repo, "R0", "A1")
     _add_commit(repo, "A1", "B1")
     _add_commit(repo, "A1", "B2")
-    _submit(
+    submit_stack(
         repo,
         "A1",
         "B1",
@@ -257,7 +257,7 @@ def test_submit_stack_3(in_process, hg_repo_path):
     _add_commit(repo, "A1", "B1")
     _add_commit(repo, "A1", "B2")
     _add_commit(repo, "B1", "C1")
-    _submit(
+    submit_stack(
         repo,
         "A1",
         "B1",

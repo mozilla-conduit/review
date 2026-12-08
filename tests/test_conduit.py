@@ -117,7 +117,7 @@ def test_build_request(m_load_api_token):
     mozphab.conduit.set_repo(Repo())
 
     # default token
-    assert mozphab.conduit._build_request(
+    assert mozphab.conduit.build_request(
         method="method",
         args={"call": "args"},
         token=None,
@@ -136,7 +136,7 @@ def test_build_request(m_load_api_token):
     }
 
     # provided token
-    assert mozphab.conduit._build_request(
+    assert mozphab.conduit.build_request(
         method="method",
         args={"call": "args"},
         token="my-token",
@@ -155,7 +155,7 @@ def test_build_request(m_load_api_token):
     }
 
     # unicode
-    assert mozphab.conduit._build_request(
+    assert mozphab.conduit.build_request(
         method="method",
         args={"call": "ćwikła"},
         token=None,
@@ -174,7 +174,7 @@ def test_build_request(m_load_api_token):
     }
 
     # empty dict, empty list
-    assert mozphab.conduit._build_request(
+    assert mozphab.conduit.build_request(
         method="method",
         args={"empty_dict": {}, "empty_list": []},
         token=None,
@@ -920,7 +920,7 @@ def test_parse_git_diff_invalid_header():
 @mock.patch("mozphab.repository.conduit.call")
 def test_diff_property(m_call, git, hg):
     git.get_public_node = lambda x: x
-    git._phab_vcs = "git"
+    git.cached_phab_vcs = "git"
     conduit.set_repo(git)
     commit = Commit(
         name="abc-name",
@@ -956,8 +956,8 @@ def test_diff_property(m_call, git, hg):
     )
 
     m_call.reset_mock()
-    git._phab_vcs = "hg"
-    git._cinnabar_installed = True
+    git.cached_phab_vcs = "hg"
+    git.cinnabar_installed = True
     mozphab.conduit.set_diff_property("1", commit, "message", "public-def")
     m_call.assert_called_once_with(
         "differential.setdiffproperty",
@@ -983,7 +983,7 @@ def test_diff_property(m_call, git, hg):
     )
 
     m_call.reset_mock()
-    hg._phab_vcs = "hg"
+    hg.cached_phab_vcs = "hg"
     mozphab.conduit.set_repo(hg)
     mozphab.conduit.set_diff_property("1", commit, "message", "public-def")
     m_call.assert_called_once_with(
@@ -1339,9 +1339,9 @@ def test_submit_diff_uplift_and_lando(m_call, git, monkeypatch):
 @mock.patch("mozphab.repository.conduit.call")
 def test_submit_diff_cinnabar_uplift_lando(m_call, m_get_public_node, git, monkeypatch):
     """Test that cinnabar, uplift and lando appear in `creationMethod` in order."""
-    git._cinnabar_installed = True
+    git.cinnabar_installed = True
     # Make cinnabar required by setting phab_vcs different from local vcs
-    git._phab_vcs = "hg"  # git.vcs is "git", so is_cinnabar_required will be True
+    git.cached_phab_vcs = "hg"  # git.vcs is "git", so is_cinnabar_required will be True
     monkeypatch.setenv("MOZPHAB_PHABRICATOR_API_TOKEN", "some-token")
     # Mock get_public_node to just return the node as-is
     m_get_public_node.side_effect = lambda x: x

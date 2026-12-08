@@ -257,7 +257,7 @@ class ConduitAPI:
         Raises:
             ConduitAPIError if the API threw an error back at us.
         """
-        req_args = self._build_request(
+        req_args = self.build_request(
             method=api_method,
             args=api_call_args,
             token=api_token,
@@ -327,7 +327,7 @@ class ConduitAPI:
             raise ConduitAPIError(res.get("error_info", "Error %s" % res["error_code"]))
         return res["result"]
 
-    def _build_request(
+    def build_request(
         self, *, method: str, args: dict, token: str | None
     ) -> dict[str, Any]:
         """Return dict with Request args for calling the specified conduit method."""

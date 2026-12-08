@@ -140,7 +140,7 @@ class Config(object):
         if should_access_file and not os.path.exists(self.filename):
             self.write()
 
-    def _set(self, section: str, option: str, value: Any):
+    def set_option(self, section: str, option: str, value: Any):
         if not self._config.has_section(section):
             self._config.add_section(section)
         self._config.set(section, option, str(value))
@@ -167,44 +167,44 @@ class Config(object):
 
         if os.path.exists(self.filename):
             logger.debug("updating %s", self.filename)
-            self._set("submit", "auto_submit", self.auto_submit)
-            self._set("submit", "ai_review", self.ai_review)
-            self._set("patch", "always_full_stack", self.always_full_stack)
-            self._set("updater", "self_last_check", self.self_last_check)
-            self._set("updater", "self_auto_update", self.self_auto_update)
-            self._set("updater", "get_pre_releases", self.get_pre_releases)
-            self._set("telemetry", "enabled", self.telemetry_enabled)
+            self.set_option("submit", "auto_submit", self.auto_submit)
+            self.set_option("submit", "ai_review", self.ai_review)
+            self.set_option("patch", "always_full_stack", self.always_full_stack)
+            self.set_option("updater", "self_last_check", self.self_last_check)
+            self.set_option("updater", "self_auto_update", self.self_auto_update)
+            self.set_option("updater", "get_pre_releases", self.get_pre_releases)
+            self.set_option("telemetry", "enabled", self.telemetry_enabled)
 
         else:
             logger.debug("creating %s", self.filename)
-            self._set("ui", "no_ansi", self.no_ansi)
-            self._set("ui", "hyperlinks", self.hyperlinks)
-            self._set("ui", "open_browser", self.open_browser)
-            self._set("vcs", "safe_mode", self.safe_mode)
-            self._set("git", "remote", ", ".join(self.git_remote))
-            self._set("git", "command_path", ", ".join(self._git_command))
-            self._set("hg", "command_path", ", ".join(self.hg_command))
-            self._set("submit", "auto_submit", self.auto_submit)
-            self._set("submit", "always_blocking", self.always_blocking)
-            self._set("submit", "warn_untracked", self.warn_untracked)
-            self._set("submit", "ai_review", self.ai_review)
-            self._set(
+            self.set_option("ui", "no_ansi", self.no_ansi)
+            self.set_option("ui", "hyperlinks", self.hyperlinks)
+            self.set_option("ui", "open_browser", self.open_browser)
+            self.set_option("vcs", "safe_mode", self.safe_mode)
+            self.set_option("git", "remote", ", ".join(self.git_remote))
+            self.set_option("git", "command_path", ", ".join(self._git_command))
+            self.set_option("hg", "command_path", ", ".join(self.hg_command))
+            self.set_option("submit", "auto_submit", self.auto_submit)
+            self.set_option("submit", "always_blocking", self.always_blocking)
+            self.set_option("submit", "warn_untracked", self.warn_untracked)
+            self.set_option("submit", "ai_review", self.ai_review)
+            self.set_option(
                 "submit",
                 "review_queue_reminder_frequency",
                 self.review_queue_reminder_frequency,
             )
-            self._set(
+            self.set_option(
                 "submit",
                 "review_queue_reminder_include_groups",
                 self.review_queue_reminder_include_groups,
             )
-            self._set("patch", "apply_to", self.apply_patch_to)
-            self._set("patch", "create_bookmark", self.create_bookmark)
-            self._set("patch", "create_topic", self.create_topic)
-            self._set("patch", "create_branch", self.create_branch)
-            self._set("patch", "always_full_stack", self.always_full_stack)
-            self._set("patch", "create_commit", self.create_commit)
-            self._set("telemetry", "enabled", self.telemetry_enabled)
+            self.set_option("patch", "apply_to", self.apply_patch_to)
+            self.set_option("patch", "create_bookmark", self.create_bookmark)
+            self.set_option("patch", "create_topic", self.create_topic)
+            self.set_option("patch", "create_branch", self.create_branch)
+            self.set_option("patch", "always_full_stack", self.always_full_stack)
+            self.set_option("patch", "create_commit", self.create_commit)
+            self.set_option("telemetry", "enabled", self.telemetry_enabled)
 
         with (
             profiler.file_io("write", self.filename),

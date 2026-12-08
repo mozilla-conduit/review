@@ -18,7 +18,7 @@ def isolated_logging(tmp_path, monkeypatch):
     monkeypatch.setattr(environment, "DEBUG", False)
     # Give init_logging a fresh handler list so we don't touch global state; the
     # autouse `restore_logging` fixture restores `logger.handlers` afterwards.
-    monkeypatch.setattr(logger_module, "_handlers", [])
+    monkeypatch.setattr(logger_module, "handlers", [])
     try:
         logger_module.init_logging()
         yield
@@ -27,13 +27,13 @@ def isolated_logging(tmp_path, monkeypatch):
 
 
 def _find_handler(predicate):
-    return next(h for h in logger_module._handlers if predicate(h))
+    return next(h for h in logger_module.handlers if predicate(h))
 
 
 def test_disable_stdout_logging_keeps_file_handler(isolated_logging):
     """disable_stdout_logging silences stdout but leaves the log file intact."""
     stdout_handler = _find_handler(
-        lambda h: h.name == logger_module._STDOUT_HANDLER_NAME
+        lambda h: h.name == logger_module.STDOUT_HANDLER_NAME
     )
     file_handler = _find_handler(lambda h: isinstance(h, logging.FileHandler))
 

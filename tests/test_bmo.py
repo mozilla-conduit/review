@@ -13,7 +13,7 @@ from mozphab.exceptions import Error
 from mozphab.models import Bug
 
 
-@mock.patch("mozphab.bmo.BMOAPI._req_with_retries")
+@mock.patch("mozphab.bmo.BMOAPI.req_with_retries")
 @mock.patch("mozphab.bmo.conduit")
 def test_whoami(m_conduit, m_req_with_retries):
     bmo.whoami()
@@ -27,13 +27,13 @@ def test_whoami(m_conduit, m_req_with_retries):
 def test_build_request(m_conduit):
     m_conduit.repo.bmo_url = "https://bmo.test"
 
-    assert bmo._build_request(method="test_method") == {
+    assert bmo.build_request(method="test_method") == {
         "url": "https://bmo.test/rest/test_method",
         "method": "GET",
         "headers": {"User-Agent": mock.ANY},
     }
 
-    assert bmo._build_request(method="test_method", headers={"X-Test": "true"}) == {
+    assert bmo.build_request(method="test_method", headers={"X-Test": "true"}) == {
         "url": "https://bmo.test/rest/test_method",
         "method": "GET",
         "headers": {"User-Agent": mock.ANY, "X-Test": "true"},
@@ -45,7 +45,7 @@ def test_build_request_without_bmo_url(m_conduit):
     m_conduit.repo.bmo_url = None
 
     with pytest.raises(BMOAPIError) as err:
-        bmo._build_request(method="test_method")
+        bmo.build_request(method="test_method")
 
     assert "No Bugzilla URL is configured" in str(
         err.value
@@ -53,7 +53,7 @@ def test_build_request_without_bmo_url(m_conduit):
 
 
 def test_sanitised_req():
-    assert bmo._sanitise_req(
+    assert bmo.sanitise_req(
         {
             "url": "https://bmo.test/rest/test_method",
             "method": "GET",
@@ -93,17 +93,17 @@ def test_req_with_retries(m_get):
     # raises Error after 3 retries
     m_get.side_effect = (BMOAPIError, BMOAPIError, BMOAPIError)
     with pytest.raises(Error):
-        bmo._req_with_retries("test")
+        bmo.req_with_retries("test")
 
     # raises error with custom retry amount
     m_get.side_effect = (BMOAPIError, BMOAPIError)
     with pytest.raises(Error):
-        bmo._req_with_retries("test", retries=2)
+        bmo.req_with_retries("test", retries=2)
 
     # returns result if successful
     m_get.side_effect = None
     m_get.return_value = {"message": "test"}
-    assert bmo._req_with_retries("test")["message"] == "test"
+    assert bmo.req_with_retries("test")["message"] == "test"
 
 
 @mock.patch("mozphab.bmo.BMOAPI.get")

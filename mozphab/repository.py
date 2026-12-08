@@ -322,8 +322,8 @@ class Repository(object):
     ):
         self.options = options
         self._phid = None
-        self._phab_repo = None
-        self._phab_vcs: str | None = None
+        self.cached_phab_repo = None
+        self.cached_phab_vcs: str | None = None
         self.path = path  # base repository directory
         self.dot_path = dot_path  # .hg/.git directory
         self._arcconfig_files = [
@@ -626,7 +626,7 @@ class Repository(object):
     @property
     def phab_repo(self) -> dict:
         """Representation of the Repository in Phabricator API."""
-        if not self._phab_repo:
+        if not self.cached_phab_repo:
             if not self.call_sign:
                 raise Error(
                     "Failed to determine the Phabricator callsign for this repository "
@@ -634,9 +634,11 @@ class Repository(object):
                 )
 
             with wait_message("Reading repository data"):
-                self._phab_repo = conduit.get_repository_by_callsign(self.call_sign)
+                self.cached_phab_repo = conduit.get_repository_by_callsign(
+                    self.call_sign
+                )
 
-        return self._phab_repo
+        return self.cached_phab_repo
 
     @property
     def phabricator_repository(self) -> PhabricatorRepository:
@@ -699,8 +701,8 @@ class Repository(object):
         This value does not change over time.
         It is stored in a file to avoid calling the API on every run.
         """
-        if self._phab_vcs:
-            return self._phab_vcs
+        if self.cached_phab_vcs:
+            return self.cached_phab_vcs
 
         # check file
         path = os.path.join(self.dot_path, ".moz-phab_vcs_cache")
@@ -714,7 +716,7 @@ class Repository(object):
             with profiler.file_io("write", path), open(path, "w") as f:
                 f.write(phab_vcs)
 
-        self._phab_vcs = phab_vcs
+        self.cached_phab_vcs = phab_vcs
         return phab_vcs
 
     @property

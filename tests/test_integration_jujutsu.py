@@ -201,7 +201,7 @@ def test_commit_stack_tree_hashes(jj_colocated_repo_path):
     jj_out("commit", "--message", "Second commit")
 
     repo = Jujutsu(str(jj_colocated_repo_path))
-    git_repo = repo._Jujutsu__git_repo  # type: ignore[attr-defined]
+    git_repo = repo.git_repo
     repo.select_stack(StackSelection())
     with mock.patch.object(git_repo, "git_out", wraps=git_repo.git_out) as m_git_out:
         commits = repo.commit_stack() or []
@@ -266,6 +266,6 @@ def test_wrapped_git_repo_uses_the_options(jj_colocated_repo_path):
 
     repo = Jujutsu(str(jj_colocated_repo_path), options=options)
 
-    assert repo._Jujutsu__git_repo.get_base_remotes() == [  # type: ignore[attr-defined]
+    assert repo.git_repo.get_base_remotes() == [
         "upstream"
     ], "The wrapped Git repo should use the `--upstream` remotes."

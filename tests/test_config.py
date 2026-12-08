@@ -89,7 +89,7 @@ def test_write(config):
 
 
 def test_invalid_int_field(config):
-    config._set("updater", "self_last_check", "")
+    config.set_option("updater", "self_last_check", "")
     config.write()
 
     with pytest.raises(ValueError) as e:
@@ -102,7 +102,7 @@ def test_invalid_int_field(config):
 
 
 def test_negative_profiles_to_keep(config):
-    config._set("profiler", "profiles_to_keep", "-1")
+    config.set_option("profiler", "profiles_to_keep", "-1")
     config.write()
 
     with pytest.raises(ValueError) as e:

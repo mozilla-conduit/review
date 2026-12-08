@@ -82,7 +82,7 @@ BETA = PhabricatorRepository(
 def validate(
     commits: list[Commit], options: submit.SubmitOptions
 ) -> submit.StackValidation:
-    """Validate `commits`, loading their remote state as `_submit` does."""
+    """Validate `commits`, loading their remote state as `submit_stack` does."""
     remote = submit.load_remote_state(commits, options)
     return submit.validate_commit_stack(commits, options, remote)
 
@@ -1562,7 +1562,7 @@ def test_ai_review_requested_for_each_commit(
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=True)
 
-    submit._submit(m_repo, options, UserData())
+    submit.submit_stack(m_repo, options, UserData())
 
     assert m_conduit.request_ai_review.call_count == 2
 
@@ -1586,7 +1586,7 @@ def test_update_revision_error_names_revision(
     m_conduit.update_revision.side_effect = ConduitAPIError(validation_error)
 
     with pytest.raises(exceptions.Error) as e:
-        submit._submit(m_repo, submit_options(), UserData())
+        submit.submit_stack(m_repo, submit_options(), UserData())
 
     assert str(e.value) == f"D314841: Phabricator Error: {validation_error}"
 
@@ -1609,7 +1609,7 @@ def test_public_base_found_while_loading_revisions(
     m_repo.commit_stack.return_value = [commit(bug_id="1")]
 
     with mock.patch.object(submit, "load_remote_state", side_effect=load_revisions):
-        submit._submit(m_repo, submit_options(), UserData())
+        submit.submit_stack(m_repo, submit_options(), UserData())
 
     _, _, _, first_public_parent = m_conduit.set_diff_property.call_args[0]
     assert first_public_parent == "public-base"
@@ -1625,7 +1625,7 @@ def test_public_base_of_first_submitted_commit(
         None if node == commits[0].node else "public-base"
     )
 
-    submit._submit(m_repo, submit_options(), UserData())
+    submit.submit_stack(m_repo, submit_options(), UserData())
 
     _, _, _, first_public_parent = m_conduit.set_diff_property.call_args[0]
     assert first_public_parent == "public-base"
@@ -1653,7 +1653,7 @@ def test_review_queue_checked_while_amending(
     # A commit without reviewers would be Work In Progress, and get no reminder.
     options = submit_options(review_queue_reminder_frequency=3600, no_wip=True)
     with mock.patch.object(user_data, "save_user_info") as m_save:
-        submit._submit(m_repo, options, user_data)
+        submit.submit_stack(m_repo, options, user_data)
 
     m_repo.amend_commits.assert_called_once()
     m_save.assert_called_once()
@@ -1665,7 +1665,7 @@ def test_deferred_amends(m_conduit, m_repo, m_validate, m_logger, m_config):
     commits = [commit(bug_id="1", title="A"), commit(bug_id="1", title="B")]
     m_repo.commit_stack.return_value = commits
 
-    submit._submit(m_repo, submit_options(), UserData())
+    submit.submit_stack(m_repo, submit_options(), UserData())
 
     m_repo.amend_commit.assert_not_called()
     m_repo.amend_commits.assert_called_once_with(commits, commits)
@@ -1684,7 +1684,7 @@ def test_deferred_amends_after_failure(
     ]
 
     with pytest.raises(exceptions.Error, match="failed"):
-        submit._submit(m_repo, submit_options(), UserData())
+        submit.submit_stack(m_repo, submit_options(), UserData())
 
     m_repo.amend_commits.assert_called_once_with(commits[:1], commits)
 
@@ -1705,7 +1705,7 @@ def test_deferred_amends_after_interrupt(
     ]
 
     with pytest.raises(failure):
-        submit._submit(m_repo, submit_options(), UserData())
+        submit.submit_stack(m_repo, submit_options(), UserData())
 
     assert m_repo.amend_commits.called == amended
 
@@ -1717,7 +1717,7 @@ def test_deferred_amends_failing(m_conduit, m_repo, m_validate, m_logger, m_conf
     m_repo.commit_stack.return_value = [commit(bug_id="1", title="A")]
 
     with pytest.raises(CommandError, match="amend failed"):
-        submit._submit(m_repo, submit_options(), UserData())
+        submit.submit_stack(m_repo, submit_options(), UserData())
 
     assert m_logger.error.call_args.args[-1].endswith(
         "Differential Revision: http://example.test/D123"
@@ -1740,7 +1740,7 @@ def test_deferred_amends_failing_after_failure(
     ]
 
     with pytest.raises(exceptions.Error, match="create failed"):
-        submit._submit(m_repo, submit_options(), UserData())
+        submit.submit_stack(m_repo, submit_options(), UserData())
 
 
 @pytest.mark.parametrize(
@@ -1749,7 +1749,7 @@ def test_deferred_amends_failing_after_failure(
 )
 def test_run_submit_fallback_warning(m_logger, error, warned):
     """A fallback `submit` only warns about a failure past selecting the stack."""
-    with mock.patch.object(submit, "_submit", side_effect=error("failed")):
+    with mock.patch.object(submit, "submit_stack", side_effect=error("failed")):
         with pytest.raises(error):
             submit.run_submit(mock.Mock(), submit_options(fallback=True), UserData())
 
@@ -1763,7 +1763,7 @@ def test_ai_review_not_called_without_flag(
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=False)
 
-    submit._submit(m_repo, options, UserData())
+    submit.submit_stack(m_repo, options, UserData())
 
     m_conduit.request_ai_review.assert_not_called()
 
@@ -1776,7 +1776,7 @@ def test_ai_review_failure_does_not_abort_submission(
     m_conduit.request_ai_review.side_effect = ConduitAPIError("AI service unavailable")
     options = submit_options(ai=True)
 
-    result = submit._submit(m_repo, options, UserData())
+    result = submit.submit_stack(m_repo, options, UserData())
 
     assert result is not None
     m_logger.error.assert_any_call(
@@ -1800,7 +1800,7 @@ def test_uplift_first_public_parent_uses_train_head(
         uplift=submit.UpliftSettings(repository=BETA, train="beta", no_rebase=False)
     )
 
-    submit._submit(m_repo, options, UserData())
+    submit.submit_stack(m_repo, options, UserData())
 
     m_repo.get_public_base_node.assert_not_called()
     _, _, _, first_public_parent = m_conduit.set_diff_property.call_args[0]
@@ -1829,7 +1829,7 @@ def test_uplift_no_rebase_off_train_uses_public_base(
         uplift=submit.UpliftSettings(repository=BETA, train="beta", no_rebase=True)
     )
 
-    submit._submit(m_repo, options, UserData())
+    submit.submit_stack(m_repo, options, UserData())
 
     m_repo.uplift_commits.assert_not_called()
     _, _, _, first_public_parent = m_conduit.set_diff_property.call_args[0]
@@ -1851,7 +1851,7 @@ def test_uplift_no_rebase_on_train_uses_train_head(
         uplift=submit.UpliftSettings(repository=BETA, train="beta", no_rebase=True)
     )
 
-    submit._submit(m_repo, options, UserData())
+    submit.submit_stack(m_repo, options, UserData())
 
     m_repo.uplift_commits.assert_not_called()
     m_repo.get_public_base_node.assert_not_called()
@@ -1867,7 +1867,7 @@ def test_ai_review_skipped_for_non_submitted_commits(
     m_repo.commit_stack.return_value = [skipped, submitted]
     options = submit_options(ai=True)
 
-    submit._submit(m_repo, options, UserData())
+    submit.submit_stack(m_repo, options, UserData())
 
     assert m_conduit.request_ai_review.call_count == 1
 
@@ -1879,7 +1879,7 @@ def test_ai_review_triggered_by_config(
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=False, ai_review=True)
 
-    submit._submit(m_repo, options, UserData())
+    submit.submit_stack(m_repo, options, UserData())
 
     assert m_conduit.request_ai_review.call_count == 1
 
@@ -1889,7 +1889,7 @@ def test_ai_review_config_hint_shown(m_conduit, m_repo, m_validate, m_logger, m_
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=True, ai_review=False)
 
-    submit._submit(m_repo, options, UserData())
+    submit.submit_stack(m_repo, options, UserData())
 
     m_logger.info.assert_any_call(
         "Tip: to always request AI review on new revisions, set "
@@ -1912,7 +1912,7 @@ def test_ai_review_skipped_for_updates_with_config(
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=False, ai_review=True)
 
-    submit._submit(m_repo, options, UserData())
+    submit.submit_stack(m_repo, options, UserData())
 
     m_conduit.request_ai_review.assert_not_called()
 
@@ -1931,7 +1931,7 @@ def test_ai_review_requested_for_updates_with_flag(
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=True)
 
-    submit._submit(m_repo, options, UserData())
+    submit.submit_stack(m_repo, options, UserData())
 
     assert m_conduit.request_ai_review.call_count == 1
 
@@ -1943,7 +1943,7 @@ def test_ai_review_config_hint_not_shown_when_config_set(
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=True, ai_review=True)
 
-    submit._submit(m_repo, options, UserData())
+    submit.submit_stack(m_repo, options, UserData())
 
     for call in m_logger.info.call_args_list:
         assert "Tip:" not in str(call)
@@ -1970,7 +1970,7 @@ def test_no_stack_linking(
     m_repo.commit_stack.return_value = commits
     options = submit_options(no_stack=no_stack)
 
-    submit._submit(m_repo, options, UserData())
+    submit.submit_stack(m_repo, options, UserData())
 
     assert m_conduit.create_revision.call_count == 2
     first_call, second_call = m_conduit.create_revision.call_args_list
@@ -2170,7 +2170,7 @@ def test_force_vcs_skips_the_vcs_check(
     m_repo.commit_stack.return_value = [commit(bug_id="1")]
     options = submit_options(force_vcs=force_vcs)
 
-    submit._submit(m_repo, options, UserData())
+    submit.submit_stack(m_repo, options, UserData())
 
     assert (
         m_repo.check_vcs.called != force_vcs
@@ -2281,7 +2281,7 @@ def test_merge_conflict_new_revision(
     commits = [commit(bug_id="1", node="abc" + "0" * 37)]
     m_repo.commit_stack.return_value = commits
 
-    submit._submit(m_repo, merge_conflict_options(merge_conflict), UserData())
+    submit.submit_stack(m_repo, merge_conflict_options(merge_conflict), UserData())
 
     assert revision_calls(m_conflict_conduit) == [
         "create_raw_diff",
@@ -2329,7 +2329,7 @@ def test_merge_conflict_only_for_matching_commit(
     ]
     m_repo.commit_stack.return_value = commits
 
-    submit._submit(m_repo, merge_conflict_options(merge_conflict), UserData())
+    submit.submit_stack(m_repo, merge_conflict_options(merge_conflict), UserData())
 
     assert revision_calls(m_conflict_conduit) == [
         "create_raw_diff",
@@ -2365,7 +2365,7 @@ def test_merge_conflict_skipped_on_update(
     ]
     m_repo.commit_stack.return_value = commits
 
-    submit._submit(m_repo, merge_conflict_options(merge_conflict), UserData())
+    submit.submit_stack(m_repo, merge_conflict_options(merge_conflict), UserData())
 
     m_conflict_conduit.create_raw_diff.assert_not_called()
     assert (
@@ -2410,7 +2410,7 @@ def test_merge_conflict_commit_must_match_one_commit(
     )
 
     with pytest.raises(exceptions.Error, match=message):
-        submit._submit(m_repo, options, UserData())
+        submit.submit_stack(m_repo, options, UserData())
 
     assert (
         revision_calls(m_conflict_conduit) == []
@@ -2603,7 +2603,7 @@ def test_unassigned_bugs_warning(unassigned, present, absent):
 def test_submit_applies_the_validation(
     m_conduit, m_repo, m_validate, m_logger, m_config
 ):
-    """`_submit` skips the unchanged commits and links the existing revisions."""
+    """`submit_stack` skips the unchanged commits and links the existing revisions."""
     unchanged = commit(bug_id="1", body="Differential Revision: http://example.test/D1")
     changed = commit(bug_id="1", body="Differential Revision: http://example.test/D2")
     unchanged.name, changed.name = "unchanged", "changed"
@@ -2613,7 +2613,7 @@ def test_submit_applies_the_validation(
         revision_phids={"unchanged": "PHID-DREV-1", "changed": "PHID-DREV-2"},
     )
 
-    submit._submit(m_repo, submit_options(), UserData())
+    submit.submit_stack(m_repo, submit_options(), UserData())
 
     assert not unchanged.submit, "An unchanged commit should not be submitted."
     assert unchanged.rev_phid == "PHID-DREV-1", "Its revision should be linked."

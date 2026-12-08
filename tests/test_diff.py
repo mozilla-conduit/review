@@ -28,7 +28,7 @@ def test_create(m_git_out, git):
     diff = Diff()
     blobs = {"78981922613b2afb6025042ff6bd878ac1994e85": b"a\n"}
 
-    change = git._parse_diff_change(RawRecord.parse(raw), diff, blobs)
+    change = git.parse_diff_change(RawRecord.parse(raw), diff, blobs)
     m_git_out.assert_not_called()
     assert change.file_type is Diff.FileType.TEXT
     assert change.kind is Diff.Kind.ADD
@@ -71,7 +71,7 @@ b/422c2b7ab3b3c668038da977e4e93a5fc623169c
  a
 +b"""
 
-    change = git._parse_diff_change(RawRecord.parse(raw), diff, blobs)
+    change = git.parse_diff_change(RawRecord.parse(raw), diff, blobs)
     m_git_out.assert_called_once_with(
         [
             "diff",
@@ -118,7 +118,7 @@ def test_create_empty(m_git_out, git):
     diff = Diff()
     blobs = {"78981922613b2afb6025042ff6bd878ac1994e85": b""}
 
-    change = git._parse_diff_change(RawRecord.parse(raw), diff, blobs)
+    change = git.parse_diff_change(RawRecord.parse(raw), diff, blobs)
     m_git_out.assert_not_called()
     assert change.file_type is Diff.FileType.TEXT
     assert change.hunks == []
@@ -135,7 +135,7 @@ def test_change_empty(m_git_out, git):
     diff = Diff()
     blobs = {"78981922613b2afb6025042ff6bd878ac1994e85": b""}
 
-    change = git._parse_diff_change(RawRecord.parse(raw), diff, blobs)
+    change = git.parse_diff_change(RawRecord.parse(raw), diff, blobs)
     m_git_out.assert_not_called()
     assert (
         change.file_type is Diff.FileType.TEXT
@@ -155,9 +155,9 @@ def test_change_empty(m_git_out, git):
 
 
 @mock.patch("mozphab.mercurial.Mercurial.hg_run")
-@mock.patch("mozphab.mercurial.Mercurial._get_file_meta")
+@mock.patch("mozphab.mercurial.Mercurial.get_file_meta")
 @mock.patch("mozphab.mercurial.Mercurial._get_parent")
-@mock.patch("mozphab.mercurial.Mercurial._get_file_modes")
+@mock.patch("mozphab.mercurial.Mercurial.get_file_modes")
 @mock.patch("uuid.uuid4")
 def test_change_empty_hg(
     m_uuid4, m_get_file_modes, m_get_parent, m_get_file_meta, m_hg_run, hg
@@ -228,7 +228,7 @@ def test_delete_file(m_git_out, git):
     diff = Diff()
     blobs = {"61780798228d17af2d34fce4cfbdf35556832472": b"a\nb\n"}
 
-    change = git._parse_diff_change(RawRecord.parse(raw), diff, blobs)
+    change = git.parse_diff_change(RawRecord.parse(raw), diff, blobs)
     m_git_out.assert_not_called()
     assert change.file_type is Diff.FileType.TEXT
     assert_attributes(
@@ -256,7 +256,7 @@ def test_delete_empty_file(m_git_out, git):
     diff = Diff()
     blobs = {"61780798228d17af2d34fce4cfbdf35556832472": b""}
 
-    change = git._parse_diff_change(RawRecord.parse(raw), diff, blobs)
+    change = git.parse_diff_change(RawRecord.parse(raw), diff, blobs)
     m_git_out.assert_not_called()
     assert change.file_type is Diff.FileType.TEXT
     assert change.hunks == []
@@ -272,7 +272,7 @@ def test_recognize_binary(m_git_out, git):
     content = b"\x08\x00\x00\x10"
     blobs = {"21be03052ed0c8dc31dff33eeb9275430241a727": content}
 
-    change = git._parse_diff_change(RawRecord.parse(raw), diff, blobs)
+    change = git.parse_diff_change(RawRecord.parse(raw), diff, blobs)
     m_git_out.assert_not_called()
     assert change.file_type is Diff.FileType.BINARY
     assert change.uploads == [
@@ -299,7 +299,7 @@ def test_recognize_long_text_as_binary(m_git_out, git, monkeypatch):
     monkeypatch.setattr(environment, "MAX_TEXT_SIZE", len(content) - 1)
     blobs = {"78981922613b2afb6025042ff6bd878ac1994e85": content}
 
-    change = git._parse_diff_change(RawRecord.parse(raw), diff, blobs)
+    change = git.parse_diff_change(RawRecord.parse(raw), diff, blobs)
     m_git_out.assert_not_called()
     assert change.file_type is Diff.FileType.BINARY
     assert change.uploads == [
@@ -329,7 +329,7 @@ b/422c2b7ab3b3c668038da977e4e93a5fc623169c
 @@ -1 +1,2 @@
  a
 +b"""
-    git._parse_diff_change(RawRecord.parse(raw), diff, blobs, less_context=True)
+    git.parse_diff_change(RawRecord.parse(raw), diff, blobs, less_context=True)
     m_git_out.assert_called_once_with(
         [
             "diff",
@@ -351,7 +351,7 @@ b/422c2b7ab3b3c668038da977e4e93a5fc623169c
     monkeypatch.setattr(environment, "MAX_CONTEXT_SIZE", len(b"a\nb\n") - 1)
     m_git_out.reset_mock()
 
-    git._parse_diff_change(RawRecord.parse(raw), diff, blobs)
+    git.parse_diff_change(RawRecord.parse(raw), diff, blobs)
     m_git_out.assert_called_once_with(
         [
             "diff",

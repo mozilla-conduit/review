@@ -25,14 +25,14 @@ class GitCommand:
         if not which_path(self.command[0]):
             raise Error("Failed to find Git executable ({})".format(self.command[0]))
 
-        # `self._env` is a dict representing environment used in all git commands.
-        self._env = os.environ.copy()
+        # `self.env` is a dict representing environment used in all git commands.
+        self.env = os.environ.copy()
         if bare_repo_path:
-            self._env["GIT_DIR"] = bare_repo_path
-            self._env["GIT_WORK_TREE"] = path
+            self.env["GIT_DIR"] = bare_repo_path
+            self.env["GIT_WORK_TREE"] = path
 
         self.extensions = []
-        self._cinnabar_installed = None
+        self.cinnabar_installed = None
         self.email = ""
 
     def call(self, git_args: list[str], **kwargs):
@@ -42,7 +42,7 @@ class GitCommand:
             "-c",
             "i18n.commitEncoding=UTF-8",
         ]
-        check_call(self.command + unicode_args + git_args, env=self._env, **kwargs)
+        check_call(self.command + unicode_args + git_args, env=self.env, **kwargs)
 
     def command_output(
         self, git_args: list[str], extra_env: dict | None = None, **kwargs
@@ -51,7 +51,7 @@ class GitCommand:
 
         Call one of the `output*` methods below, which name the type they return.
         """
-        env = dict(self._env)
+        env = dict(self.env)
         if extra_env:
             env.update(extra_env)
 
@@ -115,32 +115,32 @@ class GitCommand:
             # Ignore the user's Git config
             # To make Git not read the `~/.gitconfig` we need to temporarily change the
             # `$HOME` variable.
-            self._env["HOME"] = ""
-            self._env["XDG_CONFIG_HOME"] = ""
+            self.env["HOME"] = ""
+            self.env["XDG_CONFIG_HOME"] = ""
             self.command.extend(safe_options)
 
     @property
     def is_cinnabar_installed(self) -> bool:
         """Check if Cinnabar extension is callable."""
-        if self._cinnabar_installed is None:
+        if self.cinnabar_installed is None:
             # Unfortunately we cannot use --list-cmds as it requires git v2.18+
 
             # Normally cinnabar will be listed in the 'External commands' section.
             for line in self.output(["help", "--all"]):
                 if re.search(r"^\s+cinnabar\b", line):
-                    self._cinnabar_installed = True
+                    self.cinnabar_installed = True
                     break
 
             # Cinnabar might be installed in git's exec-path, which won't be
             # included in the `git help --all` output, nor is it necessarily
             # on the path.
-            if not self._cinnabar_installed:
+            if not self.cinnabar_installed:
                 exec_path = Path(self.output_text(["--exec-path"]))
                 if (exec_path / "git-cinnabar").exists():
-                    self._cinnabar_installed = True
+                    self.cinnabar_installed = True
 
             # Finally check on the system path.
-            if not self._cinnabar_installed:
-                self._cinnabar_installed = which("git-cinnabar") is not None
+            if not self.cinnabar_installed:
+                self.cinnabar_installed = which("git-cinnabar") is not None
 
-        return self._cinnabar_installed
+        return self.cinnabar_installed
