@@ -361,7 +361,7 @@ basic_phab_result = immutabledict({"data": [{"id": 1, "phid": "PHID-1"}]})
 
 
 def test_get_revisions_search_by_revid(get_revs, m_call):
-    """differential.revision.search by revision-id"""
+    """Search `differential.revision.search` by revision ID."""
     m_call.return_value = basic_phab_result
 
     assert len(get_revs(ids=[1])) == 1
@@ -372,7 +372,7 @@ def test_get_revisions_search_by_revid(get_revs, m_call):
 
 
 def test_get_revisions_search_by_phid(get_revs, m_call):
-    """differential.revision.search by phid"""
+    """Search `differential.revision.search` by PHID."""
     m_call.return_value = basic_phab_result
 
     assert len(get_revs(phids=["PHID-1"])) == 1
@@ -383,7 +383,7 @@ def test_get_revisions_search_by_phid(get_revs, m_call):
 
 
 def test_get_revisions_search_by_revid_with_dups(get_revs, m_call):
-    """differential.revision.search by revision-id with duplicates"""
+    """Search `differential.revision.search` by revision ID with duplicates."""
     m_call.return_value = basic_phab_result
 
     assert len(get_revs(ids=[1, 1])) == 2
@@ -394,7 +394,7 @@ def test_get_revisions_search_by_revid_with_dups(get_revs, m_call):
 
 
 def test_get_revisions_search_by_phid_with_dups(get_revs, m_call):
-    """differential.revision.search by phid with duplicates"""
+    """Search `differential.revision.search` by PHID with duplicates."""
     m_call.return_value = basic_phab_result
 
     assert len(get_revs(phids=["PHID-1", "PHID-1"])) == 2
@@ -416,7 +416,7 @@ multiple_phab_result = immutabledict(
 
 
 def test_get_revisions_search_by_revids_ordering(get_revs, m_call):
-    """ordering of results must match input when querying by revids"""
+    """Ordering of results must match input when querying by revision IDs."""
     m_call.return_value = multiple_phab_result
     assert get_revs(ids=[2, 1, 3]) == [
         Revision(id=2, phid="PHID-2"),
@@ -426,7 +426,7 @@ def test_get_revisions_search_by_revids_ordering(get_revs, m_call):
 
 
 def test_get_revisions_search_by_phids_ordering(get_revs, m_call):
-    """ordering of results must match input when querying by phids"""
+    """Ordering of results must match input when querying by PHIDs."""
     m_call.return_value = multiple_phab_result
     assert get_revs(phids=["PHID-2", "PHID-1", "PHID-3"]) == [
         Revision(id=2, phid="PHID-2"),
@@ -436,7 +436,7 @@ def test_get_revisions_search_by_phids_ordering(get_revs, m_call):
 
 
 def test_get_revisions_search_by_revids_missing(get_revs, m_call):
-    """phabricator does not return info on all rev ids"""
+    """Phabricator does not return info on all revision IDs."""
     m_call.return_value = multiple_phab_result
     assert get_revs(ids=[2, 4, 1, 3]) == [
         Revision(id=2, phid="PHID-2"),
@@ -446,7 +446,7 @@ def test_get_revisions_search_by_revids_missing(get_revs, m_call):
 
 
 def test_get_revisions_search_by_phids_missing(get_revs, m_call):
-    """phabricator does not return info on all phids, e.g. restricted access"""
+    """Phabricator does not return info on all PHIDs, e.g. restricted access."""
     m_call.return_value = multiple_phab_result
     assert get_revs(phids=["PHID-2", "PHID-4", "PHID-1", "PHID-3"]) == [
         Revision(id=2, phid="PHID-2"),
@@ -470,7 +470,7 @@ def paged_values(values):
 
 @pytest.mark.parametrize("key", ("ids", "phids"))
 def test_get_revisions_search_in_pages(get_revs, m_call, key):
-    """more values than fit in a result page are queried in pages and merged"""
+    """More values than fit in a result page are queried in pages and merged."""
     m_call.side_effect = echo_search
     ids = list(range(1, CONDUIT_SEARCH_PAGE_SIZE + 2))
     values = ids if key == "ids" else ["PHID-%s" % i for i in ids]
@@ -494,7 +494,7 @@ def get_revs_for_author():
 
 
 def test_get_revisions_for_author(get_revs_for_author, m_call):
-    """differential.revision.search by author phid"""
+    """Search `differential.revision.search` by author PHID."""
     m_call.return_value = basic_phab_result
 
     assert len(get_revs_for_author("PHID-USER-1")) == 1
@@ -510,7 +510,7 @@ def test_get_revisions_for_author(get_revs_for_author, m_call):
 
 @pytest.mark.parametrize("statuses", ([], ["accepted"], ["published", "needs-review"]))
 def test_get_revisions_for_author_with_status(get_revs_for_author, m_call, statuses):
-    """differential.revision.search by author phid and status"""
+    """Search `differential.revision.search` by author PHID and status."""
     m_call.return_value = basic_phab_result
 
     assert len(get_revs_for_author("PHID-USER-1", statuses=statuses)) == 1
@@ -568,7 +568,7 @@ def test_get_diffs_by_id(get_diffs, m_call):
 
 
 def test_get_diffs_search_by_phid_with_dups(get_diffs, m_call):
-    """differential.diff.search by phid with duplicates"""
+    """Search `differential.diff.search` by PHID with duplicates."""
     m_call.return_value = basic_phab_result
 
     assert (
@@ -581,7 +581,7 @@ def test_get_diffs_search_by_phid_with_dups(get_diffs, m_call):
 
 
 def test_get_diffs_search_by_diffid_with_dups(get_diffs, m_call):
-    """differential.diff.search by diff-id with duplicates"""
+    """Search `differential.diff.search` by diff ID with duplicates."""
     m_call.return_value = basic_phab_result
 
     assert (
@@ -594,7 +594,7 @@ def test_get_diffs_search_by_diffid_with_dups(get_diffs, m_call):
 
 
 def test_get_diffs_search_by_diffids_missing(get_diffs, m_call):
-    """phabricator does not return info on all diff ids"""
+    """Phabricator does not return info on all diff IDs."""
     m_call.return_value = multiple_phab_result
 
     diff_dict = get_diffs(ids=[2, 4, 1, 3])
@@ -1880,7 +1880,7 @@ def test_conduit_instances_have_their_own_cache():
 
 @pytest.mark.parametrize("key", ("ids", "phids"))
 def test_get_diffs_search_in_pages(get_diffs, m_call, key):
-    """more values than fit in a result page are queried in pages and merged"""
+    """More values than fit in a result page are queried in pages and merged."""
     m_call.side_effect = echo_search
     ids = list(range(1, CONDUIT_SEARCH_PAGE_SIZE + 2))
     values = ids if key == "ids" else ["PHID-%s" % i for i in ids]

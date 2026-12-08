@@ -726,8 +726,7 @@ Differential Revision: http://example.test/D123
 
 
 def test_submit_create_no_checkout(in_process, hg_repo_path):
-    """Test that diffing behaviour is consistent even without an explicit
-    checkout prior to generating diffs.
+    """Test that diffing is consistent without a checkout before generating diffs.
 
     This is a counterpart to test_integration_git.test_submit_create_no_checkout
     and is named the same for ease of localisation. It doesn't however, test

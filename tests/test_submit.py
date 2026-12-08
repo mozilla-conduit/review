@@ -365,8 +365,10 @@ class Commits(unittest.TestCase):
     def test_reviewer_lookups_batched_across_commits(
         self, m_check_reviewers, m_revs, m_get_users, m_get_groups
     ):
-        """All commit reviewers are preloaded with a single get_users /
-        get_groups call, rather than one per commit."""
+        """All commit reviewers are preloaded with one `get_users`/`get_groups` call.
+
+        This avoids one call per commit.
+        """
         m_check_reviewers.return_value = []
         m_revs.return_value = []
         m_get_users.return_value = []

@@ -352,6 +352,7 @@ def parse_reviewers(title: str) -> dict:
 
     def extend_matches(match_re: re.Pattern, matches: list[str]):
         """Extends `matches` with any matches found using `match_re`.
+
         Args:
             match_re (re.Pattern): a regular expression object to search with
             matches (list of str): a list of strings of reviewers captured
@@ -373,13 +374,13 @@ def strip_depends_on(body: str) -> str:
 
 
 def update_commit_title_previews(commits: list[Commit]):
-    """Update title-preview from commit metadata for all commits in stack"""
+    """Update the title preview from commit metadata for all commits in the stack."""
     for commit in commits:
         commit.title_preview = build_commit_title(commit)
 
 
 def build_commit_title(commit: Commit) -> str:
-    """Build/update title from commit metadata"""
+    """Build or update the title from commit metadata."""
     # Reviewers.
     title = replace_reviewers(commit.title, commit.reviewers)
 
@@ -397,7 +398,7 @@ def build_commit_title(commit: Commit) -> str:
 
 
 def replace_reviewers(commit_description: str, reviewers: dict) -> str:
-    """From vct's commitparser"""
+    """Parse reviewers from a commit title, as in vct's `commitparser`."""
     reviewers_lst = []
     if reviewers["request"]:
         reviewers_lst.append("r?" + ",".join(reviewers["request"]))

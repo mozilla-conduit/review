@@ -2,8 +2,8 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-"""
-Generate change log to be pasted in the Mozilla wiki and Discourse:
+"""Generate a change log to paste in the Mozilla wiki and Discourse.
+
     - https://wiki.mozilla.org/MozPhab/Changelog
     - https://discourse.mozilla.org/c/firefox-tooling-announcements
 """
@@ -22,7 +22,8 @@ MOZPHAB_PATH_DEFAULT = Path(__file__).resolve().parent.parent
 
 
 def fetch_bugzilla_info(bug: str) -> dict:
-    """Get bug info from the Bugzilla API
+    """Get bug info from the Bugzilla API.
+
     Args:
         bug (str): A bug ID to query.
     Returns:

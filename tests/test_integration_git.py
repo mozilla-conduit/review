@@ -678,11 +678,13 @@ Differential Revision: http://example.test/D123
 
 
 def test_submit_create_no_checkout(in_process, git_repo_path: pathlib.Path, init_sha):
-    """Tests that updates which rewrite the commit message:
+    """Tests that updates which rewrite the commit message behave correctly.
 
-    1. do
-    2. update all branches containing the rewritten commits
-    3. don't update the mtime of touched files
+    They should:
+
+    1. rewrite the commit message,
+    2. update all branches containing the rewritten commits,
+    3. not update the mtime of touched files.
     """
     call_conduit.reset_mock()
     call_conduit.side_effect = (

@@ -679,7 +679,7 @@ class TestCreateHunkLines:
         assert eof_had_no_newline
 
     def test_create_hunk_lines_disallowed_prefix(self, prefix, linesep):
-        """Expect an exception to be raised when a disallowed prefix is provided"""
+        """Expect an exception to be raised when a disallowed prefix is provided."""
         with pytest.raises(ValueError):
             helpers.create_hunk_lines("hello world", "*")
 

@@ -361,7 +361,7 @@ class Repository(object):
         """Executed after the submit commit."""
 
     def _get_setting(self, key: str):
-        """Read settings from .arcconfig"""
+        """Read settings from `.arcconfig`."""
         value = read_json_field(self._arcconfig_files, [key])
         return value
 
@@ -506,7 +506,7 @@ class Repository(object):
         """Commit the changes in the working directory."""
 
     def amend_commit(self, commit: Commit, commits: list[Commit]):
-        """Amend commit description from `title` and `desc` fields"""
+        """Amend the commit description from the `title` and `desc` fields."""
 
     def amend_commits(self, amended: list[Commit], commits: list[Commit]):
         """Amend the description of each of the `amended` commits of the stack."""
@@ -613,7 +613,7 @@ class Repository(object):
         """Validate the list of commits are okay to submit."""
 
     def _api_url(self) -> str:
-        """Return a base URL for conduit API call"""
+        """Return the base URL for Conduit API calls."""
         url = urllib.parse.urljoin(self.phab_url, "api/")
 
         if not (

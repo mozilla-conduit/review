@@ -168,7 +168,7 @@ class Mercurial(Repository):
         return self._repo
 
     def _get_config_options(self) -> list[tuple]:
-        """Returns the --config options for hg
+        """Returns the `--config` options for `hg`.
 
         Updated with the safe ones when safe mode is used.
         """
@@ -1387,5 +1387,6 @@ class Mercurial(Repository):
 
     def extract_email_from_username(self) -> str:
         """Extracts an email from a Mercurial username, if it exists.
+
         Not guaranteed to return a valid email, make sure to validate."""
         return self.username.split("<").pop().replace(">", "")

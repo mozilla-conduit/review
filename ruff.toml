@@ -12,6 +12,10 @@ future-annotations = true
 
 select = [
     "C",
+    "D200",
+    "D205",
+    "D212",
+    "D415",
     "E",
     "F",
     "W",

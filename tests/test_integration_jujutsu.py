@@ -219,8 +219,10 @@ def test_commit_stack_tree_hashes(jj_colocated_repo_path):
 
 
 def test_apply_patch_tracks_new_files(in_process, jj_colocated_repo_path):
-    """Verify `apply_patch` commits new files when `snapshot.auto-track` doesn't match
-    them, even if they're ignored locally."""
+    """Verify `apply_patch` commits new files that `snapshot.auto-track` doesn't match.
+
+    This holds even if the files are ignored locally.
+    """
     jj_out("config", "set", "--repo", "snapshot.auto-track", "none()")
     write_text(jj_colocated_repo_path / "oldfile.txt", "old content\n")
     write_text(jj_colocated_repo_path / ".gitignore", "ignored.txt\n")

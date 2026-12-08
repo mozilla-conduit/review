@@ -18,7 +18,7 @@ from mozphab.updater import (
 
 
 def self_update(_):
-    """`self-update` command, updates this package"""
+    """Run the `self-update` command, which updates this package."""
     new_version = check_for_updates(force_check=True)
 
     if not new_version:

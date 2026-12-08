@@ -544,9 +544,7 @@ def _waiting_interval(marker: Marker) -> Interval | None:
 def build_segments(
     intervals: list[Interval], track_name: str, duration: float
 ) -> list[Segment]:
-    """Split the time in segments during which moz-phab is waiting for the
-    same thing, or not waiting and running Python code.
-    """
+    """Split the time into segments of waiting on one thing, or running Python code."""
 
     def waiting_rank(interval: Interval) -> tuple[int, float]:
         priority = len(WAITING_PRIORITY)

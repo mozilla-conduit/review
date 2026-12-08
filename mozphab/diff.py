@@ -32,8 +32,7 @@ class Diff:
             new_len: int,
             lines: list[str],
         ):
-            """
-            Hunk object, encapsulates hunk metadata and diff lines.
+            """Hunk object, encapsulates hunk metadata and diff lines.
 
             For the following hunk:
             @@ -23,6 +23,7 @@ jobs:

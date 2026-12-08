@@ -281,8 +281,10 @@ def write_text(filename, content, **kwargs):
 
 
 def find_script_path(name):
-    """Return the fully qualified path to an executable, preferring those installed
-    into the current virtualenv."""
+    """Return the fully qualified path to an executable.
+
+    Executables installed into the current virtualenv are preferred.
+    """
     bin_path = Path(sys.executable).parent
     if sys.platform == "win32":
         name = "%s.exe" % name
