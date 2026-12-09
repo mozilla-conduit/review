@@ -3,6 +3,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 """Checks run against the changes being submitted."""
+
 from __future__ import annotations
 
 import re
@@ -52,7 +53,7 @@ DIFF_CHECKS = [
 
 
 def failed_checks(
-    named_diffs: Iterable[tuple[str, Diff]]
+    named_diffs: Iterable[tuple[str, Diff]],
 ) -> dict[DiffCheck, list[str]]:
     """Run every check against every change, in a single pass.
 

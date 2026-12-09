@@ -22,6 +22,7 @@ subprocess work itself runs outside the measured process and so does
 not contribute to the count, which is the right behaviour for
 isolating moz-phab's own perf signal.
 """
+
 from __future__ import annotations
 
 from collections.abc import Callable

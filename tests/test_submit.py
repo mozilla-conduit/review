@@ -713,9 +713,9 @@ class Commits(unittest.TestCase):
 
         # Work In Progress revisions don't ask for anyone's time.
         assert not is_reminded([commit(rev_id=1, wip=True)])
-        assert is_reminded(
-            [commit(rev_id=1, wip=True), commit(rev_id=2)]
-        ), "A stack with a single non-WIP commit should still remind."
+        assert is_reminded([commit(rev_id=1, wip=True), commit(rev_id=2)]), (
+            "A stack with a single non-WIP commit should still remind."
+        )
 
         # Commits that aren't being submitted don't count.
         assert not is_reminded([commit(rev_id=1, submit=False)])
@@ -1042,9 +1042,9 @@ class Commits(unittest.TestCase):
         # should find the existing revision's PHID.
         commits = [_commit(title="submitted", rev=1), _commit(title="new", rev=None)]
         validation = validate(commits, submit.SubmitOptions())
-        assert validation.revision_phids == {
-            commits[0].name: "PHID-DREV-1"
-        }, "Only the already submitted commit should have a revision PHID."
+        assert validation.revision_phids == {commits[0].name: "PHID-DREV-1"}, (
+            "Only the already submitted commit should have a revision PHID."
+        )
 
         # Submitting a new uplift clears reviewers and shouldn't warn.
         validation = validate(
@@ -1545,9 +1545,9 @@ def test_find_unchanged_patches_reads_patches_during_download():
     ):
         unchanged = submit.find_unchanged_patches(repo, [local], remote)
 
-    assert unchanged == frozenset(
-        [local.node]
-    ), "The commit with the same patch should be found unchanged."
+    assert unchanged == frozenset([local.node]), (
+        "The commit with the same patch should be found unchanged."
+    )
 
 
 def submit_options(**overrides: Any) -> submit.SubmitOptions:
@@ -1805,9 +1805,9 @@ def test_uplift_first_public_parent_uses_train_head(
     m_repo.get_public_base_node.assert_not_called()
     _, _, _, first_public_parent = m_conduit.set_diff_property.call_args[0]
     assert first_public_parent == "beta-head-sha"
-    assert m_conduit.create_diff.call_args.kwargs == {
-        "uplift_repository": BETA
-    }, "Uplift diffs should be created for the release train's repository."
+    assert m_conduit.create_diff.call_args.kwargs == {"uplift_repository": BETA}, (
+        "Uplift diffs should be created for the release train's repository."
+    )
 
 
 def test_uplift_no_rebase_off_train_uses_public_base(
@@ -2158,9 +2158,10 @@ def test_submit_options_from_args():
     ],
 )
 def test_submit_options_can_prompt(options, can_prompt):
-    assert (
-        options.can_prompt is can_prompt
-    ), "`--yes` should never prompt, and `--interactive` should override `auto_submit`."
+    assert options.can_prompt is can_prompt, (
+        "`--yes` should never prompt, and `--interactive` should override "
+        "`auto_submit`."
+    )
 
 
 @pytest.mark.parametrize("force_vcs", [False, True])
@@ -2172,9 +2173,9 @@ def test_force_vcs_skips_the_vcs_check(
 
     submit.submit_stack(m_repo, options, UserData())
 
-    assert (
-        m_repo.check_vcs.called != force_vcs
-    ), "The VCS should be checked unless `--force-vcs` is given."
+    assert m_repo.check_vcs.called != force_vcs, (
+        "The VCS should be checked unless `--force-vcs` is given."
+    )
 
 
 def test_merge_conflict_from_args(tmp_path):
@@ -2225,12 +2226,12 @@ def test_submit_options_merge_conflict(tmp_path):
         uplift=submit.UpliftSettings(repository=BETA, merge_conflict=merge_conflict)
     )
 
-    assert (
-        options.merge_conflict is merge_conflict
-    ), "`SubmitOptions.merge_conflict` should be the uplift's merge conflict."
-    assert (
-        submit_options().merge_conflict is None
-    ), "`submit` without `uplift` shouldn't have a merge conflict."
+    assert options.merge_conflict is merge_conflict, (
+        "`SubmitOptions.merge_conflict` should be the uplift's merge conflict."
+    )
+    assert submit_options().merge_conflict is None, (
+        "`submit` without `uplift` shouldn't have a merge conflict."
+    )
 
 
 @pytest.fixture
@@ -2293,16 +2294,16 @@ def test_merge_conflict_new_revision(
     m_conflict_conduit.create_raw_diff.assert_called_once_with(
         "<<<<<<< HEAD\n=======\n>>>>>>> theirs\n", BETA.phid
     )
-    assert (
-        m_conflict_conduit.create_revision.call_args.args[1] == "PHID-DIFF-7"
-    ), "The revision should be created with the conflict diff."
+    assert m_conflict_conduit.create_revision.call_args.args[1] == "PHID-DIFF-7", (
+        "The revision should be created with the conflict diff."
+    )
     m_conflict_conduit.apply_transactions_to_revision.assert_called_once_with(
         "123",
         [Transaction(TransactionType.UPDATE, "PHID-DIFF-1")],
     )
-    assert (
-        m_conflict_conduit.set_diff_property.call_args.args[0] == "1"
-    ), "`set_diff_property` should describe the resolution's diff."
+    assert m_conflict_conduit.set_diff_property.call_args.args[0] == "1", (
+        "`set_diff_property` should describe the resolution's diff."
+    )
     assert commits[0].merge_conflict == MergeConflictDiffs(
         conflict=CreateRawDiffResult(id=7, phid="PHID-DIFF-7"), resolution_id=1
     ), "The conflict and resolution diffs should be recorded on the commit."
@@ -2314,9 +2315,9 @@ def test_find_merge_conflict_commit_matches_original_sha():
     rebased.orig_node = "abc" + "0" * 37
     other = commit(node="abd" + "0" * 37)
 
-    assert (
-        submit.find_merge_conflict_commit([rebased, other], "abc") is rebased
-    ), "`find_merge_conflict_commit` should match the commit's original SHA."
+    assert submit.find_merge_conflict_commit([rebased, other], "abc") is rebased, (
+        "`find_merge_conflict_commit` should match the commit's original SHA."
+    )
 
 
 def test_merge_conflict_only_for_matching_commit(
@@ -2347,9 +2348,9 @@ def test_merge_conflict_only_for_matching_commit(
         "PHID-DIFF-1",
         "PHID-DIFF-7",
     ], "Only the matching commit's revision should be created with the conflict."
-    assert (
-        commits[0].merge_conflict is None
-    ), "The other commit shouldn't record a merge conflict."
+    assert commits[0].merge_conflict is None, (
+        "The other commit shouldn't record a merge conflict."
+    )
 
 
 def test_merge_conflict_skipped_on_update(
@@ -2377,9 +2378,9 @@ def test_merge_conflict_skipped_on_update(
         commits[0].name,
         "D5",
     )
-    assert (
-        commits[0].merge_conflict is None
-    ), "No merge conflict should be recorded when it isn't uploaded."
+    assert commits[0].merge_conflict is None, (
+        "No merge conflict should be recorded when it isn't uploaded."
+    )
 
 
 @pytest.mark.parametrize(
@@ -2412,9 +2413,9 @@ def test_merge_conflict_commit_must_match_one_commit(
     with pytest.raises(exceptions.Error, match=message):
         submit.submit_stack(m_repo, options, UserData())
 
-    assert (
-        revision_calls(m_conflict_conduit) == []
-    ), "Nothing should be submitted when the merge conflict commit doesn't match."
+    assert revision_calls(m_conflict_conduit) == [], (
+        "Nothing should be submitted when the merge conflict commit doesn't match."
+    )
 
 
 def contributor(is_employee: bool | None = False) -> UserData:
@@ -2455,9 +2456,10 @@ def test_find_unassigned_bugs(m_bmo):
         "Bugs not assigned to the user should be found, in the order of the "
         "stack, except good first bugs that nobody is assigned to."
     )
-    m_bmo.bugs.assert_called_once_with(
-        ["1", "2", "5", "3", "6", "4"]
-    ), "Each bug should be asked for once, in a single request."
+    (
+        m_bmo.bugs.assert_called_once_with(["1", "2", "5", "3", "6", "4"]),
+        "Each bug should be asked for once, in a single request.",
+    )
 
     m_bmo.reset_mock()
     for user_data in (contributor(True), contributor(None)):
@@ -2479,9 +2481,9 @@ def test_find_unassigned_bugs(m_bmo):
     repo.bmo_url = "https://bmo.test"
 
     m_bmo.bugs.side_effect = BMOAPIError("nope")
-    assert not submit.find_unassigned_bugs(
-        commits, contributor()
-    ), "The check should be skipped if the bugs can't be looked up."
+    assert not submit.find_unassigned_bugs(commits, contributor()), (
+        "The check should be skipped if the bugs can't be looked up."
+    )
 
     m_bmo.bugs.side_effect = None
     m_bmo.whoami.side_effect = BMOAPIError("nope")
@@ -2628,15 +2630,15 @@ def test_remote_state_has_reviewers():
         }
     )
 
-    assert not remote.has_reviewers(
-        Commit(rev_id=None)
-    ), "A commit without a revision has no remote reviewers."
-    assert not remote.has_reviewers(
-        Commit(rev_id=123)
-    ), "A revision without reviewers has no remote reviewers."
-    assert remote.has_reviewers(
-        Commit(rev_id=456)
-    ), "A revision with reviewers has remote reviewers."
+    assert not remote.has_reviewers(Commit(rev_id=None)), (
+        "A commit without a revision has no remote reviewers."
+    )
+    assert not remote.has_reviewers(Commit(rev_id=123)), (
+        "A revision without reviewers has no remote reviewers."
+    )
+    assert remote.has_reviewers(Commit(rev_id=456)), (
+        "A revision with reviewers has remote reviewers."
+    )
 
 
 def test_plan_revisions():
@@ -2660,6 +2662,6 @@ def test_plan_revisions():
         None,
         None,
     ], "`--no-stack` shouldn't stack new revisions."
-    assert all(
-        plan.request_ai_review for plan in plans
-    ), "`--ai` should request AI review of every revision."
+    assert all(plan.request_ai_review for plan in plans), (
+        "`--ai` should request AI review of every revision."
+    )

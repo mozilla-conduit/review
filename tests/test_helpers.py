@@ -383,12 +383,12 @@ def test_jj_broken_config_surfaces_error(monkeypatch, jj_colocated_repo_path, tm
 
     with pytest.raises(exceptions.Error) as excinfo:
         Jujutsu(path)
-    assert "your `jj` config may be broken" in str(
-        excinfo.value
-    ), "A broken `jj` config should surface the failing `jj` command."
-    assert "Config error" in str(
-        excinfo.value
-    ), "The underlying `jj` config error should be included in the message."
+    assert "your `jj` config may be broken" in str(excinfo.value), (
+        "A broken `jj` config should surface the failing `jj` command."
+    )
+    assert "Config error" in str(excinfo.value), (
+        "The underlying `jj` config error should be included in the message."
+    )
 
     # `probe_repo` should propagate the `Error` rather than swallow it.
     with pytest.raises(exceptions.Error):
@@ -432,9 +432,9 @@ def test_jj_invalid_email_error(monkeypatch, jj_colocated_repo_path, tmp_path):
     with pytest.raises(exceptions.Error) as excinfo:
         repo.before_submit()
 
-    assert "not-an-email" in str(
-        excinfo.value
-    ), "The invalid email should be quoted in the error message."
+    assert "not-an-email" in str(excinfo.value), (
+        "The invalid email should be quoted in the error message."
+    )
 
 
 def test_fail_find_repo():
@@ -883,13 +883,13 @@ def test_strip_dontbuild():
         "bug 1: fix r=reviewer"
     ), "DONTBUILD with NPOTB qualifier should be stripped."
 
-    assert (
-        helpers.strip_dontbuild("DONTBUILD") == ""
-    ), "DONTBUILD as only content should return empty string."
+    assert helpers.strip_dontbuild("DONTBUILD") == "", (
+        "DONTBUILD as only content should return empty string."
+    )
 
-    assert (
-        helpers.strip_dontbuild("(DONTBUILD)") == ""
-    ), "Parenthesized DONTBUILD as only content should return empty string."
+    assert helpers.strip_dontbuild("(DONTBUILD)") == "", (
+        "Parenthesized DONTBUILD as only content should return empty string."
+    )
 
 
 def test_move_drev_to_original():
@@ -907,9 +907,9 @@ def test_move_drev_to_original():
         "bug 1: title r?reviewer\n\nOriginal Revision: http://phabricator.test/D1"
     )
     message, rev_id = helpers.move_drev_to_original(commit_message, 1)
-    assert (
-        message == expected
-    ), "`Differential Revision` not re-written to `Original Revision` on uplift."
+    assert message == expected, (
+        "`Differential Revision` not re-written to `Original Revision` on uplift."
+    )
     assert rev_id is None, "`rev_id` not returned as `None` for new uplift."
 
     # If `Original` and `Differential` are in the commit message, then a previously
@@ -923,9 +923,9 @@ def test_move_drev_to_original():
         "Differential Revision: http://phabricator.test/D2"
     )
     message, rev_id = helpers.move_drev_to_original(commit_message, 2)
-    assert (
-        message == expected
-    ), "`Original Revision` should be kept and `Differential Revision` cleared."
+    assert message == expected, (
+        "`Original Revision` should be kept and `Differential Revision` cleared."
+    )
     assert rev_id is None, "`rev_id` should be `None` for new uplift."
 
 

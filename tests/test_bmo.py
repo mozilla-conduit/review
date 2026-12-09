@@ -47,9 +47,9 @@ def test_build_request_without_bmo_url(m_conduit):
     with pytest.raises(BMOAPIError) as err:
         bmo.build_request(method="test_method")
 
-    assert "No Bugzilla URL is configured" in str(
-        err.value
-    ), "A repository without a Bugzilla URL should raise `BMOAPIError`."
+    assert "No Bugzilla URL is configured" in str(err.value), (
+        "A repository without a Bugzilla URL should raise `BMOAPIError`."
+    )
 
 
 def test_sanitised_req():

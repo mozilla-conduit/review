@@ -51,9 +51,9 @@ def test_amend_commits(jj_colocated_repo_path):
     with mock.patch("mozphab.jujutsu.check_call", wraps=check_call) as m_check_call:
         repo.amend_commits([first, third], [first, second, third])
 
-    assert (
-        m_check_call.call_count == 1
-    ), "The commits should be amended by one `jj describe`."
+    assert m_check_call.call_count == 1, (
+        "The commits should be amended by one `jj describe`."
+    )
     assert jj_descriptions() == [
         "Bug 1 - first\n\nThe first body.\n\n"
         "Differential Revision: http://example.test/D1\n",
@@ -95,9 +95,9 @@ def test_amend_commits_one_at_a_time(jj_colocated_repo_path):
     with mock.patch("mozphab.jujutsu.check_call", wraps=check_call) as m_check_call:
         repo.amend_commits([first, third], [first, second, third])
 
-    assert (
-        m_check_call.call_count == 3
-    ), "Each commit should be amended on its own after the failure."
+    assert m_check_call.call_count == 3, (
+        "Each commit should be amended on its own after the failure."
+    )
     assert jj_descriptions() == [
         "WIP: Bug 1 - first\n\nThe first body.\n",
         "Bug 1 - second\n\nThe second body.\n",
@@ -113,9 +113,9 @@ def test_amend_commits_keeps_jj_lines(jj_colocated_repo_path):
     with mock.patch("mozphab.jujutsu.check_call", wraps=check_call) as m_check_call:
         repo.amend_commits([first, third], [first, second, third])
 
-    assert (
-        m_check_call.call_count == 2
-    ), "Each commit should be amended on its own, for `jj` to keep the line."
+    assert m_check_call.call_count == 2, (
+        "Each commit should be amended on its own, for `jj` to keep the line."
+    )
     assert jj_descriptions() == [
         "Bug 1 - first\n\nJJ: not a comment\n",
         "Bug 1 - second\n\nThe second body.\n",
@@ -213,9 +213,9 @@ def test_commit_stack_tree_hashes(jj_colocated_repo_path):
     assert [commit.tree_hash for commit in commits] == [
         git_out("rev-parse", f"{commit.node}^{{tree}}").strip() for commit in commits
     ], "Each commit should have the hash of its own tree."
-    assert (
-        m_git_out.call_count == 1
-    ), "The tree hashes of the stack should be read by one `git rev-parse`."
+    assert m_git_out.call_count == 1, (
+        "The tree hashes of the stack should be read by one `git rev-parse`."
+    )
 
 
 def test_apply_patch_tracks_new_files(in_process, jj_colocated_repo_path):
@@ -266,6 +266,6 @@ def test_wrapped_git_repo_uses_the_options(jj_colocated_repo_path):
 
     repo = Jujutsu(str(jj_colocated_repo_path), options=options)
 
-    assert repo.git_repo.get_base_remotes() == [
-        "upstream"
-    ], "The wrapped Git repo should use the `--upstream` remotes."
+    assert repo.git_repo.get_base_remotes() == ["upstream"], (
+        "The wrapped Git repo should use the `--upstream` remotes."
+    )

@@ -24,6 +24,7 @@ Unlike the benchmarks, this runs in the normal pytest job (no
 codspeed dependency), so a regression fails the PR / commit gate
 loudly rather than as a silent drift in a dashboard number.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -488,9 +489,9 @@ def test_submit_with_reviewers_uses_preloaded_revision_and_diff(
             }
         ]
         diff = state.diffs_by_phid[revision["fields"]["diffPHID"]]
-        diff["attachments"]["commits"]["commits"][0][
-            "message"
-        ] = f"{commit.title.removesuffix(',bob')}"
+        diff["attachments"]["commits"]["commits"][0]["message"] = (
+            f"{commit.title.removesuffix(',bob')}"
+        )
     repo.commit_stack.return_value = commits
 
     with mock.patch("mozphab.commands.submit.config") as fake_config:

@@ -432,8 +432,8 @@ class Mercurial(Repository):
         # Do not parse shell alias extensions.
         hg_config = parse_config(
             self.hg_out(["config"], never_log=True),
-            lambda name, value: not (
-                name.startswith("extensions.") and value.startswith("!")
+            lambda name, value: (
+                not (name.startswith("extensions.") and value.startswith("!"))
             ),
         )
 

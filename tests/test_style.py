@@ -10,16 +10,14 @@ from pathlib import Path
 from .conftest import find_script_path
 
 ROOT = Path(__file__).resolve().parent.parent
-PY_FILES = sorted(
-    str(f)
-    for f in list(ROOT.glob("*.py"))
-    + list((ROOT / "mozphab").glob("**/*.py"))
-    + list((ROOT / "tests").glob("**/*.py"))
-)
 
 
-def test_black():
-    subprocess.check_call([find_script_path("black"), "--check"] + PY_FILES)
+def test_ruff_format():
+    """Check the codebase is formatted with `ruff format`.
+
+    Define the paths to exclude from formatting in the `ruff.toml` file.
+    """
+    subprocess.check_call((find_script_path("ruff"), "format", "--check", ROOT))
 
 
 def test_ruff():
@@ -52,6 +50,6 @@ def test_pyrefly():
     )
     # The baseline records paths relative to the repository root, so pyrefly
     # only matches them when run from there.
-    assert (
-        subprocess.call(command, cwd=ROOT) == 0
-    ), "pyrefly should report no type errors missing from `pyrefly-baseline.json`."
+    assert subprocess.call(command, cwd=ROOT) == 0, (
+        "pyrefly should report no type errors missing from `pyrefly-baseline.json`."
+    )

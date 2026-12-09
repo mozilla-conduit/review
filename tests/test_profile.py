@@ -133,12 +133,12 @@ def test_profile_options_from_args(monkeypatch):
     monkeypatch.delenv("PROFILER_ORIGIN", raising=False)
 
     options = profile.ProfileOptions.from_args(profile_args(), test_config)
-    assert (
-        options.profiler_origin == "https://profiler.test"
-    ), "`profiler.origin` should be used, without its trailing slash."
+    assert options.profiler_origin == "https://profiler.test", (
+        "`profiler.origin` should be used, without its trailing slash."
+    )
 
     monkeypatch.setenv("PROFILER_ORIGIN", "http://localhost:4242")
     options = profile.ProfileOptions.from_args(profile_args(), test_config)
-    assert (
-        options.profiler_origin == "http://localhost:4242"
-    ), "`PROFILER_ORIGIN` should override the config file."
+    assert options.profiler_origin == "http://localhost:4242", (
+        "`PROFILER_ORIGIN` should override the config file."
+    )

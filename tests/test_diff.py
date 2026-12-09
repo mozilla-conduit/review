@@ -137,21 +137,21 @@ def test_change_empty(m_git_out, git):
 
     change = git.parse_diff_change(RawRecord.parse(raw), diff, blobs)
     m_git_out.assert_not_called()
-    assert (
-        change.file_type is Diff.FileType.TEXT
-    ), "The file should be recognized as a TEXT file"
-    assert (
-        change.hunks == []
-    ), "`change.hunks` should be an empty list when parsing empty files"
-    assert (
-        change.kind is Diff.Kind.CHANGE
-    ), "File mode changes should be recognized as a CHANGE"
-    assert (
-        change.old_mode == "100644"
-    ), "The file's original mode should be set to 100644"
-    assert (
-        change.cur_mode == "100755"
-    ), "The file's current mode should be set to 100755"
+    assert change.file_type is Diff.FileType.TEXT, (
+        "The file should be recognized as a TEXT file"
+    )
+    assert change.hunks == [], (
+        "`change.hunks` should be an empty list when parsing empty files"
+    )
+    assert change.kind is Diff.Kind.CHANGE, (
+        "File mode changes should be recognized as a CHANGE"
+    )
+    assert change.old_mode == "100644", (
+        "The file's original mode should be set to 100644"
+    )
+    assert change.cur_mode == "100755", (
+        "The file's current mode should be set to 100755"
+    )
 
 
 @mock.patch("mozphab.mercurial.Mercurial.hg_run")
@@ -205,18 +205,18 @@ def test_change_empty_hg(
     diff = hg.get_diff(commit)
     change = diff.changes.get("fn")
 
-    assert (
-        change.kind is Diff.Kind.CHANGE
-    ), "File mode changes should be recognized as a CHANGE"
-    assert (
-        change.old_mode == "100644"
-    ), "The file's original mode should be set to 100644"
-    assert (
-        change.cur_mode == "100755"
-    ), "The file's current mode should be set to 100755"
-    assert (
-        change.hunks == []
-    ), "`change.hunks` should be an empty list when parsing empty files"
+    assert change.kind is Diff.Kind.CHANGE, (
+        "File mode changes should be recognized as a CHANGE"
+    )
+    assert change.old_mode == "100644", (
+        "The file's original mode should be set to 100644"
+    )
+    assert change.cur_mode == "100755", (
+        "The file's current mode should be set to 100755"
+    )
+    assert change.hunks == [], (
+        "`change.hunks` should be an empty list when parsing empty files"
+    )
 
 
 @mock.patch("mozphab.git.Git.git_out")
@@ -525,9 +525,9 @@ def test_get_diffs_git(git_repo_path):
         git, "git_out_binary", wraps=git.git_out_binary
     ) as m_git_out:
         diffs = git.get_diffs(commits)
-    assert (
-        m_git_out.call_count == 2
-    ), "The stack should be read by one `git diff-tree` and one `git cat-file`."
+    assert m_git_out.call_count == 2, (
+        "The stack should be read by one `git diff-tree` and one `git cat-file`."
+    )
 
     def without_patches(output, nodes, boundary):
         return [
@@ -573,9 +573,9 @@ def test_get_diffs_git_large_file(git_repo_path, monkeypatch):
     monkeypatch.setattr(environment, "MAX_CONTEXT_SIZE", 10)
     hunks = Git(str(git_repo_path)).get_diffs([commit])[0].changes["file"].hunks
 
-    assert [hunk.old_len for hunk in hunks] == [
-        201
-    ], "A file over MAX_CONTEXT_SIZE should be diffed with 100 lines of context."
+    assert [hunk.old_len for hunk in hunks] == [201], (
+        "A file over MAX_CONTEXT_SIZE should be diffed with 100 lines of context."
+    )
 
 
 def test_raw_record_parse():
@@ -587,9 +587,9 @@ def test_raw_record_parse():
     ), "A record with one path should have it as its old and its new path."
     assert RawRecord.parse(
         f"100644 100644 {old_blob} {new_blob} R066\0a\0b"
-    ) == RawRecord(
-        "100644", "100644", old_blob, new_blob, "R066", "a", "b"
-    ), "A rename should have the path it comes from as its old path."
+    ) == RawRecord("100644", "100644", old_blob, new_blob, "R066", "a", "b"), (
+        "A rename should have the path it comes from as its old path."
+    )
 
 
 def test_diff_tree_change_has_hunks():

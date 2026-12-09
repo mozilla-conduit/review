@@ -108,15 +108,15 @@ def test_repository_options_from_args():
     ), "`--path` and `--upstream` should be kept."
 
     config.safe_mode = True
-    assert RepositoryOptions.from_args(
-        args, config
-    ).safe_mode, "`safe_mode` in the config should enable safe mode."
+    assert RepositoryOptions.from_args(args, config).safe_mode, (
+        "`safe_mode` in the config should enable safe mode."
+    )
 
     config.safe_mode = False
     args.safe_mode = True
-    assert RepositoryOptions.from_args(
-        args, config
-    ).safe_mode, "`--safe-mode` should enable safe mode."
+    assert RepositoryOptions.from_args(args, config).safe_mode, (
+        "`--safe-mode` should enable safe mode."
+    )
 
 
 # The tests below check every VCS backend behaves the same, using real repositories.
@@ -225,16 +225,16 @@ def test_get_diff_less_context(vcs_repo: VcsRepo):
     commit = Commit(node=node)
 
     full_hunk = vcs_repo.repo.get_diff(commit).changes["file.txt"].hunks[0]
-    assert (
-        full_hunk.old_len == 500
-    ), "A modified file should be diffed with the whole file as context."
+    assert full_hunk.old_len == 500, (
+        "A modified file should be diffed with the whole file as context."
+    )
 
     short_hunk = (
         vcs_repo.repo.get_diff(commit, less_context=True).changes["file.txt"].hunks[0]
     )
-    assert (
-        short_hunk.old_len == 201
-    ), "`less_context` should only keep 100 lines of context around a change."
+    assert short_hunk.old_len == 201, (
+        "`less_context` should only keep 100 lines of context around a change."
+    )
 
 
 def test_select_single_commit(vcs_repo: VcsRepo):
@@ -244,9 +244,9 @@ def test_select_single_commit(vcs_repo: VcsRepo):
     vcs_repo.repo.select_stack(StackSelection(single=True))
     commits = vcs_repo.repo.commit_stack(single=True)
 
-    assert [commit.title for commit in commits or []] == [
-        "Second commit"
-    ], "`--single` should select only the most recent commit."
+    assert [commit.title for commit in commits or []] == ["Second commit"], (
+        "`--single` should select only the most recent commit."
+    )
 
 
 def test_before_patch_creates_the_named_ref(vcs_repo: VcsRepo):
@@ -254,18 +254,18 @@ def test_before_patch_creates_the_named_ref(vcs_repo: VcsRepo):
 
     vcs_repo.repo.before_patch(node, ALL_REFS, "phab-D1")
 
-    assert (
-        "phab-D1" in vcs_repo.named_refs()
-    ), "`before_patch` should create a branch or bookmark with the given name."
+    assert "phab-D1" in vcs_repo.named_refs(), (
+        "`before_patch` should create a branch or bookmark with the given name."
+    )
 
 
 def test_before_patch_without_named_refs(vcs_repo: VcsRepo):
     node = vcs_repo.repo.get_current_node()
     vcs_repo.repo.before_patch(node, PatchRefs(), name="phab-D1", assume_yes=True)
 
-    assert (
-        "phab-D1" not in vcs_repo.named_refs()
-    ), "`before_patch` shouldn't create a branch or bookmark it wasn't asked for."
+    assert "phab-D1" not in vcs_repo.named_refs(), (
+        "`before_patch` shouldn't create a branch or bookmark it wasn't asked for."
+    )
 
 
 @pytest.mark.parametrize(
@@ -286,15 +286,15 @@ def test_before_patch_without_named_refs(vcs_repo: VcsRepo):
 def test_discard_patch_attempt_removes_the_named_ref(vcs_repo: VcsRepo):
     node = vcs_repo.repo.get_current_node()
     attempt = vcs_repo.repo.before_patch(node, ALL_REFS, "phab-D1")
-    assert (
-        attempt.branch == "phab-D1"
-    ), "The attempt should record the branch or bookmark it created."
+    assert attempt.branch == "phab-D1", (
+        "The attempt should record the branch or bookmark it created."
+    )
 
     vcs_repo.repo.discard_patch_attempt(attempt)
 
-    assert (
-        "phab-D1" not in vcs_repo.named_refs()
-    ), "Discarding the attempt should remove the branch or bookmark it created."
+    assert "phab-D1" not in vcs_repo.named_refs(), (
+        "Discarding the attempt should remove the branch or bookmark it created."
+    )
 
 
 def test_same_changes():
@@ -403,9 +403,9 @@ def test_apply_hunks():
     second = PatchHunk(2, (b" b", b"-c", b"+C", b" d"))
     assert apply_hunks(lines, (first,)) == [b"a", b"B", b"c", b"d"]
     assert apply_hunks(lines, (second,)) == [b"a", b"b", b"C", b"d"]
-    assert (
-        apply_hunks(lines, (first, second)) is None
-    ), "Hunks covering the same lines shouldn't apply together."
-    assert (
-        apply_hunks(lines, (PatchHunk(1, (b" x", b"-b", b"+B")),)) is None
-    ), "A hunk whose context doesn't match shouldn't apply."
+    assert apply_hunks(lines, (first, second)) is None, (
+        "Hunks covering the same lines shouldn't apply together."
+    )
+    assert apply_hunks(lines, (PatchHunk(1, (b" x", b"-b", b"+B")),)) is None, (
+        "A hunk whose context doesn't match shouldn't apply."
+    )

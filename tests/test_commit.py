@@ -105,9 +105,9 @@ def test_commit_to_dict_leaves_out_merge_conflict():
 
     commit_dict = commit.to_dict()
 
-    assert (
-        "merge_conflict" not in commit_dict
-    ), "`to_dict` should leave out fields marked `NOT_IN_DICT`."
+    assert "merge_conflict" not in commit_dict, (
+        "`to_dict` should leave out fields marked `NOT_IN_DICT`."
+    )
     assert commit_dict["name"] == "commit-1", "`to_dict` should keep the other fields."
 
 
@@ -116,6 +116,6 @@ def test_commit_to_dict_copies_values():
 
     commit.to_dict()["reviewers"]["granted"].append("r2")
 
-    assert commit.reviewers == {
-        "granted": ["r1"]
-    }, "Changing the `dict` from `to_dict` shouldn't change the `Commit`."
+    assert commit.reviewers == {"granted": ["r1"]}, (
+        "Changing the `dict` from `to_dict` shouldn't change the `Commit`."
+    )

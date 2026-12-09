@@ -22,9 +22,9 @@ from mozphab.models import Revision, RevisionStatus, Transaction, TransactionTyp
 def test_linkify_bugs_in_text_without_bmo_url():
     text = "Bug 1 - do a thing"
 
-    assert (
-        reorganise.linkify_bugs_in_text(text, None) == text
-    ), "Text should be unchanged when the repository has no Bugzilla URL."
+    assert reorganise.linkify_bugs_in_text(text, None) == text, (
+        "Text should be unchanged when the repository has no Bugzilla URL."
+    )
 
 
 @pytest.mark.parametrize(
@@ -405,9 +405,9 @@ def test_force_hint(m_logger, error, hinted):
         with pytest.raises(error):
             reorganise.reorganise(mock.MagicMock(), Args())
 
-    assert (
-        m_logger.warning.called == hinted
-    ), "`--force` should only be hinted at for a failure past selecting the stack."
+    assert m_logger.warning.called == hinted, (
+        "`--force` should only be hinted at for a failure past selecting the stack."
+    )
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.check")
@@ -1187,15 +1187,15 @@ def test_reorg_options_from_args():
     ), "The default arguments should give the defaults."
 
     args.no_hyperlinks = True
-    assert not reorganise.ReorgOptions.from_args(
-        args, test_config
-    ).hyperlinks, "`--no-hyperlinks` should disable hyperlinks."
+    assert not reorganise.ReorgOptions.from_args(args, test_config).hyperlinks, (
+        "`--no-hyperlinks` should disable hyperlinks."
+    )
 
     args.no_hyperlinks = False
     test_config.hyperlinks = False
-    assert not reorganise.ReorgOptions.from_args(
-        args, test_config
-    ).hyperlinks, "`ui.hyperlinks = False` should disable hyperlinks."
+    assert not reorganise.ReorgOptions.from_args(args, test_config).hyperlinks, (
+        "`ui.hyperlinks = False` should disable hyperlinks."
+    )
 
 
 @pytest.mark.parametrize(

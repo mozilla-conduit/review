@@ -236,9 +236,9 @@ def test_list_options_from_args(args):
         RevisionStatus.PUBLISHED,
     }, "`--include-*` should add their statuses to the ones from `--status`."
 
-    assert args.status == [
-        "accepted"
-    ], "Building the options should not change the `--status` argument."
+    assert args.status == ["accepted"], (
+        "Building the options should not change the `--status` argument."
+    )
 
     args.status = ["abandoned"]
     assert list_command.ListOptions.from_args(args).statuses == {
@@ -289,9 +289,9 @@ def test_list_revisions_verbose(repo, mock_conduit, args, caplog):
     args.verbose = True
     list_command.list_revisions(repo, args)
 
-    assert (
-        "Reviewers:" in caplog.text
-    ), "Reviewer information should be shown in verbose mode"
+    assert "Reviewers:" in caplog.text, (
+        "Reviewer information should be shown in verbose mode"
+    )
     assert "user1" in caplog.text, "Reviewer username should be resolved from PHID"
 
 

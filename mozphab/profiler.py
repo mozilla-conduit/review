@@ -9,6 +9,7 @@ requests, file I/O, sleeps, user input, log messages and telemetry.
 `moz-phab profile` opens the saved profiles in https://profiler.firefox.com,
 similar to `mach resource-usage`.
 """
+
 from __future__ import annotations
 
 import itertools

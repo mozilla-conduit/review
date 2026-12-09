@@ -109,9 +109,9 @@ def test_local_uplift_if_possible():
         False,
         "beta",
     ), "Uplifting commits locally should amend them as well."
-    assert (
-        repo.uplift_called
-    ), "Should call `uplift_commits` when non-descendant unified head found."
+    assert repo.uplift_called, (
+        "Should call `uplift_commits` when non-descendant unified head found."
+    )
 
 
 def test_update_commits_for_uplift_sets_relman_review():
@@ -138,21 +138,21 @@ def test_update_commits_for_uplift_sets_relman_review():
 
     reviewers = commits[0].reviewers
 
-    assert not reviewers[
-        "request"
-    ], "Uplifted patch should have no requested reviewers initially."
-    assert not reviewers[
-        "granted"
-    ], "Uplifted patch should have no granted reviewers initially."
+    assert not reviewers["request"], (
+        "Uplifted patch should have no requested reviewers initially."
+    )
+    assert not reviewers["granted"], (
+        "Uplifted patch should have no granted reviewers initially."
+    )
 
     reviewers = commits[1].reviewers
 
-    assert not reviewers[
-        "request"
-    ], "Uplifted patch should have no requested reviewers initially."
-    assert not reviewers[
-        "granted"
-    ], "Uplifted patch should have no granted reviewers initially."
+    assert not reviewers["request"], (
+        "Uplifted patch should have no requested reviewers initially."
+    )
+    assert not reviewers["granted"], (
+        "Uplifted patch should have no granted reviewers initially."
+    )
 
 
 def test_update_commits_for_uplift_sets_original_revision():
@@ -308,26 +308,26 @@ def test_update_commits_for_uplift_strips_dontbuild():
         RemoteState(revisions={revision.id: revision for revision in revisions}),
     )
 
-    assert (
-        "DONTBUILD" not in commits[0].title
-    ), "DONTBUILD should be stripped from title on uplift."
-    assert (
-        commits[0].title == "bug 1: fix something r=reviewer"
-    ), "Title should have DONTBUILD removed."
+    assert "DONTBUILD" not in commits[0].title, (
+        "DONTBUILD should be stripped from title on uplift."
+    )
+    assert commits[0].title == "bug 1: fix something r=reviewer", (
+        "Title should have DONTBUILD removed."
+    )
 
-    assert (
-        "DONTBUILD" not in commits[1].title
-    ), "DONTBUILD (NPOTB) should be stripped from title on uplift."
-    assert (
-        commits[1].title == "bug 2: another fix r=reviewer"
-    ), "Title should have DONTBUILD (NPOTB) removed."
+    assert "DONTBUILD" not in commits[1].title, (
+        "DONTBUILD (NPOTB) should be stripped from title on uplift."
+    )
+    assert commits[1].title == "bug 2: another fix r=reviewer", (
+        "Title should have DONTBUILD (NPOTB) removed."
+    )
 
 
 def test_build_assessment_linking_url():
     url = build_assessment_linking_url("https://lando.moz.tools", 123)
-    assert (
-        url == "https://lando.moz.tools/uplift/request/?revisions=123"
-    ), "Revision ID only should produce expected URL."
+    assert url == "https://lando.moz.tools/uplift/request/?revisions=123", (
+        "Revision ID only should produce expected URL."
+    )
 
     url = build_assessment_linking_url("https://lando.moz.tools", 123, 5)
     assert (
@@ -335,9 +335,9 @@ def test_build_assessment_linking_url():
     ), "Revision ID and assessment ID should produce expected URL."
 
     url = build_assessment_linking_url("https://lando.moz.tools/", 456)
-    assert (
-        url == "https://lando.moz.tools/uplift/request/?revisions=456"
-    ), "Trailing slash in Lando URL should produce valid URL."
+    assert url == "https://lando.moz.tools/uplift/request/?revisions=456", (
+        "Trailing slash in Lando URL should produce valid URL."
+    )
 
     url = build_assessment_linking_url("https://lando.moz.tools/", 456, 10)
     assert (
@@ -367,15 +367,15 @@ def test_link_assessment(m_urlopen, m_conduit):
     m_urlopen.assert_called_once()
     request = m_urlopen.call_args[0][0]
 
-    assert (
-        request.full_url == "https://lando.moz.tools/api/uplift/assessments/link"
-    ), "Request URL should point to the Lando assessment linking endpoint."
-    assert (
-        request.get_header("X-phabricator-api-key") == "test-token"
-    ), "Request should include the Phabricator API token header."
-    assert (
-        request.get_header("Content-type") == "application/json"
-    ), "Request should use JSON content type."
+    assert request.full_url == "https://lando.moz.tools/api/uplift/assessments/link", (
+        "Request URL should point to the Lando assessment linking endpoint."
+    )
+    assert request.get_header("X-phabricator-api-key") == "test-token", (
+        "Request should include the Phabricator API token header."
+    )
+    assert request.get_header("Content-type") == "application/json", (
+        "Request should use JSON content type."
+    )
     assert request.get_method() == "POST", "Request should use POST method."
 
     body = json.loads(request.data)
@@ -398,9 +398,9 @@ def test_link_assessment_strips_trailing_slash(m_urlopen, m_conduit):
     link_assessment("https://lando.moz.tools/", 456, 10)
 
     request = m_urlopen.call_args[0][0]
-    assert (
-        request.full_url == "https://lando.moz.tools/api/uplift/assessments/link"
-    ), "Trailing slash in Lando URL should be stripped."
+    assert request.full_url == "https://lando.moz.tools/api/uplift/assessments/link", (
+        "Trailing slash in Lando URL should be stripped."
+    )
 
 
 @mock.patch("mozphab.commands.uplift.conduit")
@@ -431,9 +431,9 @@ def test_link_assessment_http_error_rfc7807(m_urlopen, m_conduit):
 
     error_message = str(exc_info.value)
     assert "HTTP 400" in error_message, "Error should include the HTTP status code."
-    assert (
-        "Revision D123 is not an uplift revision." in error_message
-    ), "Error should include the RFC 7807 `detail`."
+    assert "Revision D123 is not an uplift revision." in error_message, (
+        "Error should include the RFC 7807 `detail`."
+    )
 
 
 @mock.patch("mozphab.commands.uplift.conduit")
@@ -455,9 +455,9 @@ def test_link_assessment_http_error_non_json(m_urlopen, m_conduit):
 
     error_message = str(exc_info.value)
     assert "HTTP 500" in error_message, "Error should include the HTTP status code."
-    assert (
-        "Internal Server Error" in error_message
-    ), "Error should fall back to the raw response body."
+    assert "Internal Server Error" in error_message, (
+        "Error should fall back to the raw response body."
+    )
 
 
 @pytest.mark.parametrize(
@@ -491,9 +491,9 @@ def test_uplift_options_from_args():
     )
     assert options.train == "beta", "`--train` should be kept."
     assert not options.no_rebase, "Uplifts should be rebased by default."
-    assert (
-        not options.open_browser
-    ), "`ui.open_browser` should be used when `--open-browser` isn't passed."
+    assert not options.open_browser, (
+        "`ui.open_browser` should be used when `--open-browser` isn't passed."
+    )
 
     options = UpliftOptions.from_args(
         mozphab.parse_args(["uplift", "--open-browser"]), test_config

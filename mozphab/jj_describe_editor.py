@@ -13,6 +13,7 @@ line starts the description of each commit.
 The layout of `DESCRIPTIONS` is internal to `jj`. If it changes, this script
 exits with an error and `Jujutsu.amend_commits` amends each commit on its own.
 """
+
 from __future__ import annotations
 
 import json

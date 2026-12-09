@@ -1247,9 +1247,9 @@ def test_symlink_file_mode(in_process, hg_repo_path):
     commit = Commit(node=hg_out("log", "-r", ".", "-T", "{node}").rstrip())
     change = hg.get_diff(commit).changes["X_symlink"]
 
-    assert (
-        change.cur_mode == "120000"
-    ), "An added symlink should be submitted with the `120000` file mode."
+    assert change.cur_mode == "120000", (
+        "An added symlink should be submitted with the `120000` file mode."
+    )
 
 
 # To re-enable this test for Windows we would need a way to modify
@@ -1477,14 +1477,14 @@ def test_apply_patch(in_process, hg_repo_path):
 
     # Verify the commit date (unix timestamp).
     log_date = hg_out("log", "-r", ".", "-T", "{date|hgdate}").strip()
-    assert (
-        log_date == f"{author_date} 0"
-    ), "The commit date should match the provided `author_date`."
+    assert log_date == f"{author_date} 0", (
+        "The commit date should match the provided `author_date`."
+    )
 
     # Verify the file content was actually changed.
-    assert (
-        testfile.read_text() == "goodbye\n"
-    ), "The file content should reflect the applied patch."
+    assert testfile.read_text() == "goodbye\n", (
+        "The file content should reflect the applied patch."
+    )
 
 
 def test_apply_patch_new_file(in_process, hg_repo_path):
@@ -1505,9 +1505,9 @@ def test_apply_patch_new_file(in_process, hg_repo_path):
 
     newfile = hg_repo_path / "newfile.txt"
     assert newfile.exists(), "The new file should exist after applying the patch."
-    assert (
-        newfile.read_text() == "new content\n"
-    ), "The new file content should match the applied patch."
+    assert newfile.read_text() == "new content\n", (
+        "The new file content should match the applied patch."
+    )
 
     log_desc = hg_out("log", "-r", ".", "-T", "{desc}").strip()
     assert log_desc == body, "The commit message should match the provided body."
@@ -1534,13 +1534,13 @@ def test_apply_patch_without_author_or_date(in_process, hg_repo_path):
     repo.apply_patch(diff, "Bug 3 - Patch without author", None, None)
 
     log_desc = hg_out("log", "-r", ".", "-T", "{desc}").strip()
-    assert (
-        log_desc == "Bug 3 - Patch without author"
-    ), "The commit message should match the provided body."
+    assert log_desc == "Bug 3 - Patch without author", (
+        "The commit message should match the provided body."
+    )
 
-    assert (
-        testfile.read_text() == "patched\n"
-    ), "The file content should reflect the applied patch."
+    assert testfile.read_text() == "patched\n", (
+        "The file content should reflect the applied patch."
+    )
 
 
 def test_apply_patch_diff_in_body_is_not_applied(in_process, hg_repo_path):
@@ -1604,22 +1604,22 @@ def test_apply_patch_diff_in_body_is_not_applied(in_process, hg_repo_path):
 
     # The real diff should have been applied.
     target_file = hg_repo_path / "target.txt"
-    assert (
-        target_file.exists()
-    ), "The file `target.txt` from the real diff should exist."
-    assert (
-        target_file.read_text() == "legitimate change\n"
-    ), "The file `target.txt` should contain the content from the real diff."
+    assert target_file.exists(), (
+        "The file `target.txt` from the real diff should exist."
+    )
+    assert target_file.read_text() == "legitimate change\n", (
+        "The file `target.txt` should contain the content from the real diff."
+    )
 
     # The full body (including the embedded diff-like content) should be
     # preserved verbatim in the commit message.
     log_desc = hg_out("log", "-r", ".", "-T", "{desc}").strip()
-    assert (
-        "INJECTED" in log_desc
-    ), "Injected diff text should appear in the commit message, not as a file change."
-    assert (
-        log_desc == malicious_body
-    ), "The entire body should be preserved as the commit message."
+    assert "INJECTED" in log_desc, (
+        "Injected diff text should appear in the commit message, not as a file change."
+    )
+    assert log_desc == malicious_body, (
+        "The entire body should be preserved as the commit message."
+    )
 
 
 def test_get_patches(hg_repo_path):

@@ -17,6 +17,7 @@ invocations go through) and records the git subcommand for every
 call. The wrappers still delegate to the real implementations so the
 underlying workflow runs against a real `git_repo_path`.
 """
+
 from __future__ import annotations
 
 from collections import Counter

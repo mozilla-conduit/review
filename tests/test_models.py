@@ -56,9 +56,9 @@ def test_revision_from_conduit():
 def test_revision_from_conduit_without_optional_fields():
     revision = Revision.from_conduit({"id": "3", "phid": "PHID-DREV-3", "fields": {}})
 
-    assert revision == Revision(
-        id=3, phid="PHID-DREV-3"
-    ), "Fields missing from the search result should get their defaults."
+    assert revision == Revision(id=3, phid="PHID-DREV-3"), (
+        "Fields missing from the search result should get their defaults."
+    )
 
 
 def test_revision_is_frozen():
@@ -69,12 +69,12 @@ def test_revision_is_frozen():
 
 
 def test_revision_monogram():
-    assert (
-        revision_monogram(123) == "D123"
-    ), "The monogram should be the revision ID prefixed with `D`."
-    assert (
-        Revision(id=123, phid="PHID-DREV-123").monogram == "D123"
-    ), "A revision's monogram should be built from its ID."
+    assert revision_monogram(123) == "D123", (
+        "The monogram should be the revision ID prefixed with `D`."
+    )
+    assert Revision(id=123, phid="PHID-DREV-123").monogram == "D123", (
+        "A revision's monogram should be built from its ID."
+    )
 
 
 def test_remote_diff_from_conduit():
@@ -119,27 +119,27 @@ def test_remote_diff_from_conduit():
             ),
         ),
     ), "Every field should be parsed from the search result."
-    assert (
-        diff.commit_title == "Bug 1 - Title r?alice"
-    ), "The commit title should be the first line of the commit message."
+    assert diff.commit_title == "Bug 1 - Title r?alice", (
+        "The commit title should be the first line of the commit message."
+    )
 
 
 def test_remote_diff_from_conduit_without_optional_fields():
     diff = RemoteDiff.from_conduit({"id": 6, "phid": "PHID-DIFF-6"})
 
-    assert diff == RemoteDiff(
-        id=6, phid="PHID-DIFF-6"
-    ), "Fields missing from the search result should get their defaults."
+    assert diff == RemoteDiff(id=6, phid="PHID-DIFF-6"), (
+        "Fields missing from the search result should get their defaults."
+    )
     assert diff.commit_title == "", "A diff without commits should have no title."
 
 
 def test_revision_status_label():
-    assert (
-        RevisionStatus.NEEDS_REVIEW.label == "Needs Review"
-    ), "The label should be the status as Phabricator shows it."
-    assert (
-        RevisionStatus.ACCEPTED.label == "Accepted"
-    ), "A one-word status should be capitalised."
+    assert RevisionStatus.NEEDS_REVIEW.label == "Needs Review", (
+        "The label should be the status as Phabricator shows it."
+    )
+    assert RevisionStatus.ACCEPTED.label == "Accepted", (
+        "A one-word status should be capitalised."
+    )
 
 
 def test_phabricator_repository_from_conduit():

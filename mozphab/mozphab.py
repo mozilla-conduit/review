@@ -6,6 +6,7 @@
 # coding=utf-8
 
 """CLI to support submission of a series of commits to Phabricator."""
+
 from __future__ import annotations
 
 import argparse

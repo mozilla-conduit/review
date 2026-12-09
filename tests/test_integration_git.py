@@ -754,43 +754,43 @@ def test_submit_create_no_checkout(in_process, git_repo_path: pathlib.Path, init
     new_second_branch_tree = git_out("rev-parse", "second^{tree}")
 
     # Branches should have been rewritten, but trees should be unchanged.
-    assert (
-        new_first_branch_tip != first_branch_tip
-    ), "The tip of the first branch should have changed."
-    assert (
-        new_first_branch_tree == first_branch_tree
-    ), "The tree of the first branch should not have changed."
+    assert new_first_branch_tip != first_branch_tip, (
+        "The tip of the first branch should have changed."
+    )
+    assert new_first_branch_tree == first_branch_tree, (
+        "The tree of the first branch should not have changed."
+    )
     # Ensure commits have been updated in other branches, too.
     first_log = git_out("log", "--format=%s%n%n%b", "-2", "first").strip()
-    assert (
-        "Differential Revision: http://example.test/D123" in first_log
-    ), "Some commits in the first branch should contain the Differential Revision."
-    assert (
-        "D124" not in first_log
-    ), "Unexpected Differential Revision found in first branch."
+    assert "Differential Revision: http://example.test/D123" in first_log, (
+        "Some commits in the first branch should contain the Differential Revision."
+    )
+    assert "D124" not in first_log, (
+        "Unexpected Differential Revision found in first branch."
+    )
 
-    assert (
-        new_second_branch_tip != second_branch_tip
-    ), "The tip of the second branch should have changed."
-    assert (
-        new_second_branch_tree == second_branch_tree
-    ), "The tree of the second branch should not have changed."
+    assert new_second_branch_tip != second_branch_tip, (
+        "The tip of the second branch should have changed."
+    )
+    assert new_second_branch_tree == second_branch_tree, (
+        "The tree of the second branch should not have changed."
+    )
 
     sep = "---sep---"
     second_log = (
         git_out("log", "--format=%s%n%n%b" + sep, "-2", "second").strip().split(sep)
     )
-    assert (
-        "Differential Revision: http://example.test/D123" in second_log[1]
-    ), "Commits in the second branch should contain the first Differential Revision."
-    assert (
-        "Differential Revision: http://example.test/D124" in second_log[0]
-    ), "Commits in the second branch should contain the second Differential Revision."
+    assert "Differential Revision: http://example.test/D123" in second_log[1], (
+        "Commits in the second branch should contain the first Differential Revision."
+    )
+    assert "Differential Revision: http://example.test/D124" in second_log[0], (
+        "Commits in the second branch should contain the second Differential Revision."
+    )
 
     # Files mtimes should not have changed.
-    assert (
-        AA.stat().st_mtime == AA_old_mtime
-    ), "The mtime of file AA should not have changed."
+    assert AA.stat().st_mtime == AA_old_mtime, (
+        "The mtime of file AA should not have changed."
+    )
 
     # Make sure we're still on the same branch
     assert current_branch == start_branch, "The current branch has changed"
@@ -1367,9 +1367,9 @@ def test_uplift_create(
     commits = data["commits"]
     assert len(commits) == 1, "One commit should have been created."
     assert data["commits"][0]["rev_id"] == "2", "Output should contain new revision."
-    assert (
-        data["merge_conflict"] is None
-    ), "Output should have no merge conflict without `--merge-conflict`."
+    assert data["merge_conflict"] is None, (
+        "Output should have no merge conflict without `--merge-conflict`."
+    )
 
 
 @mock.patch("mozphab.repository.get_lando_url_for_phabricator")
@@ -1516,9 +1516,9 @@ def test_uplift_create_with_merge_conflict(
     )
 
     data = json.loads(out_file.read_text(encoding="utf-8"))
-    assert (
-        data["commits"][0]["rev_id"] == "2"
-    ), "Output should contain the new revision."
+    assert data["commits"][0]["rev_id"] == "2", (
+        "Output should contain the new revision."
+    )
     assert data["merge_conflict"] == {
         "rev_id": "2",
         "diff_id": 1,
@@ -1782,9 +1782,9 @@ def test_submit_create_without_test_plan_sends_no_testPlan_transaction(
     assert revision_edit_calls, "differential.revision.edit should have been called"
     for _, _call_kwargs in [(c, {}) for c in revision_edit_calls]:
         transactions = revision_edit_calls[0][1]["transactions"]
-        assert not any(
-            t["type"] == "testPlan" for t in transactions
-        ), "No testPlan transaction should be sent when --test-plan is not used"
+        assert not any(t["type"] == "testPlan" for t in transactions), (
+            "No testPlan transaction should be sent when --test-plan is not used"
+        )
 
 
 def test_submit_update_without_test_plan_preserves_existing(

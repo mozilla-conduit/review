@@ -184,9 +184,9 @@ def test_configure(m_hglib_open, m_hg_hg_log, m_hg_hg_out, m_parse_config, hg):
 def test_select_stack(m_hg_hg_log, hg):
     m_hg_hg_log.side_effect = [("123456789012",), ("098765432109",)]
     hg.select_stack(StackSelection())
-    assert (
-        hg.revset == "123456789012::098765432109"
-    ), "The draft commits up to the working directory should be selected."
+    assert hg.revset == "123456789012::098765432109", (
+        "The draft commits up to the working directory should be selected."
+    )
 
     m_hg_hg_log.side_effect = IndexError
     with pytest.raises(exceptions.Error, match="Failed to find draft commits"):
@@ -196,17 +196,17 @@ def test_select_stack(m_hg_hg_log, hg):
     m_hg_hg_log.side_effect = [("123456789012",), ("123456789012",)]
     hg.select_stack(StackSelection(single=True))
     assert hg.revset == "123456789012", "`--single` should select one commit."
-    assert m_hg_hg_log.call_args_list == [
-        mock.call(".")
-    ], "`--single` should select the working directory's commit."
+    assert m_hg_hg_log.call_args_list == [mock.call(".")], (
+        "`--single` should select the working directory's commit."
+    )
 
     m_hg_hg_log.reset_mock()
     m_hg_hg_log.side_effect = [("123456789012",), ("123456789012",)]
     hg.select_stack(StackSelection(start_rev="start", single=True))
     assert hg.revset == "123456789012", "`--single` should select one commit."
-    assert m_hg_hg_log.call_args_list == [
-        mock.call("start")
-    ], "`--single` with a start should select the start."
+    assert m_hg_hg_log.call_args_list == [mock.call("start")], (
+        "`--single` with a start should select the start."
+    )
 
 
 @mock.patch("mozphab.mercurial.Mercurial._status")
@@ -322,14 +322,14 @@ def test_is_node(m_hg_out, hg):
 @mock.patch("mozphab.mercurial.Mercurial.hg_out_text")
 def test_is_descendant(m_hg_out, hg):
     m_hg_out.return_value = ""
-    assert (
-        hg.is_descendant("aabbcc") is False
-    ), "Empty log result should indicated commit is not a descendant."
+    assert hg.is_descendant("aabbcc") is False, (
+        "Empty log result should indicated commit is not a descendant."
+    )
 
     m_hg_out.return_value = "aabbcc"
-    assert (
-        hg.is_descendant("aabbcc") is True
-    ), "Non-empty log result should indicated commit is a descendant."
+    assert hg.is_descendant("aabbcc") is True, (
+        "Non-empty log result should indicated commit is a descendant."
+    )
 
 
 @mock.patch("mozphab.mercurial.Mercurial.is_node")
@@ -682,14 +682,14 @@ def test_repository_cached(m_which, m_is_dir, m_os_chdir, m_phab_url, m_open, *p
 def test_hg_get_repo_head_branch(m_is_node, hg):
     repository = PhabricatorRepository(phid="PHID-REPO-1", short_name="beta")
     m_is_node.return_value = False
-    assert (
-        hg.get_repo_head_branch(repository) is None
-    ), "Unknown head should have returned `None`."
+    assert hg.get_repo_head_branch(repository) is None, (
+        "Unknown head should have returned `None`."
+    )
 
     m_is_node.return_value = True
-    assert (
-        hg.get_repo_head_branch(repository) == "beta"
-    ), "beta did not correctly map to a branch"
+    assert hg.get_repo_head_branch(repository) == "beta", (
+        "beta did not correctly map to a branch"
+    )
 
 
 def test_hg_validate_email(hg):
@@ -752,6 +752,6 @@ def test_commit_stack_branch_point_without_evolve(
         return
 
     commits = hg.commit_stack(force_delete=True)
-    assert [commit.node for commit in commits] == [
-        "aaa000"
-    ], "`force_delete` should continue past the branch point."
+    assert [commit.node for commit in commits] == ["aaa000"], (
+        "`force_delete` should continue past the branch point."
+    )

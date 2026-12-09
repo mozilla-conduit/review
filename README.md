@@ -360,8 +360,8 @@ File bugs in Bugzilla under
 
 ## Development
 
-All python code must be formatted with [black](https://github.com/ambv/black)
-using the default settings.
+All python code must be formatted with
+[`ruff format`](https://docs.astral.sh/ruff/formatter/), configured in `ruff.toml`.
 
 ### Setup
 

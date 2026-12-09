@@ -4,9 +4,10 @@
 
 """Generate a change log to paste in the Mozilla wiki and Discourse.
 
-    - https://wiki.mozilla.org/MozPhab/Changelog
-    - https://discourse.mozilla.org/c/firefox-tooling-announcements
+- https://wiki.mozilla.org/MozPhab/Changelog
+- https://discourse.mozilla.org/c/firefox-tooling-announcements
 """
+
 from __future__ import annotations
 
 import argparse

@@ -14,17 +14,17 @@ from mozphab.exceptions import Error
 
 
 def test_should_self_update():
-    assert (
-        updater.should_self_update(-1, 0) is False
-    ), "Setting last check to a negative value should disable self-update."
+    assert updater.should_self_update(-1, 0) is False, (
+        "Setting last check to a negative value should disable self-update."
+    )
 
-    assert (
-        updater.should_self_update(1, 250000) is False
-    ), "Last check within the 3 day frequency should not self-update."
+    assert updater.should_self_update(1, 250000) is False, (
+        "Last check within the 3 day frequency should not self-update."
+    )
 
-    assert (
-        updater.should_self_update(1, 3000000) is True
-    ), "Last check greater than the 3 day frequency should cause a self-update."
+    assert updater.should_self_update(1, 3000000) is True, (
+        "Last check greater than the 3 day frequency should cause a self-update."
+    )
 
 
 def test_parse_latest_prerelease_version():
@@ -46,9 +46,9 @@ def test_parse_latest_prerelease_version():
         ],
     }
 
-    assert (
-        updater.parse_latest_prerelease_version(data) == "1.2.2rc1"
-    ), "`get_newest_pypi_version` should detect `1.2.2rc1` as the latest version."
+    assert updater.parse_latest_prerelease_version(data) == "1.2.2rc1", (
+        "`get_newest_pypi_version` should detect `1.2.2rc1` as the latest version."
+    )
 
 
 def test_parse_latest_version_filename_case():
@@ -64,9 +64,9 @@ def test_parse_latest_version_filename_case():
         ],
     }
 
-    assert (
-        updater.parse_latest_prerelease_version(data) == "1.2.1"
-    ), "`get_newest_pypi_version` should detect `1.2.1` as the latest version."
+    assert updater.parse_latest_prerelease_version(data) == "1.2.1", (
+        "`get_newest_pypi_version` should detect `1.2.1` as the latest version."
+    )
 
 
 def make_venv_layout(root, base_executable=None):
@@ -93,12 +93,12 @@ def test_find_uv_receipt_detects_uv_install(monkeypatch, tmp_path):
     (prefix / "uv-receipt.toml").write_text("[tool]\n")
     monkeypatch.setattr(updater.sys, "prefix", str(prefix))
 
-    assert (
-        updater.find_uv_receipt() == prefix / "uv-receipt.toml"
-    ), "`find_uv_receipt` should locate the receipt at the environment root."
-    assert (
-        updater.is_uv_tool_install() is True
-    ), "`is_uv_tool_install` should be `True` for a `uv` tool layout."
+    assert updater.find_uv_receipt() == prefix / "uv-receipt.toml", (
+        "`find_uv_receipt` should locate the receipt at the environment root."
+    )
+    assert updater.is_uv_tool_install() is True, (
+        "`is_uv_tool_install` should be `True` for a `uv` tool layout."
+    )
 
 
 @pytest.mark.skipif(
@@ -120,24 +120,24 @@ def test_find_uv_receipt_detects_uv_install_with_symlinked_interpreter(
     monkeypatch.setattr(updater.sys, "prefix", str(prefix))
     monkeypatch.setattr(updater.sys, "executable", str(executable))
 
-    assert not executable.resolve().is_relative_to(
-        prefix
-    ), "The fake interpreter should resolve outside the environment root."
-    assert (
-        updater.is_uv_tool_install() is True
-    ), "`is_uv_tool_install` should be `True` despite the symlinked interpreter."
+    assert not executable.resolve().is_relative_to(prefix), (
+        "The fake interpreter should resolve outside the environment root."
+    )
+    assert updater.is_uv_tool_install() is True, (
+        "`is_uv_tool_install` should be `True` despite the symlinked interpreter."
+    )
 
 
 def test_find_uv_receipt_returns_none_for_non_uv_install(monkeypatch, tmp_path):
     make_venv_layout(tmp_path)
     monkeypatch.setattr(updater.sys, "prefix", str(tmp_path))
 
-    assert (
-        updater.find_uv_receipt() is None
-    ), "`find_uv_receipt` should return `None` without a `uv-receipt.toml`."
-    assert (
-        updater.is_uv_tool_install() is False
-    ), "`is_uv_tool_install` should be `False` for a non-`uv` install."
+    assert updater.find_uv_receipt() is None, (
+        "`find_uv_receipt` should return `None` without a `uv-receipt.toml`."
+    )
+    assert updater.is_uv_tool_install() is False, (
+        "`is_uv_tool_install` should be `False` for a non-`uv` install."
+    )
 
 
 def test_self_upgrade_dispatches_to_uv(monkeypatch):
@@ -149,12 +149,12 @@ def test_self_upgrade_dispatches_to_uv(monkeypatch):
 
     updater.self_upgrade()
 
-    assert (
-        uv_upgrade.called
-    ), "`self_upgrade` should use `uv_upgrade` for `uv` installs."
-    assert (
-        not pip_upgrade.called
-    ), "`self_upgrade` should not use `pip_upgrade` for `uv` installs."
+    assert uv_upgrade.called, (
+        "`self_upgrade` should use `uv_upgrade` for `uv` installs."
+    )
+    assert not pip_upgrade.called, (
+        "`self_upgrade` should not use `pip_upgrade` for `uv` installs."
+    )
 
 
 def test_self_upgrade_dispatches_to_pip(monkeypatch):
@@ -166,12 +166,12 @@ def test_self_upgrade_dispatches_to_pip(monkeypatch):
 
     updater.self_upgrade()
 
-    assert (
-        pip_upgrade.called
-    ), "`self_upgrade` should use `pip_upgrade` for non-`uv` installs."
-    assert (
-        not uv_upgrade.called
-    ), "`self_upgrade` should not use `uv_upgrade` for non-`uv` installs."
+    assert pip_upgrade.called, (
+        "`self_upgrade` should use `pip_upgrade` for non-`uv` installs."
+    )
+    assert not uv_upgrade.called, (
+        "`self_upgrade` should not use `uv_upgrade` for non-`uv` installs."
+    )
 
 
 def mock_successful_upgrade(monkeypatch):

@@ -112,9 +112,9 @@ o  init
         for transaction in edit_call_api_call_args["transactions"]
         if transaction["type"] == "plan-changes"
     )
-    assert (
-        wip_transaction["value"] is True
-    ), "`wip=True` in `submit` should set `plan-changes`."
+    assert wip_transaction["value"] is True, (
+        "`wip=True` in `submit` should set `plan-changes`."
+    )
 
 
 def test_submit_single_1(in_process, hg_repo_path):

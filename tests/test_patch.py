@@ -35,60 +35,60 @@ def test_patch_options_from_args():
     config = Config(should_access_file=False)
 
     options = patch.PatchOptions.from_args(patch_args(), config)
-    assert options == patch.PatchOptions(
-        revision_id=123
-    ), "The default arguments and config should give the default options."
+    assert options == patch.PatchOptions(revision_id=123), (
+        "The default arguments and config should give the default options."
+    )
 
     options = patch.PatchOptions.from_args(patch_args(apply_to="here"), config)
     assert options.apply_to == "here", "`--apply-to` should set where to patch."
 
     config.apply_patch_to = "here"
     options = patch.PatchOptions.from_args(patch_args(), config)
-    assert (
-        options.apply_to == "here"
-    ), "`patch.apply_to` should be used when `--apply-to` isn't passed."
+    assert options.apply_to == "here", (
+        "`patch.apply_to` should be used when `--apply-to` isn't passed."
+    )
 
     config.always_full_stack = True
     options = patch.PatchOptions.from_args(patch_args(), config)
-    assert (
-        options.always_full_stack
-    ), "`patch.always_full_stack` should be read into the options."
+    assert options.always_full_stack, (
+        "`patch.always_full_stack` should be read into the options."
+    )
 
     options = patch.PatchOptions.from_args(patch_args(no_commit=True), config)
-    assert (
-        options.mode is patch.ApplyMode.WORKING_TREE
-    ), "`--no-commit` should apply the patches to the working tree."
+    assert options.mode is patch.ApplyMode.WORKING_TREE, (
+        "`--no-commit` should apply the patches to the working tree."
+    )
 
     options = patch.PatchOptions.from_args(patch_args(raw=True, no_commit=True), config)
-    assert (
-        options.mode is patch.ApplyMode.PRINT
-    ), "`--raw` should print the patches even when not committing."
+    assert options.mode is patch.ApplyMode.PRINT, (
+        "`--raw` should print the patches even when not committing."
+    )
 
     options = patch.PatchOptions.from_args(
         patch_args(format_patch=True, no_commit=True), config
     )
-    assert (
-        options.mode is patch.ApplyMode.FORMAT_PATCH
-    ), "`--format-patch` should print the patches with the preamble."
+    assert options.mode is patch.ApplyMode.FORMAT_PATCH, (
+        "`--format-patch` should print the patches with the preamble."
+    )
 
     config.create_commit = False
     options = patch.PatchOptions.from_args(patch_args(), config)
-    assert (
-        options.mode is patch.ApplyMode.WORKING_TREE
-    ), "`patch.create_commit = False` should apply the patches to the working tree."
+    assert options.mode is patch.ApplyMode.WORKING_TREE, (
+        "`patch.create_commit = False` should apply the patches to the working tree."
+    )
 
     config.branch_name_template = "phab/D{rev_id}"
     options = patch.PatchOptions.from_args(patch_args(), config)
-    assert (
-        options.branch_name_template == "phab/D{rev_id}"
-    ), "The branch name template should come from the config."
+    assert options.branch_name_template == "phab/D{rev_id}", (
+        "The branch name template should come from the config."
+    )
 
     options = patch.PatchOptions.from_args(
         patch_args(no_branch=True, no_bookmark=True), config
     )
-    assert (
-        options.refs == PatchRefs()
-    ), "`--no-branch` and `--no-bookmark` should disable their refs."
+    assert options.refs == PatchRefs(), (
+        "`--no-branch` and `--no-bookmark` should disable their refs."
+    )
 
     config.create_topic = True
     options = patch.PatchOptions.from_args(patch_args(), config)
@@ -101,29 +101,29 @@ def test_resolve_branch_name():
     rev_id = 123
 
     options = patch.PatchOptions(revision_id=123, name="branch")
-    assert (
-        patch.resolve_branch_name(options, rev_id) == "branch"
-    ), "Branch name passed via args should take precedent."
+    assert patch.resolve_branch_name(options, rev_id) == "branch", (
+        "Branch name passed via args should take precedent."
+    )
 
     options = patch.PatchOptions(revision_id=123, mode=patch.ApplyMode.WORKING_TREE)
-    assert (
-        patch.resolve_branch_name(options, rev_id) is None
-    ), "No branch name should be used when not creating a commit."
+    assert patch.resolve_branch_name(options, rev_id) is None, (
+        "No branch name should be used when not creating a commit."
+    )
 
     options = patch.PatchOptions(revision_id=123)
-    assert (
-        patch.resolve_branch_name(options, rev_id) == "phab-D123"
-    ), "Branch name should match the default when not changed."
+    assert patch.resolve_branch_name(options, rev_id) == "phab-D123", (
+        "Branch name should match the default when not changed."
+    )
 
     options = patch.PatchOptions(revision_id=123, branch_name_template="phab/D{rev_id}")
-    assert (
-        patch.resolve_branch_name(options, rev_id) == "phab/D123"
-    ), "Branch name should change based on the configuration."
+    assert patch.resolve_branch_name(options, rev_id) == "phab/D123", (
+        "Branch name should change based on the configuration."
+    )
 
     options = patch.PatchOptions(revision_id=123, branch_name_template="phabrev")
-    assert (
-        patch.resolve_branch_name(options, rev_id) == "phabrev"
-    ), "Using template strings should be optional."
+    assert patch.resolve_branch_name(options, rev_id) == "phabrev", (
+        "Using template strings should be optional."
+    )
 
 
 def test_check_revision_id():
@@ -142,9 +142,9 @@ def test_check_revision_id():
 @mock.patch("mozphab.conduit.ConduitAPI.get_diffs")
 def test_get_diff_by_id(m_get_diffs):
     m_get_diffs.return_value = {"DIFFPHID-1": RemoteDiff(id=1, phid="DIFFPHID-1")}
-    assert patch.get_diff_by_id(1) == RemoteDiff(
-        id=1, phid="DIFFPHID-1"
-    ), "The requested diff should be returned."
+    assert patch.get_diff_by_id(1) == RemoteDiff(id=1, phid="DIFFPHID-1"), (
+        "The requested diff should be returned."
+    )
 
     m_get_diffs.return_value = {}
     with pytest.raises(exceptions.NotFoundError):
@@ -183,9 +183,9 @@ def test_get_ancestors_from_stack_graph():
         "PHID-2",
         "PHID-1",
     ], "The ancestors should run from the parent up to the root."
-    assert get_ancestors(stack, "PHID-2") == [
-        "PHID-1"
-    ], "Only the revisions above the target should be ancestors."
+    assert get_ancestors(stack, "PHID-2") == ["PHID-1"], (
+        "Only the revisions above the target should be ancestors."
+    )
     assert get_ancestors({}, "PHID-UNKNOWN") == [], "An unknown PHID has no ancestors."
 
     with pytest.raises(exceptions.NonLinearException):
@@ -203,9 +203,9 @@ def test_get_children_from_stack_graph():
         "PHID-2",
         "PHID-3",
     ], "The children should run from the child down to the leaf."
-    assert get_children(stack, "PHID-2") == [
-        "PHID-3"
-    ], "Only the revisions below the target should be children."
+    assert get_children(stack, "PHID-2") == ["PHID-3"], (
+        "Only the revisions below the target should be children."
+    )
 
     with pytest.raises(exceptions.NonLinearException):
         get_children(
@@ -312,9 +312,9 @@ def test_ask_include_children_asks(m_prompt, m_config, answer, expected):
         "Revision D1 has child commits.  Would you like to patch the full stack?.",
         ["Yes", "No", "Always"],
     )
-    assert m_config.write.called == (
-        answer == "Always"
-    ), "Only answering `Always` should save `patch.always_full_stack`."
+    assert m_config.write.called == (answer == "Always"), (
+        "Only answering `Always` should save `patch.always_full_stack`."
+    )
 
 
 def test_strip_depends_on():
@@ -945,9 +945,9 @@ def test_patch(
     m_git_apply_patch.side_effect = None
     m_git_check_node.side_effect = lambda n: n
 
-    assert "Patch failed to apply" in str(
-        e.value
-    ), "The original apply failure should be the one reported."
+    assert "Patch failed to apply" in str(e.value), (
+        "The original apply failure should be the one reported."
+    )
 
 
 REV_1 = Revision.from_conduit(
@@ -1082,9 +1082,9 @@ def test_patch_force_vcs_skips_the_vcs_check(_check, force_vcs):
     with pytest.raises(exceptions.Error, match="Failed to use Conduit API"):
         patch.patch(repo, patch_args(force_vcs=force_vcs))
 
-    assert (
-        repo.check_vcs.called != force_vcs
-    ), "The VCS should be checked unless `--force-vcs` is given."
+    assert repo.check_vcs.called != force_vcs, (
+        "The VCS should be checked unless `--force-vcs` is given."
+    )
 
 
 @pytest.mark.parametrize("answer,expected", [("Yes", False), ("No", None)])
@@ -1207,9 +1207,9 @@ def test_build_patch_plan_failure_policy(
         repo_mock, patch.PatchOptions(revision_id=1, apply_to=apply_to), [REV_1]
     )
 
-    assert (
-        plan.on_failure is expected
-    ), f"`--apply-to {apply_to}` should give the {expected.name} failure policy."
+    assert plan.on_failure is expected, (
+        f"`--apply-to {apply_to}` should give the {expected.name} failure policy."
+    )
     assert plan.fallback_base_node == fallback_base_node
     repo_mock.fetch_from_upstream.assert_not_called()
     repo_mock.get_latest_landing_node.assert_not_called()

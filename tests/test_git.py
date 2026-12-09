@@ -68,9 +68,9 @@ def test_get_base_remotes_with_git_remote(mock_git_out, mock_config, git):
     mock_git_out.return_value = ["origin", "upstream"]
 
     remotes = git.get_base_remotes()
-    assert remotes == [
-        "custom"
-    ], "`git_remote` config option should override any found remotes."
+    assert remotes == ["custom"], (
+        "`git_remote` config option should override any found remotes."
+    )
     mock_git_out.assert_not_called()
 
 
@@ -96,9 +96,9 @@ def test_get_base_remotes_single(
 
     remotes = git.get_base_remotes()
 
-    assert remotes == [
-        "onlyremote"
-    ], "Single remote in the repo should be returned as the base."
+    assert remotes == ["onlyremote"], (
+        "Single remote in the repo should be returned as the base."
+    )
     assert caplog.messages == ["Using the only available remote: onlyremote"]
 
 
@@ -112,9 +112,9 @@ def test_get_base_remotes_with_origin(
 
     remotes = git.get_base_remotes()
 
-    assert remotes == [
-        "origin"
-    ], "`origin` should be returned when multiple remotes are found."
+    assert remotes == ["origin"], (
+        "`origin` should be returned when multiple remotes are found."
+    )
     assert caplog.messages == [Contains("Defaulting to 'origin'")]
 
 
@@ -149,13 +149,13 @@ def test_get_base_remotes_is_cached(
     remotes = git.get_base_remotes()
     remotes.append("mutated")
 
-    assert git.get_base_remotes() == [
-        "onlyremote"
-    ], "Mutating the returned list shouldn't corrupt the cached value."
+    assert git.get_base_remotes() == ["onlyremote"], (
+        "Mutating the returned list shouldn't corrupt the cached value."
+    )
     assert mock_git_out.call_count == 1, "Remotes should only be looked up once."
-    assert caplog.messages == [
-        "Using the only available remote: onlyremote"
-    ], "The remote selection should only be logged once."
+    assert caplog.messages == ["Using the only available remote: onlyremote"], (
+        "The remote selection should only be logged once."
+    )
 
 
 @mock.patch("mozphab.git.Git.get_base_remotes")
@@ -509,9 +509,9 @@ def test_before_patch(
     m_git_out.side_effect = (["  branch"],)
     assert git.before_patch(
         "sha1", PatchRefs(create_branch=True), name="branch"
-    ) == PatchAttempt(
-        "sha1", branch="branch_1"
-    ), "The attempt should record the branch created for the patches."
+    ) == PatchAttempt("sha1", branch="branch_1"), (
+        "The attempt should record the branch created for the patches."
+    )
     m_checkout.assert_called_with("sha1")
     m_git.assert_called_with(["checkout", "-q", "-b", "branch_1"])
 
@@ -631,22 +631,22 @@ def test_is_descendant(m_git_out, git):
     git.revset = ("abc", "def")
 
     m_git_out.return_value = ""
-    assert (
-        git.is_descendant("aabbcc") is True
-    ), "Call to merge-base with 0 return code should indicate node is a descendant."
+    assert git.is_descendant("aabbcc") is True, (
+        "Call to merge-base with 0 return code should indicate node is a descendant."
+    )
 
     m_git_out.side_effect = exceptions.CommandError("", 1)
-    assert (
-        git.is_descendant("aabbcc") is False
-    ), "Call to merge-base with 1 return code should indicated node is not descendant."
+    assert git.is_descendant("aabbcc") is False, (
+        "Call to merge-base with 1 return code should indicated node is not descendant."
+    )
 
     m_git_out.side_effect = exceptions.CommandError("test", 255)
     with pytest.raises(exceptions.CommandError) as e:
         git.is_descendant("aabbcc")
 
-    assert (
-        e.value.status == 255
-    ), "Original command exception was not raised to the caller."
+    assert e.value.status == 255, (
+        "Original command exception was not raised to the caller."
+    )
     assert str(e.value) == "test", "The original error message should be preserved."
 
 
@@ -858,15 +858,15 @@ def test_git_get_repo_head_branch(
     # If head is not a node in the repo, raise `ValueError`.
     repository = PhabricatorRepository(phid="PHID-REPO-1", default_branch="beta")
     m_is_node.return_value = False
-    assert (
-        git.get_repo_head_branch(repository) is None
-    ), "No found heads should have returned `None`."
+    assert git.get_repo_head_branch(repository) is None, (
+        "No found heads should have returned `None`."
+    )
 
     # If head is a node in the repo, should map to a remote branch.
     m_is_node.return_value = True
-    assert (
-        git.get_repo_head_branch(repository) == unified_head
-    ), "beta did not correctly map to a branch"
+    assert git.get_repo_head_branch(repository) == unified_head, (
+        "beta did not correctly map to a branch"
+    )
 
 
 @mock.patch("mozphab.git.Git._get_current_head")

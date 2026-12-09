@@ -84,9 +84,9 @@ def test_normalise_reviewer_can_preserve_group_marker():
     ],
 )
 def test_diff_commit_title(diff, expected):
-    assert (
-        RemoteDiff.from_conduit(diff).commit_title == expected
-    ), "The title should be the first line of the diff's commit message."
+    assert RemoteDiff.from_conduit(diff).commit_title == expected, (
+        "The title should be the first line of the diff's commit message."
+    )
 
 
 @pytest.mark.no_mock_token
@@ -548,9 +548,9 @@ def test_get_diffs_none_phids_fails(get_diffs, m_call):
 def test_get_diffs_by_phid(get_diffs, m_call):
     m_call.return_value = basic_phab_result
 
-    assert (
-        len(get_diffs(phids=["PHID-1"])) == 1
-    ), "Should be a length of 1 when given 1 PHID"
+    assert len(get_diffs(phids=["PHID-1"])) == 1, (
+        "Should be a length of 1 when given 1 PHID"
+    )
     m_call.assert_called_with(
         "differential.diff.search",
         {"constraints": {"phids": ["PHID-1"]}, "attachments": {"commits": True}},
@@ -571,9 +571,9 @@ def test_get_diffs_search_by_phid_with_dups(get_diffs, m_call):
     """Search `differential.diff.search` by PHID with duplicates."""
     m_call.return_value = basic_phab_result
 
-    assert (
-        len(get_diffs(phids=["PHID-1", "PHID-1"])) == 1
-    ), "Should not include redundant/duplicate diffs via PHID"
+    assert len(get_diffs(phids=["PHID-1", "PHID-1"])) == 1, (
+        "Should not include redundant/duplicate diffs via PHID"
+    )
     m_call.assert_called_with(
         "differential.diff.search",
         {"constraints": {"phids": ["PHID-1"]}, "attachments": {"commits": True}},
@@ -584,9 +584,9 @@ def test_get_diffs_search_by_diffid_with_dups(get_diffs, m_call):
     """Search `differential.diff.search` by diff ID with duplicates."""
     m_call.return_value = basic_phab_result
 
-    assert (
-        len(get_diffs(ids=[1, 1])) == 1
-    ), "Should not include redundant/duplicate diffs via ID"
+    assert len(get_diffs(ids=[1, 1])) == 1, (
+        "Should not include redundant/duplicate diffs via ID"
+    )
     m_call.assert_called_with(
         "differential.diff.search",
         {"constraints": {"ids": [1]}, "attachments": {"commits": True}},
@@ -598,15 +598,15 @@ def test_get_diffs_search_by_diffids_missing(get_diffs, m_call):
     m_call.return_value = multiple_phab_result
 
     diff_dict = get_diffs(ids=[2, 4, 1, 3])
-    assert diff_dict.get("PHID-1") == RemoteDiff(
-        id=1, phid="PHID-1"
-    ), "Should return Diff 1"
-    assert diff_dict.get("PHID-2") == RemoteDiff(
-        id=2, phid="PHID-2"
-    ), "Should return Diff 2"
-    assert diff_dict.get("PHID-3") == RemoteDiff(
-        id=3, phid="PHID-3"
-    ), "Should return Diff 3"
+    assert diff_dict.get("PHID-1") == RemoteDiff(id=1, phid="PHID-1"), (
+        "Should return Diff 1"
+    )
+    assert diff_dict.get("PHID-2") == RemoteDiff(id=2, phid="PHID-2"), (
+        "Should return Diff 2"
+    )
+    assert diff_dict.get("PHID-3") == RemoteDiff(id=3, phid="PHID-3"), (
+        "Should return Diff 3"
+    )
     assert not diff_dict.get("PHID-4"), "Should not return dict of non-existent diff"
 
 
@@ -614,19 +614,19 @@ def test_get_diffs_cached(get_diffs, m_call):
     """Second call for the same diffs hits the cache and makes no API call."""
     m_call.return_value = basic_phab_result
 
-    assert get_diffs(phids=["PHID-1"]) == {
-        "PHID-1": RemoteDiff(id=1, phid="PHID-1")
-    }, "First call populates the cache."
+    assert get_diffs(phids=["PHID-1"]) == {"PHID-1": RemoteDiff(id=1, phid="PHID-1")}, (
+        "First call populates the cache."
+    )
     assert m_call.call_count == 1
 
-    assert get_diffs(phids=["PHID-1"]) == {
-        "PHID-1": RemoteDiff(id=1, phid="PHID-1")
-    }, "Second call with the same PHID must be a cache hit (no extra API call)."
+    assert get_diffs(phids=["PHID-1"]) == {"PHID-1": RemoteDiff(id=1, phid="PHID-1")}, (
+        "Second call with the same PHID must be a cache hit (no extra API call)."
+    )
     assert m_call.call_count == 1
 
-    assert get_diffs(ids=[1]) == {
-        "PHID-1": RemoteDiff(id=1, phid="PHID-1")
-    }, "Lookup by ID also uses the cache after the initial phid-based fetch."
+    assert get_diffs(ids=[1]) == {"PHID-1": RemoteDiff(id=1, phid="PHID-1")}, (
+        "Lookup by ID also uses the cache after the initial phid-based fetch."
+    )
     assert m_call.call_count == 1
 
 
@@ -652,9 +652,9 @@ def test_get_diffs_partial_cache(get_diffs, m_call):
     }
     assert m_call.call_count == 2
     _, api_args = m_call.call_args.args
-    assert api_args["constraints"] == {
-        "phids": ["PHID-3"]
-    }, "The second call must have asked only for the uncached PHID."
+    assert api_args["constraints"] == {"phids": ["PHID-3"]}, (
+        "The second call must have asked only for the uncached PHID."
+    )
 
 
 def test_preload_for_validation(m_call):
@@ -912,9 +912,9 @@ def test_parse_git_diff_invalid_header():
     with pytest.raises(exceptions.Error) as err:
         Diff.parse_git_diff("not a hunk header")
 
-    assert "Failed to parse hunk header" in str(
-        err.value
-    ), "An unparseable header should raise `Error`."
+    assert "Failed to parse hunk header" in str(err.value), (
+        "An unparseable header should raise `Error`."
+    )
 
 
 @mock.patch("mozphab.repository.conduit.call")
@@ -1161,9 +1161,9 @@ def test_create_raw_diff(m_call):
         "differential.createrawdiff",
         {"diff": "<<<<<<< HEAD", "repositoryPHID": "PHID-REPO-1"},
     )
-    assert raw_diff == CreateRawDiffResult(
-        id=12, phid="PHID-DIFF-12"
-    ), "`create_raw_diff` should return the ID and PHID of the created diff."
+    assert raw_diff == CreateRawDiffResult(id=12, phid="PHID-DIFF-12"), (
+        "`create_raw_diff` should return the ID and PHID of the created diff."
+    )
 
 
 @mock.patch("mozphab.repository.conduit.call")
@@ -1890,7 +1890,7 @@ def test_get_diffs_search_in_pages(get_diffs, m_call, key):
 
     assert sorted(d.id for d in diffs.values()) == ids
     pages = [c.args[1]["constraints"][key] for c in m_call.call_args_list]
-    assert [len(p) for p in pages] == [
-        len(p) for p in paged_values(values)
-    ], "Should request one full page and one partial page"
+    assert [len(p) for p in pages] == [len(p) for p in paged_values(values)], (
+        "Should request one full page and one partial page"
+    )
     assert sorted(v for p in pages for v in p) == sorted(values)

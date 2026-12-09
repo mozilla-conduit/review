@@ -271,8 +271,8 @@ class ConduitAPI:
         # string so that the profile tells what was requested.
         profiler_uri = req_args["url"]
         if profiler.enabled and api_method not in PROFILER_HIDDEN_ARGS_METHODS:
-            profiler_uri += "?params=%s" % (
-                json.dumps(api_call_args, separators=(",", ":"))[:1000]
+            profiler_uri += (
+                "?params=%s" % (json.dumps(api_call_args, separators=(",", ":"))[:1000])
             )
         for attempt in range(max_attempts):
             try:
@@ -705,9 +705,9 @@ class ConduitAPI:
         diff PHID.
         """
 
-        def load_revisions_and_diffs() -> (
-            tuple[dict[int, Revision], dict[str, RemoteDiff]]
-        ):
+        def load_revisions_and_diffs() -> tuple[
+            dict[int, Revision], dict[str, RemoteDiff]
+        ]:
             ids = [commit.rev_id for commit in commits if commit.rev_id]
             revisions = {
                 revision.id: revision

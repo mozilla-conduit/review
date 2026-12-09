@@ -18,7 +18,7 @@ uv run pytest -vv
 uv run ruff check .
 
 # Format
-uv run black .
+uv run ruff format .
 
 # Type check
 uv run pyrefly check --baseline pyrefly-baseline.json
@@ -29,7 +29,7 @@ uv run pyrefly check --baseline pyrefly-baseline.json --update-baseline
 
 ## Code Style
 
-See `ruff.toml` for linting configuration; `black` is configured with the default line length of 88.
+See `ruff.toml` for linting and formatting configuration, including the 88-character line length.
 
 ## Type Checking
 
@@ -60,7 +60,7 @@ See `ruff.toml` for linting configuration; `black` is configured with the defaul
 - `pytest.ini` sets `addopts = -n auto`, so the suite runs in parallel across all cores via `pytest-xdist`. Pass `-n0` to run serially, which is required for `--pdb` and is forced automatically for `--codspeed` runs by the root `conftest.py`.
 - Tests must stay independent: every fixture is function-scoped, and workers get their own `tmp_path` and `$HOME`. Do not add module- or session-scoped state that tests mutate.
 - Tests set `MOZPHAB_NO_USER_CONFIG=1` to avoid loading user config.
-- `tests/test_style.py` runs `ruff` and `black` as part of the normal test suite.
+- `tests/test_style.py` runs `ruff check` and `ruff format --check` as part of the normal test suite.
 
 ## Benchmarks
 

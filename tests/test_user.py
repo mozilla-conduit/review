@@ -127,9 +127,9 @@ def test_set_user_data(m_time, m_save, m_whoami, m_hashlib, user_data):
 
     user_data.is_employee = None
     m_whoami.return_value = {"email": None}
-    assert (
-        not user_data.set_user_data()
-    ), "Status should not be updated without a valid email."
+    assert not user_data.set_user_data(), (
+        "Status should not be updated without a valid email."
+    )
 
     # Update user_data, not employee
     m_whoami.side_effect = ({"email": "someemail", "is_employee": False},)
@@ -155,27 +155,27 @@ def test_set_user_data(m_time, m_save, m_whoami, m_hashlib, user_data):
     user_data.installation_id = None
     assert user_data.set_user_data()
     user_data_dict = user_data.to_dict()
-    assert (
-        user_data_dict["is_employee"] is True
-    ), "`whoami` showing user is employee should be reflected in user data."
+    assert user_data_dict["is_employee"] is True, (
+        "`whoami` showing user is employee should be reflected in user data."
+    )
 
-    assert isinstance(
-        user_data_dict["user_code"], str
-    ), "`user_code` should be a `str`."
-    assert (
-        len(user_data_dict["user_code"]) == 36
-    ), "`user_code` should be a 36-character `str`."
+    assert isinstance(user_data_dict["user_code"], str), (
+        "`user_code` should be a `str`."
+    )
+    assert len(user_data_dict["user_code"]) == 36, (
+        "`user_code` should be a 36-character `str`."
+    )
     assert "-" in user_data_dict["user_code"], "`user_code` should include hyphens."
 
-    assert isinstance(
-        user_data_dict["installation_id"], str
-    ), "`installation_id` should be a `str`."
-    assert (
-        len(user_data_dict["installation_id"]) == 36
-    ), "`installation_id` should be a 36-character `str`."
-    assert (
-        "-" in user_data_dict["installation_id"]
-    ), "`installation_id` should include hyphens."
+    assert isinstance(user_data_dict["installation_id"], str), (
+        "`installation_id` should be a `str`."
+    )
+    assert len(user_data_dict["installation_id"]) == 36, (
+        "`installation_id` should be a 36-character `str`."
+    )
+    assert "-" in user_data_dict["installation_id"], (
+        "`installation_id` should include hyphens."
+    )
 
     # No file, read_from_file_only
     assert not user_data.set_user_data(from_file_only=True)
@@ -252,29 +252,29 @@ def test_whoami_without_bmo(m_conduit, m_bmo, user_data):
 
 
 def test_is_bad_uuid():
-    assert not user.is_bad_uuid(
-        "randomkey", None
-    ), "Irrelevant key should return False."
-    assert not user.is_bad_uuid(
-        "randomkey", "asdf"
-    ), "Irrelevant key should return False."
+    assert not user.is_bad_uuid("randomkey", None), (
+        "Irrelevant key should return False."
+    )
+    assert not user.is_bad_uuid("randomkey", "asdf"), (
+        "Irrelevant key should return False."
+    )
 
-    assert not user.is_bad_uuid(
-        "installation_id", None
-    ), "Empty value is not a bad UUID."
+    assert not user.is_bad_uuid("installation_id", None), (
+        "Empty value is not a bad UUID."
+    )
     assert not user.is_bad_uuid("user_code", None), "Empty value is not a bad UUID."
 
-    assert not user.is_bad_uuid(
-        "installation_id", "blah"
-    ), "Bad UUID can only be 32-chars."
+    assert not user.is_bad_uuid("installation_id", "blah"), (
+        "Bad UUID can only be 32-chars."
+    )
     assert not user.is_bad_uuid("user_code", "blah"), "Bad UUID can only be 32-chars."
 
-    assert user.is_bad_uuid(
-        "user_code", "a" * 32
-    ), "32-char `str` with appropriate key is bad UUID."
-    assert user.is_bad_uuid(
-        "installation_id", "a" * 32
-    ), "32-char `str` with appropriate key is bad UUID."
+    assert user.is_bad_uuid("user_code", "a" * 32), (
+        "32-char `str` with appropriate key is bad UUID."
+    )
+    assert user.is_bad_uuid("installation_id", "a" * 32), (
+        "32-char `str` with appropriate key is bad UUID."
+    )
 
 
 def test_format_uuid():
@@ -291,12 +291,12 @@ def test_bad_uuid_rewritten(user_data):
             "user_code": "83a4fbef668c4b168dc7f62427c1b855",
         }
     )
-    assert (
-        user_data.installation_id == "83a4fbef-668c-4b16-8dc7-f62427c1b855"
-    ), "`installation_id` should be rewritten to good UUID on update."
-    assert (
-        user_data.user_code == "83a4fbef-668c-4b16-8dc7-f62427c1b855"
-    ), "`user_code` should be rewritten to good UUID on update."
+    assert user_data.installation_id == "83a4fbef-668c-4b16-8dc7-f62427c1b855", (
+        "`installation_id` should be rewritten to good UUID on update."
+    )
+    assert user_data.user_code == "83a4fbef-668c-4b16-8dc7-f62427c1b855", (
+        "`user_code` should be rewritten to good UUID on update."
+    )
 
 
 def test_load_user_data(tmp_path):
@@ -305,20 +305,20 @@ def test_load_user_data(tmp_path):
     user_code = str(uuid.uuid4())
     user_info_file.write_text(json.dumps({"user_code": user_code}))
 
-    assert (
-        user.UserData(path=user_info_file).user_code is None
-    ), "Building a `UserData` should not read the file."
-    assert (
-        user.load_user_data(path=user_info_file).user_code == user_code
-    ), "`load_user_data` should read the file it is given."
+    assert user.UserData(path=user_info_file).user_code is None, (
+        "Building a `UserData` should not read the file."
+    )
+    assert user.load_user_data(path=user_info_file).user_code == user_code, (
+        "`load_user_data` should read the file it is given."
+    )
 
 
 @mock.patch("mozphab.user.UserData.whoami")
 def test_new_telemetry_ids_are_valid(m_whoami, user_data):
     m_whoami.side_effect = ({"email": "someemail", "is_employee": False},)
-    assert (
-        user_data.installation_id is None
-    ), "Sanity check `installation_id` starts as `None`."
+    assert user_data.installation_id is None, (
+        "Sanity check `installation_id` starts as `None`."
+    )
 
     user_data.set_user_data()
 
