@@ -720,14 +720,20 @@ class Commits(unittest.TestCase):
         # Commits that aren't being submitted don't count.
         assert not is_reminded([commit(rev_id=1, submit=False)])
 
-        # Contributors and opted-out users are left alone.
-        assert not is_reminded([commit(rev_id=1)], is_employee=False)
-        assert not is_reminded([commit(rev_id=1)], is_employee=None)
+        # Contributors, and users whose status is unknown, are reminded too.
+        assert is_reminded(
+            [commit(rev_id=1)], is_employee=False
+        ), "Contributors should be reminded too."
+        assert is_reminded(
+            [commit(rev_id=1)], is_employee=None
+        ), "Users with unknown employee status should be reminded."
+
+        # Opted-out users are left alone.
         assert not is_reminded([commit(rev_id=1)], frequency=0)
 
         # The review queue isn't queried when the reminder wouldn't be shown.
         m_get_pending_reviews.reset_mock()
-        is_reminded([commit(rev_id=1)], is_employee=False)
+        is_reminded([commit(rev_id=1)], frequency=0)
         is_reminded([commit(rev_id=1, wip=True)])
         m_get_pending_reviews.assert_not_called()
 
@@ -743,7 +749,6 @@ class Commits(unittest.TestCase):
         frequency = 3600
 
         user_data = UserData()
-        user_data.is_employee = True
 
         options = submit.SubmitOptions(review_queue_reminder_frequency=frequency)
 
@@ -1648,7 +1653,6 @@ def test_review_queue_checked_while_amending(
     m_repo.commit_stack.return_value = [commit(bug_id="1", title="A")]
     m_conduit.get_pending_reviews.side_effect = get_pending_reviews
     user_data = UserData()
-    user_data.is_employee = True
 
     # A commit without reviewers would be Work In Progress, and get no reminder.
     options = submit_options(review_queue_reminder_frequency=3600, no_wip=True)

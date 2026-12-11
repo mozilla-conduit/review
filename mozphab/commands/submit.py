@@ -291,15 +291,14 @@ def start_review_queue_check(
     shows it once the submission is over, so `submit` can fetch it meanwhile.
 
     A reminder is only due when something was submitted for review; Work In
-    Progress revisions aren't asking for anyone else's time yet.  Limited to
-    employees, as contributors aren't expected to keep a review queue.
+    Progress revisions aren't asking for anyone else's time yet.
 
     Due at most once every `submit.review_queue_reminder_frequency`
     seconds, so that submitting a series of stacks doesn't repeat it every
     time.  Setting that to zero turns the reminder off entirely.
     """
     frequency = options.review_queue_reminder_frequency
-    if frequency <= 0 or not user_data.is_employee:
+    if frequency <= 0:
         return None
 
     if not any(commit.submit and not commit.wip for commit in commits):

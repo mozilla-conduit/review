@@ -92,7 +92,7 @@ origin = https://profiler.firefox.com
     revisions; use the `--ai` flag to explicitly request AI review on updates
     (default: `False`).
 - `submit.review_queue_reminder_frequency` : How often, in seconds, to remind
-    Mozilla employees of the revisions waiting on their review after submitting
+    you of the revisions waiting on your review after submitting
     revisions for review. Set it to `0` to never remind. The reminder is also
     skipped when the review queue is empty and when the submission consists
     solely of Work In Progress revisions (default: `3600`, an hour). When the
