@@ -721,12 +721,12 @@ class Commits(unittest.TestCase):
         assert not is_reminded([commit(rev_id=1, submit=False)])
 
         # Contributors, and users whose status is unknown, are reminded too.
-        assert is_reminded(
-            [commit(rev_id=1)], is_employee=False
-        ), "Contributors should be reminded too."
-        assert is_reminded(
-            [commit(rev_id=1)], is_employee=None
-        ), "Users with unknown employee status should be reminded."
+        assert is_reminded([commit(rev_id=1)], is_employee=False), (
+            "Contributors should be reminded too."
+        )
+        assert is_reminded([commit(rev_id=1)], is_employee=None), (
+            "Users with unknown employee status should be reminded."
+        )
 
         # Opted-out users are left alone.
         assert not is_reminded([commit(rev_id=1)], frequency=0)
