@@ -365,7 +365,6 @@ class Git(Repository):
         )
 
     def cleanup(self):
-        self.git_call(["gc", "--auto", "--quiet"])
         if self.branch and not self.is_head_on_branch(self.branch):
             self.checkout(self.branch)
 
