@@ -801,14 +801,26 @@ def is_local_node(node: str) -> bool:
     return True
 
 
-def find_stale_dependencies(
+@dataclass(frozen=True)
+class ReorgAdvice:
+    """How to fix the stale dependencies with `moz-phab reorg`."""
+
+    revisions: tuple[Revision, ...]
+    # `reorg` always refuses the stack as non-linear without `--force`.
+    force: bool = False
+    # The stacks on Phabricator have revisions outside the submitted range, which
+    # `reorg` can abandon or unlink.
+    outside_range: bool = False
+
+
+def plan_reorg_advice(
     commits: list[Commit], remote: RemoteState, options: SubmitOptions
-) -> list[Revision]:
-    """Return the existing revisions whose dependencies don't match the local stack.
+) -> ReorgAdvice | None:
+    """Return how to fix the dependencies that don't match the local stack, if any.
 
     `submit` only sets the parent of the revisions it creates, so when commits are
     inserted or reordered, the existing revisions keep their old dependencies until
-    `moz-phab reorg` changes them.
+    `moz-phab reorg` changes them. This runs before `submit` creates any revision.
 
     A revision is stale when the previous commit gets a new revision, or when its
     parents among the selected revisions aren't exactly the previous commit's
@@ -816,7 +828,7 @@ def find_stale_dependencies(
     beyond it, and neither are revisions whose parents are unknown.
     """
     if options.no_stack or options.is_uplift:
-        return []
+        return None
 
     stack_graph = merge_stack_graphs(remote.revisions.values())
     revisions = [
@@ -839,31 +851,9 @@ def find_stale_dependencies(
         expected_parents = {previous.phid} if previous else set()
         if selected_phids.intersection(parents) != expected_parents:
             stale.append(revision)
-    return stale
+    if not stale:
+        return None
 
-
-@dataclass(frozen=True)
-class ReorgAdvice:
-    """How to fix the stale dependencies with `moz-phab reorg`."""
-
-    revisions: tuple[Revision, ...]
-    # `reorg` always refuses the stack as non-linear without `--force`.
-    force: bool = False
-    # The stacks on Phabricator have revisions outside the submitted range, which
-    # `reorg` can abandon or unlink.
-    outside_range: bool = False
-
-
-def plan_reorg_advice(
-    commits: list[Commit], remote: RemoteState, stale_revisions: list[Revision]
-) -> ReorgAdvice:
-    """Return the advice for the stale revisions, before `submit` creates any."""
-    stack_graph = merge_stack_graphs(remote.revisions.values())
-    revisions = [
-        remote.revisions.get(commit.rev_id) if commit.rev_id else None
-        for commit in commits
-    ]
-    selected_phids = {revision.phid for revision in revisions if revision}
     selected_parents = {
         parent for phid in selected_phids for parent in stack_graph.get(phid, ())
     }
@@ -874,7 +864,7 @@ def plan_reorg_advice(
         for commit, previous in zip(commits[1:], revisions[:-1], strict=True)
     )
     return ReorgAdvice(
-        revisions=tuple(stale_revisions),
+        revisions=tuple(stale),
         force=force,
         outside_range=bool(stack_graph.keys() - selected_phids),
     )
@@ -1623,15 +1613,13 @@ def submit_stack(
             raise Error("Unable to submit commits:\n\n%s" % e)
         logger.error("Ignoring issues found with commits:\n\n%s", e)
 
-    stale_revisions = find_stale_dependencies(commits, remote, options)
-    reorg_advice = None
-    if stale_revisions:
+    reorg_advice = plan_reorg_advice(commits, remote, options)
+    if reorg_advice:
         logger.warning(
             "The dependencies of %s on Phabricator don't match the order of the "
             "local commits, and `submit` doesn't change them.",
-            describe_revisions(stale_revisions),
+            describe_revisions(reorg_advice.revisions),
         )
-        reorg_advice = plan_reorg_advice(commits, remote, stale_revisions)
 
     if any(commit.submit for commit in commits):
         submitted = submit_changes(

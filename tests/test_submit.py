@@ -2716,17 +2716,22 @@ def stack(local: str, graph: dict[str, str]) -> tuple[list[Commit], submit.Remot
         ("AC", {"A": "", "B": "A", "C": "B"}, "C"),
         # The remote parents of C are unknown.
         ("ABC", {"A": "", "B": "A"}, ""),
+        ("NN", {}, ""),
     ],
 )
-def test_find_stale_dependencies(local, graph, stale):
+def test_plan_reorg_advice_finds_stale_revisions(local, graph, stale):
     commits, remote = stack(local, graph)
 
-    revisions = submit.find_stale_dependencies(commits, remote, submit.SubmitOptions())
+    advice = submit.plan_reorg_advice(commits, remote, submit.SubmitOptions())
 
-    assert "".join(revision.phid[-1] for revision in revisions) == stale
+    if stale:
+        assert advice
+        assert "".join(revision.phid[-1] for revision in advice.revisions) == stale
+    else:
+        assert advice is None
 
 
-def test_find_stale_dependencies_uses_other_stack_graphs():
+def test_plan_reorg_advice_uses_other_stack_graphs():
     commits, remote = stack("BA", {})
     remote = submit.RemoteState(
         revisions={
@@ -2735,9 +2740,10 @@ def test_find_stale_dependencies_uses_other_stack_graphs():
         }
     )
 
-    revisions = submit.find_stale_dependencies(commits, remote, submit.SubmitOptions())
+    advice = submit.plan_reorg_advice(commits, remote, submit.SubmitOptions())
 
-    assert [revision.id for revision in revisions] == [2], (
+    assert advice
+    assert [revision.id for revision in advice.revisions] == [2], (
         "B's parents come from A's `stackGraph`, and A's own parents are unknown."
     )
 
@@ -2749,10 +2755,10 @@ def test_find_stale_dependencies_uses_other_stack_graphs():
         submit.SubmitOptions(uplift=mock.sentinel.uplift),
     ],
 )
-def test_find_stale_dependencies_skipped(options):
+def test_plan_reorg_advice_skipped(options):
     commits, remote = stack("BA", {"A": "", "B": "A"})
 
-    assert not submit.find_stale_dependencies(commits, remote, options)
+    assert submit.plan_reorg_advice(commits, remote, options) is None
 
 
 @pytest.mark.parametrize("changed", [False, True], ids=["unchanged", "changed"])
@@ -2789,15 +2795,24 @@ def test_submit_warns_about_stale_dependencies(
     with mock.patch.object(submit, "find_unchanged_patches", return_value=frozenset()):
         submit.submit_stack(m_repo, submit_options(), UserData())
 
-    m_logger.warning.assert_any_call(Contains("don't match"), "D2 and D1")
     m_repo.stack_range.assert_called_once_with(commits)
     nodes = "new0 new1" if changed else "old0 old1"
-    m_logger.warning.assert_any_call(
-        Contains("Run `%s`"),
-        f"moz-phab reorg {nodes}",
-        "",
-        "D2 and D1",
-        Contains("with `--force` if"),
+    warnings = m_logger.warning.call_args_list
+    mismatch = warnings.index(mock.call(Contains("don't match"), "D2 and D1"))
+    command = warnings.index(
+        mock.call(
+            Contains("Run `%s`"),
+            f"moz-phab reorg {nodes}",
+            "",
+            "D2 and D1",
+            Contains("with `--force` if"),
+        )
+    )
+    submitted = warnings.index(
+        mock.call("\nCompleted") if changed else mock.call("No changes to submit.")
+    )
+    assert mismatch < submitted < command, (
+        "The mismatch is reported before submitting, and the command after."
     )
     assert not any(
         "abandon" in call.args[0] for call in m_logger.warning.call_args_list
@@ -2805,23 +2820,43 @@ def test_submit_warns_about_stale_dependencies(
     assert m_conduit.update_revision.call_count == (2 if changed else 0)
 
 
+@mock.patch("mozphab.commands.submit.prompt", return_value="No")
+def test_cancelled_submit_skips_the_reorg_command(
+    m_prompt, m_conduit, m_repo, m_validate, m_logger, m_config
+):
+    commits, remote = stack("BA", {"A": "", "B": "A"})
+    for local in commits:
+        local.bug_id = "1"
+        local.body = f"Differential Revision: http://example.test/D{local.rev_id}"
+    m_repo.commit_stack.return_value = commits
+    m_conduit.preload_for_validation.return_value = (remote.revisions, {})
+
+    with mock.patch.object(submit, "find_unchanged_patches", return_value=frozenset()):
+        assert submit.submit_stack(m_repo, submit.SubmitOptions(), UserData()) == []
+
+    m_prompt.assert_called_once_with(Contains("Submit to"), mock.ANY)
+    m_logger.warning.assert_any_call(Contains("don't match"), "D2 and D1")
+    m_repo.stack_range.assert_not_called()
+
+
 @pytest.mark.parametrize(
-    "local, graph, force, outside_range",
+    "local, graph, stale, force, outside_range",
     [
-        ("BA", {"A": "", "B": "A"}, False, False),
+        ("BA", {"A": "", "B": "A"}, "BA", False, False),
         # N gets A as its parent, which B still depends on.
-        ("ANB", {"A": "", "B": "A"}, True, False),
+        ("ANB", {"A": "", "B": "A"}, "B", True, False),
         # N gets no parent, and nothing depends on it.
-        ("NAB", {"A": "", "B": "A"}, False, False),
-        ("CB", {"A": "", "B": "A", "C": "B"}, False, True),
+        ("NAB", {"A": "", "B": "A"}, "A", False, False),
+        ("CB", {"A": "", "B": "A", "C": "B"}, "CB", False, True),
     ],
 )
-def test_plan_reorg_advice(local, graph, force, outside_range):
+def test_plan_reorg_advice(local, graph, stale, force, outside_range):
     commits, remote = stack(local, graph)
-    stale = submit.find_stale_dependencies(commits, remote, submit.SubmitOptions())
 
-    advice = submit.plan_reorg_advice(commits, remote, stale)
+    advice = submit.plan_reorg_advice(commits, remote, submit.SubmitOptions())
 
+    assert advice
+    assert "".join(revision.phid[-1] for revision in advice.revisions) == stale
     assert (advice.force, advice.outside_range) == (force, outside_range)
 
 
