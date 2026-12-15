@@ -773,14 +773,6 @@ def validate_commit_stack(
                 f"Bug ID changed from {commit.bug_id_orig} to {commit.bug_id}"
             )
 
-        if (
-            not commit.has_reviewers
-            and not remote.has_reviewers(commit)
-            # Submitting a new uplift clears reviewers and shouldn't warn.
-            and not options.is_uplift
-        ):
-            warnings.setdefault(commit.name, []).append("Missing reviewers")
-
         if commit.wip and not options.wip:
             warnings.setdefault(commit.name, []).append(
                 'It will be submitted as "Changes Planned". Run submit again with '
@@ -966,17 +958,11 @@ def update_commits_from_options(
         if options.test_plan:
             commit.test_plan = options.test_plan
 
-        # Mark a commit as WIP if --wip is provided or if the revision has no reviewers.
+        # Mark a commit as WIP if --wip is provided.
         # This is after checking for WIP: prefix in helpers.augment_commits_from_body().
         if options.no_wip:
             commit.wip = False
-        elif options.wip or (
-            # `moz-phab uplift` assumes `#release-managers` review will be set
-            # by automation once the assessment form is submitted.
-            not options.is_uplift
-            and not commit.has_reviewers
-            and not remote.has_reviewers(commit)
-        ):
+        elif options.wip:
             commit.wip = True
         elif commit.wip is None:
             commit.wip = False

@@ -874,10 +874,6 @@ class Commits(unittest.TestCase):
         )
         assert list(validation.warnings.values()) == [["Missing bug ID"]]
 
-        # Submit with missing reviewers.
-        validation = validate([_commit()], submit.SubmitOptions())
-        assert list(validation.warnings.values()) == [["Missing reviewers"]]
-
         # Submit with existing revision reviewers.
         m_get_revisions.return_value = [search_revision(reviewers=["PHID-USER-2"])]
         validation = validate([_commit(rev=1)], submit.SubmitOptions())
@@ -1024,7 +1020,7 @@ class Commits(unittest.TestCase):
             [_commit(rev=None, request=[], wip=True)], submit.SubmitOptions()
         )
         assert list(validation.warnings.values()) == [
-            [Contains("Missing reviewers"), Contains('submitted as "Changes Planned"')]
+            [Contains('submitted as "Changes Planned"')]
         ]
 
         # Submit a new WIP patch with reviewers.
@@ -1207,7 +1203,7 @@ class Commits(unittest.TestCase):
                 title="A",
                 reviewers={"granted": [], "request": []},
                 bug_id=None,
-                wip=True,
+                wip=False,
             ),
             Commit(
                 title="B",
@@ -1290,7 +1286,7 @@ class Commits(unittest.TestCase):
             }
         )
         update(commits, submit.SubmitOptions(), remote)
-        assert commits[0].wip
+        assert not commits[0].wip
         assert not commits[1].wip
         assert not commits[2].wip
 
@@ -1330,7 +1326,7 @@ class Commits(unittest.TestCase):
                 title="A",
                 reviewers={"granted": [], "request": []},
                 bug_id=None,
-                wip=True,
+                wip=False,
             ),
             Commit(
                 title="B",

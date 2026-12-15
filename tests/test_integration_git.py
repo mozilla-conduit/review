@@ -416,10 +416,9 @@ def test_submit_create_adds_override_hint(
         for c in call_conduit.call_args_list
         if c.args[0] == "differential.revision.edit"
     )
-    # Submitted as WIP since the commit has no reviewers.
     assert {
         "type": "title",
-        "value": "WIP: Bug 1 - workflow DOT_GITHUB_OVERRIDE",
+        "value": "Bug 1 - workflow DOT_GITHUB_OVERRIDE",
     } in edit.args[1]["transactions"]
 
 
