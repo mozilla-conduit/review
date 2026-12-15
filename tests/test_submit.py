@@ -2842,7 +2842,7 @@ def test_reorg_advice_outside_the_range(m_logger, force, flags, suffix, keep_ope
     repo.stack_range.return_value = ("aaa", "bbb")
     commits, remote = stack("A", {"A": ""})
     advice = submit.ReorgAdvice(
-        revisions=list(remote.revisions.values()), force=force, outside_range=True
+        revisions=tuple(remote.revisions.values()), force=force, outside_range=True
     )
 
     submit.log_reorg_advice(repo, commits, advice)
@@ -2869,7 +2869,7 @@ def test_reorg_advice_finds_the_submitted_repository(
     repo = mock.Mock(options=options)
     repo.stack_range.return_value = ("aaa", "bbb")
     commits, remote = stack("A", {"A": ""})
-    advice = submit.ReorgAdvice(revisions=list(remote.revisions.values()))
+    advice = submit.ReorgAdvice(revisions=tuple(remote.revisions.values()))
 
     submit.log_reorg_advice(repo, commits, advice)
 

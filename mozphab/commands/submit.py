@@ -11,7 +11,7 @@ import shlex
 import textwrap
 import threading
 import time
-from collections.abc import Generator, Mapping
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -846,7 +846,7 @@ def find_stale_dependencies(
 class ReorgAdvice:
     """How to fix the stale dependencies with `moz-phab reorg`."""
 
-    revisions: list[Revision]
+    revisions: tuple[Revision, ...]
     # `reorg` always refuses the stack as non-linear without `--force`.
     force: bool = False
     # The stacks on Phabricator have revisions outside the submitted range, which
@@ -874,7 +874,7 @@ def plan_reorg_advice(
         for commit, previous in zip(commits[1:], revisions[:-1], strict=True)
     )
     return ReorgAdvice(
-        revisions=stale_revisions,
+        revisions=tuple(stale_revisions),
         force=force,
         outside_range=bool(stack_graph.keys() - selected_phids),
     )
@@ -917,7 +917,7 @@ def log_reorg_advice(repo: Repository, commits: list[Commit], advice: ReorgAdvic
         )
 
 
-def describe_revisions(revisions: list[Revision]) -> str:
+def describe_revisions(revisions: Sequence[Revision]) -> str:
     """Return the revisions' monograms as a phrase, eg. `D1, D2 and D3`."""
     monograms = [revision.monogram for revision in revisions]
     if len(monograms) == 1:
