@@ -130,6 +130,8 @@ class VcsRepo:
     commit_files: Callable[[dict[str, str], str], str]
     # The names of the branches or bookmarks in the repository.
     named_refs: Callable[[], set[str]]
+    # Move the working copy to a node.
+    update_to: Callable[[str], object]
 
 
 def git_commit_files(path: Path, files: dict[str, str], message: str) -> str:
@@ -184,6 +186,7 @@ def vcs_repo(request) -> VcsRepo:
             Git(str(path)),
             lambda files, message: git_commit_files(path, files, message),
             git_named_refs,
+            lambda node: git_out("checkout", "--quiet", node),
         )
 
     if request.param == "hg":
@@ -192,6 +195,7 @@ def vcs_repo(request) -> VcsRepo:
             Mercurial(str(path)),
             lambda files, message: hg_commit_files(path, files, message),
             hg_named_refs,
+            lambda node: hg_out("update", "--rev", node),
         )
 
     path = request.getfixturevalue("jj_colocated_repo_path")
@@ -202,6 +206,7 @@ def vcs_repo(request) -> VcsRepo:
         Jujutsu(str(path)),
         lambda files, message: jj_commit_files(path, files, message),
         jj_named_refs,
+        lambda node: jj_out("new", node),
     )
 
 
@@ -247,6 +252,31 @@ def test_select_single_commit(vcs_repo: VcsRepo):
     assert [commit.title for commit in commits or []] == ["Second commit"], (
         "`--single` should select only the most recent commit."
     )
+
+
+def test_stack_range_selects_the_commits(vcs_repo: VcsRepo):
+    """The range `submit` suggests to `moz-phab reorg` selects the submitted commits.
+
+    This holds even when they go beyond the working copy.
+    """
+    nodes = [
+        vcs_repo.commit_files({f"{name}.txt": f"{name}\n"}, name)
+        for name in ["A", "B", "C"]
+    ]
+    commits = []
+    for node in nodes:
+        vcs_repo.update_to(node)
+        vcs_repo.repo.select_stack(StackSelection(single=True))
+        commits += vcs_repo.repo.commit_stack(single=True) or []
+    vcs_repo.update_to(nodes[1])
+
+    vcs_repo.repo.select_stack(StackSelection(*vcs_repo.repo.stack_range(commits)))
+
+    assert [commit.title for commit in vcs_repo.repo.commit_stack() or []] == [
+        "A",
+        "B",
+        "C",
+    ], "The range should select the commits it was made from, and nothing else."
 
 
 def test_before_patch_creates_the_named_ref(vcs_repo: VcsRepo):

@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import logging
+import shlex
 import textwrap
 import threading
 import time
@@ -50,6 +51,7 @@ from mozphab.models import (
     RevisionStatus,
     Transaction,
     TransactionType,
+    merge_stack_graphs,
     revision_monogram,
 )
 from mozphab.profiler import profiler
@@ -799,6 +801,130 @@ def is_local_node(node: str) -> bool:
     return True
 
 
+def find_stale_dependencies(
+    commits: list[Commit], remote: RemoteState, options: SubmitOptions
+) -> list[Revision]:
+    """Return the existing revisions whose dependencies don't match the local stack.
+
+    `submit` only sets the parent of the revisions it creates, so when commits are
+    inserted or reordered, the existing revisions keep their old dependencies until
+    `moz-phab reorg` changes them.
+
+    A revision is stale when the previous commit gets a new revision, or when its
+    parents among the selected revisions aren't exactly the previous commit's
+    revision. Parents outside the selection aren't compared, as the stack may go on
+    beyond it, and neither are revisions whose parents are unknown.
+    """
+    if options.no_stack or options.is_uplift:
+        return []
+
+    stack_graph = merge_stack_graphs(remote.revisions.values())
+    revisions = [
+        remote.revisions.get(commit.rev_id) if commit.rev_id else None
+        for commit in commits
+    ]
+    selected_phids = {revision.phid for revision in revisions if revision}
+
+    stale = []
+    for index, revision in enumerate(revisions):
+        if not revision:
+            continue
+        if index and not commits[index - 1].rev_id:
+            stale.append(revision)
+            continue
+        parents = stack_graph.get(revision.phid)
+        if parents is None:
+            continue
+        previous = revisions[index - 1] if index else None
+        expected_parents = {previous.phid} if previous else set()
+        if selected_phids.intersection(parents) != expected_parents:
+            stale.append(revision)
+    return stale
+
+
+@dataclass(frozen=True)
+class ReorgAdvice:
+    """How to fix the stale dependencies with `moz-phab reorg`."""
+
+    revisions: list[Revision]
+    # `reorg` always refuses the stack as non-linear without `--force`.
+    force: bool = False
+    # The stacks on Phabricator have revisions outside the submitted range, which
+    # `reorg` can abandon or unlink.
+    outside_range: bool = False
+
+
+def plan_reorg_advice(
+    commits: list[Commit], remote: RemoteState, stale_revisions: list[Revision]
+) -> ReorgAdvice:
+    """Return the advice for the stale revisions, before `submit` creates any."""
+    stack_graph = merge_stack_graphs(remote.revisions.values())
+    revisions = [
+        remote.revisions.get(commit.rev_id) if commit.rev_id else None
+        for commit in commits
+    ]
+    selected_phids = {revision.phid for revision in revisions if revision}
+    selected_parents = {
+        parent for phid in selected_phids for parent in stack_graph.get(phid, ())
+    }
+    # A new revision gets the previous one as its parent, which gives that parent
+    # a second child when a selected revision already depends on it.
+    force = any(
+        not commit.rev_id and previous and previous.phid in selected_parents
+        for commit, previous in zip(commits[1:], revisions[:-1], strict=True)
+    )
+    return ReorgAdvice(
+        revisions=stale_revisions,
+        force=force,
+        outside_range=bool(stack_graph.keys() - selected_phids),
+    )
+
+
+def log_reorg_advice(repo: Repository, commits: list[Commit], advice: ReorgAdvice):
+    """Suggest the `moz-phab reorg` command that fixes the stale dependencies."""
+    # Without a range, `reorg` would work on the stack ending at the working copy,
+    # which may not be the stack that was submitted.
+    start_rev, end_rev = repo.stack_range(commits)
+    # `moz-phab --avoid-jj-vcs reorg` would fall back to `submit` in a repository,
+    # so the global option has to follow the command.
+    command = ["moz-phab", "reorg"]
+    if repo.options.avoid_jj:
+        command.append("--avoid-jj-vcs")
+    if repo.options.safe_mode:
+        command.append("--safe-mode")
+    if advice.force:
+        command.append("--force")
+    command += [start_rev, end_rev]
+    # `reorg` finds the repository like `submit` does, but has no `--path`.
+    location = f" in {repo.options.path}" if repo.options.path else ""
+    logger.warning(
+        "Run `%s`%s to update the dependencies of %s on Phabricator%s.",
+        shlex.join(command),
+        location,
+        describe_revisions(advice.revisions),
+        "" if advice.force else ", with `--force` if it says the stack isn't linear",
+    )
+    if advice.outside_range:
+        logger.warning(
+            "Review its plan before confirming, as it can abandon or unlink the "
+            "revisions outside the range. %s keeps them open, but their links can "
+            "still change.",
+            (
+                "`--no-abandon-unconnected`"
+                if advice.force
+                else "`--no-abandon` (or `--no-abandon-unconnected` with `--force`)"
+            ),
+        )
+
+
+def describe_revisions(revisions: list[Revision]) -> str:
+    """Return the revisions' monograms as a phrase, eg. `D1, D2 and D3`."""
+    monograms = [revision.monogram for revision in revisions]
+    if len(monograms) == 1:
+        return monograms[0]
+    return f"{', '.join(monograms[:-1])} and {monograms[-1]}"
+
+
 @dataclass(frozen=True)
 class CommitPlan:
     """What `submit` does with one commit, decided before anything is written."""
@@ -1497,10 +1623,49 @@ def submit_stack(
             raise Error("Unable to submit commits:\n\n%s" % e)
         logger.error("Ignoring issues found with commits:\n\n%s", e)
 
-    if not any(commit.submit for commit in commits):
-        logger.warning("No changes to submit.")
-        return []
+    stale_revisions = find_stale_dependencies(commits, remote, options)
+    reorg_advice = None
+    if stale_revisions:
+        logger.warning(
+            "The dependencies of %s on Phabricator don't match the order of the "
+            "local commits, and `submit` doesn't change them.",
+            describe_revisions(stale_revisions),
+        )
+        reorg_advice = plan_reorg_advice(commits, remote, stale_revisions)
 
+    if any(commit.submit for commit in commits):
+        submitted = submit_changes(
+            repo,
+            commits,
+            options,
+            user_data,
+            public_base_future,
+            uplift_base_ref,
+            avoid_local_changes,
+        )
+        if not submitted:
+            return []
+    else:
+        logger.warning("No changes to submit.")
+        submitted = []
+
+    if reorg_advice:
+        # Submitting amends the commits, so the range is only known now.
+        log_reorg_advice(repo, commits, reorg_advice)
+
+    return submitted
+
+
+def submit_changes(
+    repo: Repository,
+    commits: list[Commit],
+    options: SubmitOptions,
+    user_data: UserData,
+    public_base_future: concurrent.futures.Future[str | None],
+    uplift_base_ref: str | None,
+    avoid_local_changes: bool,
+) -> list[Commit]:
+    """Submit the commits once confirmed, returning them, or `[]` if cancelled."""
     # Show a warning if there are untracked files.
     if options.warn_untracked:
         untracked = repo.untracked()
@@ -1557,8 +1722,8 @@ def submit_stack(
     # downstream commits.
     prepared_diffs = _prepare_diffs(repo, commits, options)
     first_public_parent = public_base_future.result()
-    # The bottom of the stack has no public base when it is public itself. The
-    # `No changes to submit` guard above guarantees a submittable commit.
+    # The bottom of the stack has no public base when it is public itself.
+    # `submit_stack` only calls this when there is a commit to submit.
     first_submitted = next(c for c in commits if c.submit)
     if first_public_parent is None and first_submitted is not commits[0]:
         first_public_parent = find_public_base(repo, first_submitted, uplift_base_ref)

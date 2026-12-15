@@ -20,6 +20,7 @@ from mozphab.models import (
     RevisionStatus,
     Transaction,
     TransactionType,
+    merge_stack_graphs,
     revision_monogram,
 )
 from mozphab.repository import Repository, StackSelection
@@ -552,13 +553,7 @@ def reorganise_inner(repo: Repository, options: ReorgOptions):
     if not revisions:
         raise Error("Could not find revisions on Phabricator.")
 
-    # Merge all the existing stackgraphs into one. Any repeated keys
-    # will have the same values.
-    stack_graph = {
-        phid: parents
-        for revision in revisions
-        for phid, parents in revision.stack_graph.items()
-    }
+    stack_graph = merge_stack_graphs(revisions)
 
     # Fetch data about any revisions that are missing from local stack.
     revisions = conduit.get_revisions(phids=list(stack_graph.keys()))

@@ -1259,3 +1259,117 @@ def test_connected_revisions():
         "A": [],
         "B": ["A"],
     }
+
+
+def mock_reorg_stack(
+    stack_graph: dict[str, tuple[str, ...]], local: str
+) -> tuple[mock.Mock, mock.Mock]:
+    """Return a conduit and repository for reorganising a mocked stack.
+
+    The conduit has the revisions of `stack_graph`, named `PHID-<letter>`, and the
+    repository's local stack is `local`'s letters.
+    """
+    ids = {phid: index + 1 for index, phid in enumerate(sorted(stack_graph))}
+    m_conduit = mock.Mock()
+    m_conduit.get_revisions.return_value = [
+        Revision(id=id, phid=phid, stack_graph=stack_graph) for phid, id in ids.items()
+    ]
+    m_conduit.ids_to_phids.return_value = [f"PHID-{letter}" for letter in local]
+    m_repo = mock.Mock()
+    m_repo.commit_stack.return_value = [
+        Commit(rev_id=ids[f"PHID-{letter}"], name=letter) for letter in local
+    ]
+    return m_conduit, m_repo
+
+
+def test_reorg_without_force_refuses_a_non_linear_stack():
+    """`reorg` refuses a stack where a revision has two children.
+
+    It stops before changing anything and suggests `--force`, which `submit`
+    includes in its advice after inserting a revision.
+    """
+
+    class Args(argparse.Namespace):
+        yes = False
+        force = False
+        no_abandon = False
+        no_abandon_unconnected = False
+        no_hyperlinks = False
+        verbose = False
+        start_rev = "start"
+        end_rev = "."
+
+    # The stack after submitting N inserted between A and B: A has two children.
+    m_conduit, m_repo = mock_reorg_stack(
+        {"PHID-A": (), "PHID-N": ("PHID-A",), "PHID-B": ("PHID-A",)}, "ANB"
+    )
+
+    with (
+        mock.patch.object(reorganise, "conduit", m_conduit),
+        mock.patch.object(reorganise, "augment_commits_from_body"),
+        mock.patch.object(reorganise, "prompt") as m_prompt,
+        mock.patch.object(reorganise, "logger") as m_logger,
+        pytest.raises(exceptions.Error, match="D1 has multiple children"),
+    ):
+        reorganise.reorganise(m_repo, Args())
+
+    m_logger.warning.assert_any_call(Contains("try using --force"))
+    m_prompt.assert_not_called()
+    m_conduit.apply_transactions_to_revision.assert_not_called()
+
+
+def test_reorg_without_force_links_a_new_revision_below_the_stack():
+    """After submitting N below A <- B, N has no parent or child to conflict with."""
+    m_conduit, m_repo = mock_reorg_stack(
+        {"PHID-N": (), "PHID-A": (), "PHID-B": ("PHID-A",)}, "NAB"
+    )
+
+    with (
+        mock.patch.object(reorganise, "conduit", m_conduit),
+        mock.patch.object(reorganise, "augment_commits_from_body"),
+        mock.patch.object(reorganise, "show_revision_glossary"),
+    ):
+        reorganise.reorganise_inner(m_repo, reorganise.ReorgOptions(yes=True))
+
+    m_conduit.apply_transactions_to_revision.assert_called()
+
+
+@pytest.mark.parametrize("no_abandon", [False, True])
+def test_reorg_of_a_sub_range_abandons_the_rest_of_the_stack(no_abandon):
+    """`reorg` on part of a stack plans to abandon the rest of it.
+
+    `submit`'s advice warns about this when the stack goes beyond the range.
+    """
+    m_conduit, m_repo = mock_reorg_stack(
+        {
+            "PHID-A": (),
+            "PHID-B": ("PHID-A",),
+            "PHID-C": ("PHID-B",),
+            "PHID-D": ("PHID-C",),
+        },
+        "CB",
+    )
+
+    with (
+        mock.patch.object(reorganise, "conduit", m_conduit),
+        mock.patch.object(reorganise, "augment_commits_from_body"),
+        mock.patch.object(reorganise, "show_revision_glossary"),
+    ):
+        reorganise.reorganise_inner(
+            m_repo, reorganise.ReorgOptions(yes=True, no_abandon=no_abandon)
+        )
+
+    transactions = {
+        call.kwargs["rev_id"]: call.kwargs["transactions"]
+        for call in m_conduit.apply_transactions_to_revision.call_args_list
+    }
+    abandoned = {
+        phid
+        for phid, edits in transactions.items()
+        if Transaction(TransactionType.ABANDON, True) in edits
+    }
+    assert abandoned == (set() if no_abandon else {"PHID-A", "PHID-D"})
+    assert (
+        Transaction(TransactionType.CHILDREN_REMOVE, ("PHID-B",))
+        in transactions["PHID-A"]
+    ), "A is unlinked from B either way."

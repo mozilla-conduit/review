@@ -420,6 +420,9 @@ class Mercurial(Repository):
 
         self.revset = "%s::%s" % (commits[0].node, commits[-1].node)
 
+    def stack_range(self, commits: list[Commit]) -> tuple[str, str]:
+        return short_node(commits[0].node), short_node(commits[-1].node)
+
     def configure(self):
         """Sets up the right environment for hg, prior to running it.
 

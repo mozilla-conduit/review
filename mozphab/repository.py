@@ -469,6 +469,10 @@ class Repository(object):
     def refresh_commit_stack(self, commits: list[Commit]):
         """Update the stack following an altering change (eg rebase)."""
 
+    def stack_range(self, commits: list[Commit]) -> tuple[str, str]:
+        """Return the `start_rev` and `end_rev` arguments that select `commits`."""
+        raise NotImplementedError()
+
     def is_node(self, node: str) -> bool:
         """Check if node exists."""
         raise NotImplementedError()

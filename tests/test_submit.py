@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import shlex
 import threading
 import unittest
 import uuid
@@ -16,6 +17,7 @@ import pytest
 from callee import Contains
 
 from mozphab import exceptions, helpers, mozphab, repository
+from mozphab.args import parse_args
 from mozphab.bmo import BMOAPIError
 from mozphab.commands import submit
 from mozphab.commits import Commit, MergeConflictDiffs
@@ -35,7 +37,7 @@ from mozphab.models import (
 )
 from mozphab.user import UserData
 
-from .conftest import search_remote_diff, search_revision
+from .conftest import search_remote_diff, search_revision, with_stack_graph
 
 
 def reviewers_dict(reviewers=None):
@@ -2665,3 +2667,221 @@ def test_plan_revisions():
     assert all(plan.request_ai_review for plan in plans), (
         "`--ai` should request AI review of every revision."
     )
+
+
+def stack(local: str, graph: dict[str, str]) -> tuple[list[Commit], submit.RemoteState]:
+    """Return the commits of the `local` stack and a remote state with `graph`.
+
+    Each letter of `local` is a commit, from the bottom of the stack, with `N`
+    for new commits. `graph` maps each revision's letter to its parents' letters
+    in the `stackGraph` of every revision, letters missing from `local` being
+    outside the selected stack.
+    """
+    letters = sorted(set(local + "".join(graph) + "".join(graph.values())) - {"N"})
+    ids = {letter: index + 1 for index, letter in enumerate(letters)}
+    stack_graph = {
+        f"PHID-DREV-{letter}": tuple(f"PHID-DREV-{parent}" for parent in parents)
+        for letter, parents in graph.items()
+    }
+    revisions = {
+        ids[letter]: Revision(
+            id=ids[letter], phid=f"PHID-DREV-{letter}", stack_graph=stack_graph
+        )
+        for letter in letters
+    }
+    commits = [
+        commit(rev_id=None if letter == "N" else ids[letter]) for letter in local
+    ]
+    return commits, submit.RemoteState(revisions=revisions)
+
+
+@pytest.mark.parametrize(
+    "local, graph, stale",
+    [
+        ("ABC", {"A": "", "B": "A", "C": "B"}, ""),
+        ("ABN", {"A": "", "B": "A"}, ""),
+        # A new commit inserted in the stack is created on top of the previous one,
+        # but the next one still depends on its old parent.
+        ("ANB", {"A": "", "B": "A"}, "B"),
+        ("NAB", {"A": "", "B": "A"}, "A"),
+        # Reordering keeps the old dependencies.
+        ("BAC", {"A": "", "B": "A", "C": "B"}, "BAC"),
+        ("BA", {"A": "", "B": "A"}, "BA"),
+        # A depending on a selected revision other than the previous one.
+        ("ABC", {"A": "", "B": "A", "C": "AB"}, "C"),
+        # The revisions outside the selected stack aren't compared.
+        ("BC", {"A": "", "B": "A", "C": "B"}, ""),
+        ("BC", {"B": "Z", "C": "BY"}, ""),
+        # A removed revision.
+        ("AC", {"A": "", "B": "A", "C": "B"}, "C"),
+        # The remote parents of C are unknown.
+        ("ABC", {"A": "", "B": "A"}, ""),
+    ],
+)
+def test_find_stale_dependencies(local, graph, stale):
+    commits, remote = stack(local, graph)
+
+    revisions = submit.find_stale_dependencies(commits, remote, submit.SubmitOptions())
+
+    assert "".join(revision.phid[-1] for revision in revisions) == stale
+
+
+def test_find_stale_dependencies_uses_other_stack_graphs():
+    commits, remote = stack("BA", {})
+    remote = submit.RemoteState(
+        revisions={
+            1: with_stack_graph(remote.revisions[1], {"PHID-DREV-B": ["PHID-DREV-A"]}),
+            2: remote.revisions[2],
+        }
+    )
+
+    revisions = submit.find_stale_dependencies(commits, remote, submit.SubmitOptions())
+
+    assert [revision.id for revision in revisions] == [2], (
+        "B's parents come from A's `stackGraph`, and A's own parents are unknown."
+    )
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        submit.SubmitOptions(no_stack=True),
+        submit.SubmitOptions(uplift=mock.sentinel.uplift),
+    ],
+)
+def test_find_stale_dependencies_skipped(options):
+    commits, remote = stack("BA", {"A": "", "B": "A"})
+
+    assert not submit.find_stale_dependencies(commits, remote, options)
+
+
+@pytest.mark.parametrize("changed", [False, True], ids=["unchanged", "changed"])
+def test_submit_warns_about_stale_dependencies(
+    m_conduit, m_repo, m_validate, m_logger, m_config, changed
+):
+    """A reordered stack gets the `reorg` hint, whether its patches changed or not.
+
+    Once submitted, the hint names the commits as they are after being amended.
+    """
+    commits, remote = stack("BA", {"A": "", "B": "A"})
+    for index, local in enumerate(commits):
+        local.bug_id = "1"
+        local.body = f"Differential Revision: http://example.test/D{local.rev_id}"
+        local.node = f"old{index}"
+    m_repo.commit_stack.return_value = commits
+    m_conduit.preload_for_validation.return_value = (remote.revisions, {})
+    if not changed:
+        m_validate.return_value = submit.StackValidation(
+            unchanged=frozenset(local.name for local in commits)
+        )
+
+    def refresh_commit_stack(commits):
+        for index, local in enumerate(commits):
+            local.node = f"new{index}"
+
+    m_repo.refresh_commit_stack.side_effect = refresh_commit_stack
+    m_repo.options = repository.RepositoryOptions()
+    m_repo.stack_range.side_effect = lambda commits: (
+        commits[0].node,
+        commits[-1].node,
+    )
+
+    with mock.patch.object(submit, "find_unchanged_patches", return_value=frozenset()):
+        submit.submit_stack(m_repo, submit_options(), UserData())
+
+    m_logger.warning.assert_any_call(Contains("don't match"), "D2 and D1")
+    m_repo.stack_range.assert_called_once_with(commits)
+    nodes = "new0 new1" if changed else "old0 old1"
+    m_logger.warning.assert_any_call(
+        Contains("Run `%s`"),
+        f"moz-phab reorg {nodes}",
+        "",
+        "D2 and D1",
+        Contains("with `--force` if"),
+    )
+    assert not any(
+        "abandon" in call.args[0] for call in m_logger.warning.call_args_list
+    ), "Nothing is outside the submitted stack."
+    assert m_conduit.update_revision.call_count == (2 if changed else 0)
+
+
+@pytest.mark.parametrize(
+    "local, graph, force, outside_range",
+    [
+        ("BA", {"A": "", "B": "A"}, False, False),
+        # N gets A as its parent, which B still depends on.
+        ("ANB", {"A": "", "B": "A"}, True, False),
+        # N gets no parent, and nothing depends on it.
+        ("NAB", {"A": "", "B": "A"}, False, False),
+        ("CB", {"A": "", "B": "A", "C": "B"}, False, True),
+    ],
+)
+def test_plan_reorg_advice(local, graph, force, outside_range):
+    commits, remote = stack(local, graph)
+    stale = submit.find_stale_dependencies(commits, remote, submit.SubmitOptions())
+
+    advice = submit.plan_reorg_advice(commits, remote, stale)
+
+    assert (advice.force, advice.outside_range) == (force, outside_range)
+
+
+@pytest.mark.parametrize(
+    "force, flags, suffix, keep_open",
+    [
+        (
+            False,
+            [],
+            Contains("with `--force` if"),
+            "`--no-abandon` (or `--no-abandon-unconnected` with `--force`)",
+        ),
+        (True, ["--force"], "", "`--no-abandon-unconnected`"),
+    ],
+)
+def test_reorg_advice_outside_the_range(m_logger, force, flags, suffix, keep_open):
+    repo = mock.Mock(options=repository.RepositoryOptions())
+    repo.stack_range.return_value = ("aaa", "bbb")
+    commits, remote = stack("A", {"A": ""})
+    advice = submit.ReorgAdvice(
+        revisions=list(remote.revisions.values()), force=force, outside_range=True
+    )
+
+    submit.log_reorg_advice(repo, commits, advice)
+
+    command = " ".join(["moz-phab", "reorg", *flags, "aaa", "bbb"])
+    m_logger.warning.assert_any_call(Contains("Run `%s`"), command, "", "D1", suffix)
+    m_logger.warning.assert_any_call(Contains("can abandon or unlink"), keep_open)
+
+
+@pytest.mark.parametrize(
+    "options, flags, location",
+    [
+        (repository.RepositoryOptions(), [], ""),
+        (repository.RepositoryOptions(path="../repo"), [], " in ../repo"),
+        (repository.RepositoryOptions(avoid_jj=True), ["--avoid-jj-vcs"], ""),
+        (repository.RepositoryOptions(safe_mode=True), ["--safe-mode"], ""),
+    ],
+)
+@mock.patch("mozphab.args.find_repo_root")
+def test_reorg_advice_finds_the_submitted_repository(
+    m_find_repo_root, m_logger, options, flags, location
+):
+    """`reorg` has no `--path`, and would pick jj over Git without `--avoid-jj-vcs`."""
+    repo = mock.Mock(options=options)
+    repo.stack_range.return_value = ("aaa", "bbb")
+    commits, remote = stack("A", {"A": ""})
+    advice = submit.ReorgAdvice(revisions=list(remote.revisions.values()))
+
+    submit.log_reorg_advice(repo, commits, advice)
+
+    command = " ".join(["moz-phab", "reorg", *flags, "aaa", "bbb"])
+    m_logger.warning.assert_any_call(
+        Contains("Run `%s`"), command, location, "D1", mock.ANY
+    )
+
+    # Inside a repository, an unknown first argument falls back to `submit`.
+    m_find_repo_root.return_value = "/repo"
+    args = parse_args(shlex.split(command)[1:])
+    assert args.command == "reorg"
+    assert (args.start_rev, args.end_rev) == ("aaa", "bbb")
+    assert args.avoid_jj_vcs == options.avoid_jj
+    assert args.safe_mode == options.safe_mode

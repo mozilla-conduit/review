@@ -410,6 +410,11 @@ class Git(Repository):
             commit.name = short_node(commit.node)
         self.revset = (commits[0].node, commits[-1].node)
 
+    def stack_range(self, commits: list[Commit]) -> tuple[str, str]:
+        # An explicit start revision is excluded from the range, so it starts at the
+        # parent of the bottom commit.
+        return short_node(commits[0].parent), short_node(commits[-1].node)
+
     def get_base_remote_args(self) -> list[str]:
         """Return `--remotes` arguments that limit commits to official remotes."""
         remote_args = [f"--remotes={remote}" for remote in self.get_base_remotes()]

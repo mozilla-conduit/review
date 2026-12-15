@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 from types import MappingProxyType
@@ -153,6 +153,19 @@ class Revision:
             ),
             reviewer_phids=tuple(reviewer["reviewerPHID"] for reviewer in reviewers),
         )
+
+
+def merge_stack_graphs(revisions: Iterable[Revision]) -> dict[str, Sequence[str]]:
+    """Merge the revisions' `stackGraph`s into one.
+
+    Each `stackGraph` holds the revision's whole stack, so repeated revisions have
+    the same parents.
+    """
+    return {
+        phid: parents
+        for revision in revisions
+        for phid, parents in revision.stack_graph.items()
+    }
 
 
 # The Bugzilla login of the assignee of bugs that nobody is assigned to.

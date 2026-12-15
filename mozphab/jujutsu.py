@@ -472,6 +472,10 @@ class Jujutsu(Repository):
         # TODO: update `commit[n].node` to match current `commit_id`s
         pass
 
+    def stack_range(self, commits: list[Commit]) -> tuple[str, str]:
+        # The change ids are still valid after `submit` rewrites the descriptions.
+        return commits[0].name, commits[-1].name
+
     @property
     def is_cinnabar_installed(self) -> bool:
         """Check if Cinnabar extension is callable."""

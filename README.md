@@ -300,6 +300,9 @@ you need to change the parent/child relation of the revisions in Phabricator.
 `moz-phab reorg` command will compare the stack, display what will be changed
 and ask for permission before taking any action.
 
+`moz-phab submit` warns when the dependencies on Phabricator don't match the
+local order and prints the `moz-phab reorg` command to fix them.
+
 This behavior can be modified with the following options:
 
 - `--no-abandon` Avoid abandoning revisions on Phabricator when they have been
