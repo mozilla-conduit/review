@@ -40,3 +40,24 @@ def test_command_not_needing_user_data_is_not_given_it(m_parse_args):
     assert args.func.call_args_list == [mock.call(args)], (
         "A command that doesn't need user data should be called without it."
     )
+
+
+def test_should_disable_logging():
+    assert mozphab.should_disable_logging(
+        mozphab.parse_args(["patch", "1", "--raw"])
+    ), "Logging should be disabled when `patch` prints the patches."
+    assert mozphab.should_disable_logging(
+        mozphab.parse_args(["patch", "1", "--raw", "--no-commit"])
+    ), "`--raw` should print the patches even with `--no-commit`."
+    assert mozphab.should_disable_logging(
+        mozphab.parse_args(["patch", "1", "--format-patch"])
+    ), "Logging should be disabled when `patch` prints `git am`-able patches."
+    assert not mozphab.should_disable_logging(mozphab.parse_args(["patch", "1"])), (
+        "Logging should stay on when `patch` applies the patches."
+    )
+    assert mozphab.should_disable_logging(
+        mozphab.parse_args(["list", "--format", "json"])
+    ), "Logging should be disabled when `list` prints JSON."
+    assert not mozphab.should_disable_logging(mozphab.parse_args(["version"])), (
+        "Logging should stay on for other commands."
+    )

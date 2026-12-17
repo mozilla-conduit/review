@@ -22,6 +22,7 @@ from mozphab import environment
 from mozphab.profiler import profiler
 
 from .args import parse_args
+from .commands.list import OutputFormat
 from .conduit import ConduitAPIError, conduit
 from .config import config
 from .detect_repository import open_repository
@@ -73,16 +74,15 @@ def assert_api_token_is_present(repo: Repository, args: argparse.Namespace):
 
 
 def should_disable_logging(args: argparse.Namespace) -> bool:
-    # Ensure that `patch --raw ..` and `patch --format-patch ..` only output
-    # the patches
-    if args.command == "patch" and (
-        getattr(args, "raw", False) or getattr(args, "format_patch", False)
-    ):
-        return True
+    """Return `True` if logging would mix with data the command writes to stdout."""
+    # `patch --raw` and `patch --format-patch` only output the patches, which they
+    # always print (see `PatchOptions.from_args`).
+    if args.command == "patch":
+        return args.raw or args.format_patch
 
     # Ensure that `list --format json` only outputs JSON
-    if args.command == "list" and getattr(args, "format", None) == "json":
-        return True
+    if args.command == "list":
+        return OutputFormat(args.format) is OutputFormat.JSON
 
     return False
 
