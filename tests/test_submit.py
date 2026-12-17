@@ -2823,7 +2823,7 @@ def test_submit_warns_about_stale_dependencies(
 
 @mock.patch("mozphab.commands.submit.prompt", return_value="No")
 def test_cancelled_submit_skips_the_reorg_command(
-    m_prompt, m_conduit, m_repo, m_validate, m_logger, m_config
+    m_prompt, m_conduit, m_repo, m_validate, m_logger
 ):
     commits, remote = stack("BA", {"A": "", "B": "A"})
     for local in commits:
@@ -2833,7 +2833,8 @@ def test_cancelled_submit_skips_the_reorg_command(
     m_conduit.preload_for_validation.return_value = (remote.revisions, {})
 
     with mock.patch.object(submit, "find_unchanged_patches", return_value=frozenset()):
-        assert submit.submit_stack(m_repo, submit.SubmitOptions(), UserData()) == []
+        session = repo_session(m_repo, conduit=m_conduit)
+        assert submit.submit_stack(session, submit.SubmitOptions()) == []
 
     m_prompt.assert_called_once_with(Contains("Submit to"), mock.ANY)
     m_logger.warning.assert_any_call(Contains("don't match"), "D2 and D1")
