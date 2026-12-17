@@ -354,15 +354,13 @@ def make_urlopen_response(data: dict) -> mock.MagicMock:
     return response
 
 
-@mock.patch("mozphab.commands.uplift.conduit")
 @mock.patch("mozphab.commands.uplift.url_request.urlopen")
-def test_link_assessment(m_urlopen, m_conduit):
-    m_conduit.load_api_token.return_value = "test-token"
+def test_link_assessment(m_urlopen):
 
     response_data = {"revision_id": 123, "assessment_id": 5, "created": True}
     m_urlopen.return_value = make_urlopen_response(response_data)
 
-    result = link_assessment("https://lando.moz.tools", 123, 5)
+    result = link_assessment("https://lando.moz.tools", 123, 5, "test-token")
 
     m_urlopen.assert_called_once()
     request = m_urlopen.call_args[0][0]
@@ -387,15 +385,13 @@ def test_link_assessment(m_urlopen, m_conduit):
     assert result == response_data, "`link_assessment` should return the API response."
 
 
-@mock.patch("mozphab.commands.uplift.conduit")
 @mock.patch("mozphab.commands.uplift.url_request.urlopen")
-def test_link_assessment_strips_trailing_slash(m_urlopen, m_conduit):
-    m_conduit.load_api_token.return_value = "test-token"
+def test_link_assessment_strips_trailing_slash(m_urlopen):
 
     response_data = {"revision_id": 456, "assessment_id": 10, "created": True}
     m_urlopen.return_value = make_urlopen_response(response_data)
 
-    link_assessment("https://lando.moz.tools/", 456, 10)
+    link_assessment("https://lando.moz.tools/", 456, 10, "test-token")
 
     request = m_urlopen.call_args[0][0]
     assert request.full_url == "https://lando.moz.tools/api/uplift/assessments/link", (
@@ -403,11 +399,9 @@ def test_link_assessment_strips_trailing_slash(m_urlopen, m_conduit):
     )
 
 
-@mock.patch("mozphab.commands.uplift.conduit")
 @mock.patch("mozphab.commands.uplift.url_request.urlopen")
-def test_link_assessment_http_error_rfc7807(m_urlopen, m_conduit):
+def test_link_assessment_http_error_rfc7807(m_urlopen):
     """Error response with RFC 7807 Problem Details JSON."""
-    m_conduit.load_api_token.return_value = "test-token"
 
     problem_body = json.dumps(
         {
@@ -427,7 +421,7 @@ def test_link_assessment_http_error_rfc7807(m_urlopen, m_conduit):
     )
 
     with pytest.raises(Error, match="Failed to link assessment") as exc_info:
-        link_assessment("https://lando.moz.tools", 123, 5)
+        link_assessment("https://lando.moz.tools", 123, 5, "test-token")
 
     error_message = str(exc_info.value)
     assert "HTTP 400" in error_message, "Error should include the HTTP status code."
@@ -436,11 +430,9 @@ def test_link_assessment_http_error_rfc7807(m_urlopen, m_conduit):
     )
 
 
-@mock.patch("mozphab.commands.uplift.conduit")
 @mock.patch("mozphab.commands.uplift.url_request.urlopen")
-def test_link_assessment_http_error_non_json(m_urlopen, m_conduit):
+def test_link_assessment_http_error_non_json(m_urlopen):
     """Error response with a non-JSON body falls back to raw text."""
-    m_conduit.load_api_token.return_value = "test-token"
 
     m_urlopen.side_effect = HTTPError(
         url="https://lando.moz.tools/api/uplift/assessments/link",
@@ -451,7 +443,7 @@ def test_link_assessment_http_error_non_json(m_urlopen, m_conduit):
     )
 
     with pytest.raises(Error, match="Failed to link assessment") as exc_info:
-        link_assessment("https://lando.moz.tools", 123, 5)
+        link_assessment("https://lando.moz.tools", 123, 5, "test-token")
 
     error_message = str(exc_info.value)
     assert "HTTP 500" in error_message, "Error should include the HTTP status code."
@@ -472,13 +464,15 @@ def test_link_assessment_http_error_non_json(m_urlopen, m_conduit):
 def test_try_link_assessment(m_link_assessment, side_effect, expected):
     m_link_assessment.side_effect = side_effect
 
-    result = attempt_link_assessment("https://lando.moz.tools", 123, 5)
+    result = attempt_link_assessment("https://lando.moz.tools", 123, 5, "test-token")
 
     assert result is expected, (
         f"`try_link_assessment` should return `{expected}` "
         f"when `link_assessment` {'succeeds' if expected else 'raises `Error`'}."
     )
-    m_link_assessment.assert_called_once_with("https://lando.moz.tools", 123, 5)
+    m_link_assessment.assert_called_once_with(
+        "https://lando.moz.tools", 123, 5, "test-token"
+    )
 
 
 def test_uplift_options_from_args():

@@ -21,7 +21,7 @@ from mozphab.args import parse_args
 from mozphab.bmo import BMOAPIError
 from mozphab.commands import submit
 from mozphab.commits import Commit, MergeConflictDiffs
-from mozphab.conduit import ConduitAPIError
+from mozphab.conduit import ConduitAPI, ConduitAPIError, conduit
 from mozphab.config import Config
 from mozphab.diff import Diff
 from mozphab.exceptions import CommandError
@@ -37,7 +37,12 @@ from mozphab.models import (
 )
 from mozphab.user import UserData
 
-from .conftest import search_remote_diff, search_revision, with_stack_graph
+from .conftest import (
+    repo_session,
+    search_remote_diff,
+    search_revision,
+    with_stack_graph,
+)
 
 
 def reviewers_dict(reviewers=None):
@@ -85,8 +90,8 @@ def validate(
     commits: list[Commit], options: submit.SubmitOptions
 ) -> submit.StackValidation:
     """Validate `commits`, loading their remote state as `submit_stack` does."""
-    remote = submit.load_remote_state(commits, options)
-    return submit.validate_commit_stack(commits, options, remote)
+    remote = submit.load_remote_state(conduit, commits, options)
+    return submit.validate_commit_stack(conduit, commits, options, remote)
 
 
 # noinspection PyPep8Naming,PyBroadException
@@ -607,8 +612,6 @@ class Commits(unittest.TestCase):
         assert replace("r?one,two", reviewers_dict([["one"], []])) == "r?one"
 
     def test_show_commit_stack(self):
-        submit.conduit.set_repo(repository.Repository("", "", "http://phab"))
-
         with self.assertLogs() as logging_watcher:
             submit.log_commit_stack_with_messages([commit(node="aaa000", title="A")])
         assert logging_watcher.output == [Contains("(New) aaa000 A")]
@@ -632,7 +635,9 @@ class Commits(unittest.TestCase):
         ]
 
         with self.assertLogs() as logging_watcher:
-            submit.show_commit_stack([commit(rev_id=123, node="aaa000", title="A")])
+            submit.show_commit_stack(
+                [commit(rev_id=123, node="aaa000", title="A")], "http://phab"
+            )
         assert logging_watcher.output == [
             Contains("(D123) aaa000 A"),
             Contains("-> http://phab/D123"),
@@ -641,7 +646,8 @@ class Commits(unittest.TestCase):
         # Only show commits that were submitted.
         with self.assertLogs() as logging_watcher:
             submit.show_commit_stack(
-                [commit(rev_id=1, submit=False), commit(rev_id=2), commit(rev_id=3)]
+                [commit(rev_id=1, submit=False), commit(rev_id=2), commit(rev_id=3)],
+                "http://phab",
             )
         assert logging_watcher.output == [
             Contains("(D3)"),
@@ -652,7 +658,7 @@ class Commits(unittest.TestCase):
 
     @mock.patch("mozphab.conduit.ConduitAPI.get_pending_reviews")
     def test_show_review_queue_reminder(self, m_get_pending_reviews):
-        submit.conduit.set_repo(repository.Repository("", "", "http://phab"))
+        repo = repository.Repository("", "", "http://phab")
         m_get_pending_reviews.return_value = (3, False)
 
         def reminder_text(
@@ -673,9 +679,9 @@ class Commits(unittest.TestCase):
                 mock.patch.object(submit, "logger") as m_logger,
                 mock.patch.object(user_data, "save_user_info"),
             ):
+                session = repo_session(repo, user_data=user_data)
                 submit.show_review_queue_reminder(
-                    user_data,
-                    submit.start_review_queue_check(commits, options, user_data),
+                    session, submit.start_review_queue_check(session, commits, options)
                 )
 
             if not m_logger.warning.called:
@@ -742,7 +748,7 @@ class Commits(unittest.TestCase):
     @mock.patch("mozphab.commands.submit.time.time")
     @mock.patch("mozphab.conduit.ConduitAPI.get_pending_reviews")
     def test_review_queue_reminder_frequency(self, m_get_pending_reviews, m_time):
-        submit.conduit.set_repo(repository.Repository("", "", "http://phab"))
+        repo = repository.Repository("", "", "http://phab")
         m_get_pending_reviews.return_value = (3, False)
         commits = [commit(rev_id=1)]
         now = 1000000
@@ -755,9 +761,9 @@ class Commits(unittest.TestCase):
         options = submit.SubmitOptions(review_queue_reminder_frequency=frequency)
 
         def remind():
+            session = repo_session(repo, user_data=user_data)
             submit.show_review_queue_reminder(
-                user_data,
-                submit.start_review_queue_check(commits, options, user_data),
+                session, submit.start_review_queue_check(session, commits, options)
             )
 
         with (
@@ -1127,8 +1133,8 @@ class Commits(unittest.TestCase):
             return raw_diffs[args["diffID"]]
 
         def find_unchanged_patches(commits):
-            remote = submit.load_remote_state(commits, submit.SubmitOptions())
-            return submit.find_unchanged_patches(repo, commits, remote)
+            remote = submit.load_remote_state(conduit, commits, submit.SubmitOptions())
+            return submit.find_unchanged_patches(conduit, repo, commits, remote)
 
         repo = mock.Mock()
         repo.get_patches.return_value = {
@@ -1148,9 +1154,10 @@ class Commits(unittest.TestCase):
         # The revisions with an unchanged patch and message aren't submitted.
         options = submit.SubmitOptions()
         validation = submit.validate_commit_stack(
+            conduit,
             commits,
             options,
-            submit.load_remote_state(commits, options),
+            submit.load_remote_state(conduit, commits, options),
             unchanged_patches=unchanged,
         )
         assert validation.unchanged == frozenset([commits[2].name])
@@ -1162,9 +1169,10 @@ class Commits(unittest.TestCase):
         commits = [_commit(3)]
         options = submit.SubmitOptions(force=True)
         validation = submit.validate_commit_stack(
+            conduit,
             commits,
             options,
-            submit.load_remote_state(commits, options),
+            submit.load_remote_state(conduit, commits, options),
             unchanged_patches=unchanged,
         )
         assert validation.unchanged == frozenset()
@@ -1444,38 +1452,34 @@ class TestUpdateCommitSummary(unittest.TestCase):
 
 @pytest.fixture
 def m_conduit():
-    with mock.patch("mozphab.commands.submit.conduit") as m:
-        m.check.return_value = True
-        m.check_for_invalid_reviewers.return_value = []
-        m.get_revisions.return_value = []
-        m.preload_for_validation.return_value = ({}, {})
-        m.upload_files_from_diff.return_value = None
-        m.submit_diff.return_value = {"phid": "PHID-DIFF-1", "diffid": "1"}
-        m.create_revision.return_value = {
-            "object": {"id": "123", "phid": "PHID-DREV-123"}
-        }
-        m.update_revision.return_value = {
-            "object": {"id": "456", "phid": "PHID-DREV-456"}
-        }
-        m.set_diff_property.return_value = None
-        m.request_ai_review.return_value = {}
-        m.get_pending_reviews.return_value = (0, False)
+    m = mock.MagicMock(spec=ConduitAPI)
+    m.check.return_value = True
+    m.check_for_invalid_reviewers.return_value = []
+    m.get_revisions.return_value = []
+    m.preload_for_validation.return_value = ({}, {})
+    m.upload_files_from_diff.return_value = None
+    m.submit_diff.return_value = {"phid": "PHID-DIFF-1", "diffid": "1"}
+    m.create_revision.return_value = {"object": {"id": "123", "phid": "PHID-DREV-123"}}
+    m.update_revision.return_value = {"object": {"id": "456", "phid": "PHID-DREV-456"}}
+    m.set_diff_property.return_value = None
+    m.request_ai_review.return_value = {}
+    m.get_pending_reviews.return_value = (0, False)
 
-        # Drive the parallel wrapper through the per-rev mock so tests can
-        # keep asserting against ``request_ai_review`` directly while
-        # exercising the public ``request_ai_reviews`` API used by submit.
-        def fake_request_ai_reviews(rev_ids):
-            results = {}
-            for rev_id in rev_ids:
-                try:
-                    m.request_ai_review(rev_id)
-                    results[rev_id] = None
-                except ConduitAPIError as exc:
-                    results[rev_id] = exc
-            return results
+    # Drive the parallel wrapper through the per-rev mock so tests can
+    # keep asserting against ``request_ai_review`` directly while
+    # exercising the public ``request_ai_reviews`` API used by submit.
+    def fake_request_ai_reviews(rev_ids):
+        results = {}
+        for rev_id in rev_ids:
+            try:
+                m.request_ai_review(rev_id)
+                results[rev_id] = None
+            except ConduitAPIError as exc:
+                results[rev_id] = exc
+        return results
 
-        m.request_ai_reviews.side_effect = fake_request_ai_reviews
-        yield m
+    m.request_ai_reviews.side_effect = fake_request_ai_reviews
+    return m
 
 
 @pytest.fixture
@@ -1543,10 +1547,9 @@ def test_find_unchanged_patches_reads_patches_during_download():
 
     repo = mock.Mock()
     repo.get_patches.side_effect = get_patches
-    with mock.patch(
-        "mozphab.commands.submit.conduit.get_raw_diffs", side_effect=get_raw_diffs
-    ):
-        unchanged = submit.find_unchanged_patches(repo, [local], remote)
+    conduit = mock.Mock()
+    conduit.get_raw_diffs.side_effect = get_raw_diffs
+    unchanged = submit.find_unchanged_patches(conduit, repo, [local], remote)
 
     assert unchanged == frozenset([local.node]), (
         "The commit with the same patch should be found unchanged."
@@ -1565,7 +1568,7 @@ def test_ai_review_requested_for_each_commit(
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=True)
 
-    submit.submit_stack(m_repo, options, UserData())
+    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), options)
 
     assert m_conduit.request_ai_review.call_count == 2
 
@@ -1589,7 +1592,7 @@ def test_update_revision_error_names_revision(
     m_conduit.update_revision.side_effect = ConduitAPIError(validation_error)
 
     with pytest.raises(exceptions.Error) as e:
-        submit.submit_stack(m_repo, submit_options(), UserData())
+        submit.submit_stack(repo_session(m_repo, conduit=m_conduit), submit_options())
 
     assert str(e.value) == f"D314841: Phabricator Error: {validation_error}"
 
@@ -1604,15 +1607,15 @@ def test_public_base_found_while_loading_revisions(
         looking.set()
         return "public-base"
 
-    def load_revisions(commits, options):
+    def load_revisions(conduit, commits, options):
         assert looking.wait(10), "The public base should be looked up meanwhile."
-        return load_remote_state(commits, options)
+        return load_remote_state(conduit, commits, options)
 
     m_repo.get_public_base_node.side_effect = get_public_base_node
     m_repo.commit_stack.return_value = [commit(bug_id="1")]
 
     with mock.patch.object(submit, "load_remote_state", side_effect=load_revisions):
-        submit.submit_stack(m_repo, submit_options(), UserData())
+        submit.submit_stack(repo_session(m_repo, conduit=m_conduit), submit_options())
 
     _, _, _, first_public_parent = m_conduit.set_diff_property.call_args[0]
     assert first_public_parent == "public-base"
@@ -1628,7 +1631,7 @@ def test_public_base_of_first_submitted_commit(
         None if node == commits[0].node else "public-base"
     )
 
-    submit.submit_stack(m_repo, submit_options(), UserData())
+    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), submit_options())
 
     _, _, _, first_public_parent = m_conduit.set_diff_property.call_args[0]
     assert first_public_parent == "public-base"
@@ -1655,7 +1658,9 @@ def test_review_queue_checked_while_amending(
     # A commit without reviewers would be Work In Progress, and get no reminder.
     options = submit_options(review_queue_reminder_frequency=3600, no_wip=True)
     with mock.patch.object(user_data, "save_user_info") as m_save:
-        submit.submit_stack(m_repo, options, user_data)
+        submit.submit_stack(
+            repo_session(m_repo, user_data=user_data, conduit=m_conduit), options
+        )
 
     m_repo.amend_commits.assert_called_once()
     m_save.assert_called_once()
@@ -1667,7 +1672,7 @@ def test_deferred_amends(m_conduit, m_repo, m_validate, m_logger, m_config):
     commits = [commit(bug_id="1", title="A"), commit(bug_id="1", title="B")]
     m_repo.commit_stack.return_value = commits
 
-    submit.submit_stack(m_repo, submit_options(), UserData())
+    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), submit_options())
 
     m_repo.amend_commit.assert_not_called()
     m_repo.amend_commits.assert_called_once_with(commits, commits)
@@ -1686,7 +1691,7 @@ def test_deferred_amends_after_failure(
     ]
 
     with pytest.raises(exceptions.Error, match="failed"):
-        submit.submit_stack(m_repo, submit_options(), UserData())
+        submit.submit_stack(repo_session(m_repo, conduit=m_conduit), submit_options())
 
     m_repo.amend_commits.assert_called_once_with(commits[:1], commits)
 
@@ -1707,7 +1712,7 @@ def test_deferred_amends_after_interrupt(
     ]
 
     with pytest.raises(failure):
-        submit.submit_stack(m_repo, submit_options(), UserData())
+        submit.submit_stack(repo_session(m_repo, conduit=m_conduit), submit_options())
 
     assert m_repo.amend_commits.called == amended
 
@@ -1719,7 +1724,7 @@ def test_deferred_amends_failing(m_conduit, m_repo, m_validate, m_logger, m_conf
     m_repo.commit_stack.return_value = [commit(bug_id="1", title="A")]
 
     with pytest.raises(CommandError, match="amend failed"):
-        submit.submit_stack(m_repo, submit_options(), UserData())
+        submit.submit_stack(repo_session(m_repo, conduit=m_conduit), submit_options())
 
     assert m_logger.error.call_args.args[-1].endswith(
         "Differential Revision: http://example.test/D123"
@@ -1742,7 +1747,7 @@ def test_deferred_amends_failing_after_failure(
     ]
 
     with pytest.raises(exceptions.Error, match="create failed"):
-        submit.submit_stack(m_repo, submit_options(), UserData())
+        submit.submit_stack(repo_session(m_repo, conduit=m_conduit), submit_options())
 
 
 @pytest.mark.parametrize(
@@ -1765,7 +1770,7 @@ def test_ai_review_not_called_without_flag(
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=False)
 
-    submit.submit_stack(m_repo, options, UserData())
+    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), options)
 
     m_conduit.request_ai_review.assert_not_called()
 
@@ -1778,7 +1783,7 @@ def test_ai_review_failure_does_not_abort_submission(
     m_conduit.request_ai_review.side_effect = ConduitAPIError("AI service unavailable")
     options = submit_options(ai=True)
 
-    result = submit.submit_stack(m_repo, options, UserData())
+    result = submit.submit_stack(repo_session(m_repo, conduit=m_conduit), options)
 
     assert result is not None
     m_logger.error.assert_any_call(
@@ -1802,7 +1807,7 @@ def test_uplift_first_public_parent_uses_train_head(
         uplift=submit.UpliftSettings(repository=BETA, train="beta", no_rebase=False)
     )
 
-    submit.submit_stack(m_repo, options, UserData())
+    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), options)
 
     m_repo.get_public_base_node.assert_not_called()
     _, _, _, first_public_parent = m_conduit.set_diff_property.call_args[0]
@@ -1831,7 +1836,7 @@ def test_uplift_no_rebase_off_train_uses_public_base(
         uplift=submit.UpliftSettings(repository=BETA, train="beta", no_rebase=True)
     )
 
-    submit.submit_stack(m_repo, options, UserData())
+    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), options)
 
     m_repo.uplift_commits.assert_not_called()
     _, _, _, first_public_parent = m_conduit.set_diff_property.call_args[0]
@@ -1853,7 +1858,7 @@ def test_uplift_no_rebase_on_train_uses_train_head(
         uplift=submit.UpliftSettings(repository=BETA, train="beta", no_rebase=True)
     )
 
-    submit.submit_stack(m_repo, options, UserData())
+    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), options)
 
     m_repo.uplift_commits.assert_not_called()
     m_repo.get_public_base_node.assert_not_called()
@@ -1869,7 +1874,7 @@ def test_ai_review_skipped_for_non_submitted_commits(
     m_repo.commit_stack.return_value = [skipped, submitted]
     options = submit_options(ai=True)
 
-    submit.submit_stack(m_repo, options, UserData())
+    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), options)
 
     assert m_conduit.request_ai_review.call_count == 1
 
@@ -1881,7 +1886,7 @@ def test_ai_review_triggered_by_config(
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=False, ai_review=True)
 
-    submit.submit_stack(m_repo, options, UserData())
+    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), options)
 
     assert m_conduit.request_ai_review.call_count == 1
 
@@ -1891,7 +1896,7 @@ def test_ai_review_config_hint_shown(m_conduit, m_repo, m_validate, m_logger, m_
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=True, ai_review=False)
 
-    submit.submit_stack(m_repo, options, UserData())
+    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), options)
 
     m_logger.info.assert_any_call(
         "Tip: to always request AI review on new revisions, set "
@@ -1914,7 +1919,7 @@ def test_ai_review_skipped_for_updates_with_config(
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=False, ai_review=True)
 
-    submit.submit_stack(m_repo, options, UserData())
+    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), options)
 
     m_conduit.request_ai_review.assert_not_called()
 
@@ -1933,7 +1938,7 @@ def test_ai_review_requested_for_updates_with_flag(
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=True)
 
-    submit.submit_stack(m_repo, options, UserData())
+    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), options)
 
     assert m_conduit.request_ai_review.call_count == 1
 
@@ -1945,7 +1950,7 @@ def test_ai_review_config_hint_not_shown_when_config_set(
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=True, ai_review=True)
 
-    submit.submit_stack(m_repo, options, UserData())
+    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), options)
 
     for call in m_logger.info.call_args_list:
         assert "Tip:" not in str(call)
@@ -1972,7 +1977,7 @@ def test_no_stack_linking(
     m_repo.commit_stack.return_value = commits
     options = submit_options(no_stack=no_stack)
 
-    submit.submit_stack(m_repo, options, UserData())
+    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), options)
 
     assert m_conduit.create_revision.call_count == 2
     first_call, second_call = m_conduit.create_revision.call_args_list
@@ -2100,7 +2105,7 @@ def test_validate_commit_stack_warns_on_others_diff(
         m_repo.check_node.side_effect = exceptions.NotFoundError()
     local_commit = commit(bug_id="1", node=node, title="A", rev_id=1)
 
-    with mock.patch.object(submit.conduit, "_repo", m_repo):
+    with mock.patch.object(conduit, "_repo", m_repo):
         validation = validate([local_commit], submit.SubmitOptions())
 
     assert (
@@ -2173,7 +2178,7 @@ def test_force_vcs_skips_the_vcs_check(
     m_repo.commit_stack.return_value = [commit(bug_id="1")]
     options = submit_options(force_vcs=force_vcs)
 
-    submit.submit_stack(m_repo, options, UserData())
+    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), options)
 
     assert m_repo.check_vcs.called != force_vcs, (
         "The VCS should be checked unless `--force-vcs` is given."
@@ -2284,7 +2289,10 @@ def test_merge_conflict_new_revision(
     commits = [commit(bug_id="1", node="abc" + "0" * 37)]
     m_repo.commit_stack.return_value = commits
 
-    submit.submit_stack(m_repo, merge_conflict_options(merge_conflict), UserData())
+    submit.submit_stack(
+        repo_session(m_repo, conduit=m_conflict_conduit),
+        merge_conflict_options(merge_conflict),
+    )
 
     assert revision_calls(m_conflict_conduit) == [
         "create_raw_diff",
@@ -2332,7 +2340,10 @@ def test_merge_conflict_only_for_matching_commit(
     ]
     m_repo.commit_stack.return_value = commits
 
-    submit.submit_stack(m_repo, merge_conflict_options(merge_conflict), UserData())
+    submit.submit_stack(
+        repo_session(m_repo, conduit=m_conflict_conduit),
+        merge_conflict_options(merge_conflict),
+    )
 
     assert revision_calls(m_conflict_conduit) == [
         "create_raw_diff",
@@ -2368,7 +2379,10 @@ def test_merge_conflict_skipped_on_update(
     ]
     m_repo.commit_stack.return_value = commits
 
-    submit.submit_stack(m_repo, merge_conflict_options(merge_conflict), UserData())
+    submit.submit_stack(
+        repo_session(m_repo, conduit=m_conflict_conduit),
+        merge_conflict_options(merge_conflict),
+    )
 
     m_conflict_conduit.create_raw_diff.assert_not_called()
     assert (
@@ -2413,7 +2427,7 @@ def test_merge_conflict_commit_must_match_one_commit(
     )
 
     with pytest.raises(exceptions.Error, match=message):
-        submit.submit_stack(m_repo, options, UserData())
+        submit.submit_stack(repo_session(m_repo, conduit=m_conflict_conduit), options)
 
     assert revision_calls(m_conflict_conduit) == [], (
         "Nothing should be submitted when the merge conflict commit doesn't match."
@@ -2437,9 +2451,7 @@ def bug(bug_id="2", assigned_to="nobody@mozilla.org", keywords=(), mentors=()):
 
 @mock.patch("mozphab.commands.submit.bmo")
 def test_find_unassigned_bugs(m_bmo):
-    repo = repository.Repository("", "", "http://phab")
-    repo.bmo_url = "https://bmo.test"
-    submit.conduit.set_repo(repo)
+    bmo_url = "https://bmo.test"
     m_bmo.whoami.return_value = {"name": "Me@example.com"}
     mine = bug("1", assigned_to="me@example.com")
     unassigned = bug("2")
@@ -2450,7 +2462,7 @@ def test_find_unassigned_bugs(m_bmo):
     m_bmo.bugs.return_value = [taken_gfb, taken, unassigned_gfb, unassigned, mine]
 
     commits = [commit(bug_id=bug_id) for bug_id in ("1", "2", "5", "3", "6", "4", "2")]
-    assert submit.find_unassigned_bugs(commits, contributor()) == [
+    assert submit.find_unassigned_bugs(commits, contributor(), bmo_url) == [
         unassigned,
         taken,
         taken_gfb,
@@ -2465,7 +2477,7 @@ def test_find_unassigned_bugs(m_bmo):
 
     m_bmo.reset_mock()
     for user_data in (contributor(True), contributor(None)):
-        assert not submit.find_unassigned_bugs(commits, user_data)
+        assert not submit.find_unassigned_bugs(commits, user_data, bmo_url)
     m_bmo.whoami.assert_not_called()
 
     assert not submit.find_unassigned_bugs(
@@ -2475,21 +2487,22 @@ def test_find_unassigned_bugs(m_bmo):
             commit(bug_id=None),
         ],
         contributor(),
+        bmo_url,
     ), "Only new revisions with a bug should be checked."
     m_bmo.whoami.assert_not_called()
 
-    repo.bmo_url = None
-    assert not submit.find_unassigned_bugs(commits, contributor())
-    repo.bmo_url = "https://bmo.test"
+    assert not submit.find_unassigned_bugs(commits, contributor(), None), (
+        "The check should be skipped without a Bugzilla URL."
+    )
 
     m_bmo.bugs.side_effect = BMOAPIError("nope")
-    assert not submit.find_unassigned_bugs(commits, contributor()), (
+    assert not submit.find_unassigned_bugs(commits, contributor(), bmo_url), (
         "The check should be skipped if the bugs can't be looked up."
     )
 
     m_bmo.bugs.side_effect = None
     m_bmo.whoami.side_effect = BMOAPIError("nope")
-    assert not submit.find_unassigned_bugs(commits, contributor())
+    assert not submit.find_unassigned_bugs(commits, contributor(), bmo_url)
 
 
 UNASSIGNED_GNB = bug("2", keywords=["good-next-bug"])
@@ -2518,7 +2531,12 @@ def test_confirm_unassigned_bugs(
     m_prompt.return_value = answer
 
     with mock.patch.object(submit, "logger") as m_logger:
-        assert submit.confirm_unassigned_bugs([], options, contributor()) is expected
+        assert (
+            submit.confirm_unassigned_bugs(
+                repo_session(mock.MagicMock(), user_data=contributor()), [], options
+            )
+            is expected
+        )
 
     assert m_logger.warning.called == bool(unassigned)
     assert m_prompt.called == (bool(unassigned) and options.can_prompt)
@@ -2530,7 +2548,9 @@ def unassigned_bugs_warning(unassigned: list[Bug]) -> str:
         mock.patch.object(submit, "logger") as m_logger,
     ):
         submit.confirm_unassigned_bugs(
-            [], submit.SubmitOptions(yes=True), contributor()
+            repo_session(mock.MagicMock(), user_data=contributor()),
+            [],
+            submit.SubmitOptions(yes=True),
         )
     args = m_logger.warning.call_args.args
     # Join the wrapped lines back up to check the sentences.
@@ -2617,7 +2637,7 @@ def test_submit_applies_the_validation(
         revision_phids={"unchanged": "PHID-DREV-1", "changed": "PHID-DREV-2"},
     )
 
-    submit.submit_stack(m_repo, submit_options(), UserData())
+    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), submit_options())
 
     assert not unchanged.submit, "An unchanged commit should not be submitted."
     assert unchanged.rev_phid == "PHID-DREV-1", "Its revision should be linked."
@@ -2793,7 +2813,7 @@ def test_submit_warns_about_stale_dependencies(
     )
 
     with mock.patch.object(submit, "find_unchanged_patches", return_value=frozenset()):
-        submit.submit_stack(m_repo, submit_options(), UserData())
+        submit.submit_stack(repo_session(m_repo, conduit=m_conduit), submit_options())
 
     m_repo.stack_range.assert_called_once_with(commits)
     nodes = "new0 new1" if changed else "old0 old1"

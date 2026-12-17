@@ -22,7 +22,7 @@ from mozphab import environment
 from mozphab.bmo import BMOAPIError, bmo
 from mozphab.checks import DIFF_CHECKS, OVERRIDE_HINTS, failed_checks
 from mozphab.commits import AiReviewState, Commit, MergeConflictDiffs
-from mozphab.conduit import ConduitAPIError, conduit, normalise_reviewer
+from mozphab.conduit import ConduitAPI, ConduitAPIError, normalise_reviewer
 from mozphab.config import Config, config
 from mozphab.diff import Diff
 from mozphab.exceptions import (
@@ -269,7 +269,7 @@ def log_commit_stack_with_messages(
             )
 
 
-def show_commit_stack(commits: list[Commit]):
+def show_commit_stack(commits: list[Commit], phab_url: str):
     """Show the commits that were submitted and their URLs."""
     submitted_commits = []
     urls = {}
@@ -278,7 +278,7 @@ def show_commit_stack(commits: list[Commit]):
         if not commit.rev_id or not commit.submit:
             continue
         submitted_commits.append(commit)
-        urls[commit.name] = [f"{conduit.repo.phab_url}/D{commit.rev_id}"]
+        urls[commit.name] = [f"{phab_url}/D{commit.rev_id}"]
         if commit.ai_review_state != AiReviewState.NOT_REQUESTED:
             urls[commit.name][0] += f" (AI review {commit.ai_review_state.value})"
 
@@ -286,7 +286,7 @@ def show_commit_stack(commits: list[Commit]):
 
 
 def start_review_queue_check(
-    commits: list[Commit], options: SubmitOptions, user_data: UserData
+    session: RepoSession, commits: list[Commit], options: SubmitOptions
 ) -> concurrent.futures.Future | None:
     """Start counting the reviews waiting on the user, if a reminder is due.
 
@@ -303,6 +303,9 @@ def start_review_queue_check(
     frequency = options.review_queue_reminder_frequency
     if frequency <= 0:
         return None
+
+    conduit = session.conduit
+    user_data = session.user_data
 
     if not any(commit.submit and not commit.wip for commit in commits):
         return None
@@ -332,7 +335,7 @@ def start_review_queue_check(
 
 
 def show_review_queue_reminder(
-    user_data: UserData, pending_reviews: concurrent.futures.Future | None
+    session: RepoSession, pending_reviews: concurrent.futures.Future | None
 ):
     """Remind the user of the reviews waiting on them.
 
@@ -353,7 +356,7 @@ def show_review_queue_reminder(
 
     # Save it here so that we don't recheck over-and-over for people that have
     # no outstanding reviews.
-    user_data.save_user_info(review_queue_last_reminder=now)
+    session.user_data.save_user_info(review_queue_last_reminder=now)
 
     if not count:
         return
@@ -368,7 +371,7 @@ def show_review_queue_reminder(
         "(set submit.review_queue_reminder_frequency to 0 in %s to hide this)",
         pending,
         plural,
-        conduit.repo.phab_url,
+        session.repo.phab_url,
         config.filename,
     )
 
@@ -379,14 +382,16 @@ CONTRIBUTING_URL = (
 )
 
 
-def find_unassigned_bugs(commits: list[Commit], user_data: UserData) -> list[Bug]:
+def find_unassigned_bugs(
+    commits: list[Commit], user_data: UserData, bmo_url: str | None
+) -> list[Bug]:
     """Return the bugs of new revisions that a contributor isn't assigned to.
 
     Staff, and users whose status is unknown, are never checked.  Bugs that
     can't be looked up, and good first bugs that nobody is assigned to, are
     skipped rather than warned about.
     """
-    if user_data.is_employee is not False or not conduit.repo.bmo_url:
+    if user_data.is_employee is not False or not bmo_url:
         return []
 
     bug_ids = list(
@@ -441,14 +446,16 @@ def describe_unassigned_bug(bug: Bug) -> str:
 
 
 def confirm_unassigned_bugs(
-    commits: list[Commit], options: SubmitOptions, user_data: UserData
+    session: RepoSession, commits: list[Commit], options: SubmitOptions
 ) -> bool:
     """Warn contributors submitting for bugs they aren't assigned to.
 
     Return `False` if the user chose not to submit.
     """
     with wait_message("Checking bug assignees..."):
-        unassigned = find_unassigned_bugs(commits, user_data)
+        unassigned = find_unassigned_bugs(
+            commits, session.user_data, session.repo.bmo_url
+        )
     if not unassigned:
         return True
 
@@ -498,7 +505,9 @@ class RemoteState:
         return bool(revision and revision.reviewer_phids)
 
 
-def load_remote_state(commits: list[Commit], options: SubmitOptions) -> RemoteState:
+def load_remote_state(
+    conduit: ConduitAPI, commits: list[Commit], options: SubmitOptions
+) -> RemoteState:
     """Fetch the commits' revisions and diffs, and their reviewers into the cache.
 
     The reviewers are looked up before the options replace them, so the names from
@@ -546,6 +555,7 @@ def sha1_changed(commit: Commit, diff: RemoteDiff) -> bool:
 
 
 def find_unchanged_patches(
+    conduit: ConduitAPI,
     repo: Repository,
     commits: list[Commit],
     remote: RemoteState,
@@ -604,6 +614,7 @@ class StackValidation:
 
 
 def validate_commit_stack(
+    conduit: ConduitAPI,
     commits: list[Commit],
     options: SubmitOptions,
     remote: RemoteState,
@@ -714,7 +725,7 @@ def validate_commit_stack(
                 and latest_diff.author_phid != whoami["phid"]
                 and not (
                     latest_diff.commits
-                    and is_local_node(latest_diff.commits[0].identifier)
+                    and is_local_node(conduit, latest_diff.commits[0].identifier)
                 )
             ):
                 warnings.setdefault(commit.name, []).append(
@@ -790,7 +801,7 @@ def validate_commit_stack(
     )
 
 
-def is_local_node(node: str) -> bool:
+def is_local_node(conduit: ConduitAPI, node: str) -> bool:
     """Return `True` if `node` is in the local repository.
 
     `node` may be a Mercurial SHA1, which is mapped to Git with cinnabar.
@@ -1177,7 +1188,9 @@ def local_uplift_if_possible(
     return False, unified_head
 
 
-def upload_merge_conflict(commits: list[Commit], options: SubmitOptions):
+def upload_merge_conflict(
+    conduit: ConduitAPI, commits: list[Commit], options: SubmitOptions
+):
     """Upload the merge conflict `uplift` was given, if any, to its commit's revision.
 
     Phabricator orders a revision's diffs by ID, so this must run before
@@ -1189,7 +1202,7 @@ def upload_merge_conflict(commits: list[Commit], options: SubmitOptions):
     merge_conflict = options.uplift.merge_conflict
     commit = find_merge_conflict_commit(commits, merge_conflict.commit)
     commit.merge_conflict = create_merge_conflict_diff(
-        commit, merge_conflict, options.uplift.repository
+        conduit, commit, merge_conflict, options.uplift.repository
     )
 
 
@@ -1212,7 +1225,10 @@ def find_merge_conflict_commit(commits: list[Commit], sha: str) -> Commit:
 
 
 def create_merge_conflict_diff(
-    commit: Commit, merge_conflict: MergeConflict, repository: PhabricatorRepository
+    conduit: ConduitAPI,
+    commit: Commit,
+    merge_conflict: MergeConflict,
+    repository: PhabricatorRepository,
 ) -> MergeConflictDiffs | None:
     """Create the diff showing `commit`'s merge conflict in the train's `repository`.
 
@@ -1239,7 +1255,7 @@ def create_merge_conflict_diff(
 
 
 def create_new_revision(
-    commit: Commit, diff: Diff, parent_rev_phid: str | None
+    conduit: ConduitAPI, commit: Commit, diff: Diff, parent_rev_phid: str | None
 ) -> dict:
     """Create the revision for `commit`, showing its merge conflict first if it has one.
 
@@ -1306,6 +1322,7 @@ def find_public_base(
 
 
 def _prepare_diffs(
+    conduit: ConduitAPI,
     repo: Repository,
     commits: list[Commit],
     options: SubmitOptions,
@@ -1429,6 +1446,7 @@ def deferred_amends(repo: Repository, commits: list[Commit]) -> Generator[list[C
 
 
 def submit_revision(
+    conduit: ConduitAPI,
     repo: Repository,
     commits: list[Commit],
     plan: CommitPlan,
@@ -1469,6 +1487,7 @@ def submit_revision(
                 raise Error(f"D{commit.rev_id}: {e}") from e
     else:
         rev = create_new_revision(
+            conduit,
             commit,
             diff,
             parent_rev_phid=(
@@ -1509,9 +1528,9 @@ def submit_revision(
             conduit.set_diff_property(diff.id, commit, message, first_public_parent)
 
 
-def submit_stack(
-    repo: Repository, options: SubmitOptions, user_data: UserData
-) -> list[Commit]:
+def submit_stack(session: RepoSession, options: SubmitOptions) -> list[Commit]:
+    repo = session.repo
+    conduit = session.conduit
     telemetry().submission.preparation_time.start()
     with wait_message("Checking connection to Phabricator."):
         # Check if raw Conduit API can be used
@@ -1563,7 +1582,7 @@ def submit_stack(
         public_base_future = executor.submit(
             find_public_base, repo, commits[0], uplift_base_ref
         )
-        remote = load_remote_state(commits, options)
+        remote = load_remote_state(conduit, commits, options)
 
     with wait_message("Loading commits.."):
         update_commits_from_options(commits, options, remote)
@@ -1590,10 +1609,10 @@ def submit_stack(
         unchanged_patches = (
             frozenset()
             if options.force
-            else find_unchanged_patches(repo, commits, remote)
+            else find_unchanged_patches(conduit, repo, commits, remote)
         )
         validation = validate_commit_stack(
-            commits, options, remote, unchanged_patches=unchanged_patches
+            conduit, commits, options, remote, unchanged_patches=unchanged_patches
         )
     if validation.errors:
         log_commit_stack_with_messages(
@@ -1624,10 +1643,9 @@ def submit_stack(
 
     if any(commit.submit for commit in commits):
         submitted = submit_changes(
-            repo,
+            session,
             commits,
             options,
-            user_data,
             public_base_future,
             uplift_base_ref,
             avoid_local_changes,
@@ -1646,15 +1664,16 @@ def submit_stack(
 
 
 def submit_changes(
-    repo: Repository,
+    session: RepoSession,
     commits: list[Commit],
     options: SubmitOptions,
-    user_data: UserData,
     public_base_future: concurrent.futures.Future[str | None],
     uplift_base_ref: str | None,
     avoid_local_changes: bool,
 ) -> list[Commit]:
     """Submit the commits once confirmed, returning them, or `[]` if cancelled."""
+    repo = session.repo
+    conduit = session.conduit
     # Show a warning if there are untracked files.
     if options.warn_untracked:
         untracked = repo.untracked()
@@ -1678,7 +1697,7 @@ def submit_changes(
     telemetry().submission.preparation_time.stop()
     telemetry().submission.commits_count.add(len(commits))
 
-    if not confirm_unassigned_bugs(commits, options, user_data):
+    if not confirm_unassigned_bugs(session, commits, options):
         return []
 
     # Confirmation prompt.
@@ -1703,13 +1722,13 @@ def submit_changes(
     plans = plan_revisions(commits, options)
     has_new_revisions = any(not plan.is_update for plan in plans)
 
-    upload_merge_conflict(commits, options)
+    upload_merge_conflict(conduit, commits, options)
 
     # Prepare every diff (get_diffs + upload + creatediff) up front, creating
     # them on Phabricator in parallel. The revision phase below still runs
     # serially due to parent_rev_phid chaining and amend_commit mutating
     # downstream commits.
-    prepared_diffs = _prepare_diffs(repo, commits, options)
+    prepared_diffs = _prepare_diffs(conduit, repo, commits, options)
     first_public_parent = public_base_future.result()
     # The bottom of the stack has no public base when it is public itself.
     # `submit_stack` only calls this when there is a commit to submit.
@@ -1718,7 +1737,7 @@ def submit_changes(
         first_public_parent = find_public_base(repo, first_submitted, uplift_base_ref)
 
     # Only shown at the end, so it is fetched while the revisions are submitted.
-    pending_reviews = start_review_queue_check(commits, options, user_data)
+    pending_reviews = start_review_queue_check(session, commits, options)
 
     # Collected during the main loop; AI review is requested in parallel
     # after all revisions have been created/updated.
@@ -1727,6 +1746,7 @@ def submit_changes(
     with deferred_amends(repo, commits) as amended:
         for plan in plans:
             submit_revision(
+                conduit,
                 repo,
                 commits,
                 plan,
@@ -1773,8 +1793,8 @@ def submit_changes(
         repo.refresh_commit_stack(commits)
 
     logger.warning("\nCompleted")
-    show_commit_stack(commits)
-    show_review_queue_reminder(user_data, pending_reviews)
+    show_commit_stack(commits, repo.phab_url)
+    show_review_queue_reminder(session, pending_reviews)
 
     if options.ai and not options.ai_review and has_new_revisions:
         logger.info(
@@ -1800,7 +1820,7 @@ def run_submit(session: RepoSession, options: SubmitOptions) -> list[Commit]:
     # failed `submit`.
     repo.select_stack(options.stack)
     try:
-        return submit_stack(repo, options, session.user_data)
+        return submit_stack(session, options)
     except StackSelectionError:
         raise
     except Exception as e:

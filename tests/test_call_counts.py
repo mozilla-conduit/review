@@ -40,7 +40,6 @@ from mozphab.commands import patch as patch_cmd
 from mozphab.commands import submit
 from mozphab.commits import Commit
 from mozphab.conduit import ConduitAPI, conduit
-from mozphab.user import UserData
 from mozphab.vcs import Vcs
 
 from .conftest import repo_session
@@ -457,7 +456,7 @@ def test_submit_call_count(
         fake_config.always_full_stack = False
         fake_config.filename = "/fake/.moz-phab-config"
 
-        submit.submit_stack(repo, build_submit_options(), UserData())
+        submit.submit_stack(repo_session(repo), build_submit_options())
 
     expected = SUBMIT_EXPECTED[num_commits]
     assert dict(calls) == expected, (
@@ -500,7 +499,7 @@ def test_submit_with_reviewers_uses_preloaded_revision_and_diff(
         fake_config.always_full_stack = False
         fake_config.filename = "/fake/.moz-phab-config"
 
-        submit.submit_stack(repo, build_submit_options(), UserData())
+        submit.submit_stack(repo_session(repo), build_submit_options())
 
     expected = {
         **SUBMIT_EXPECTED[num_commits],
@@ -535,7 +534,7 @@ def test_wip_history_lookup_is_one_call_per_revision(
         fake_config.always_full_stack = False
         fake_config.filename = "/fake/.moz-phab-config"
 
-        submit.submit_stack(repo, build_submit_options(), UserData())
+        submit.submit_stack(repo_session(repo), build_submit_options())
 
     expected = {
         **SUBMIT_EXPECTED[num_commits],

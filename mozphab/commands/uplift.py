@@ -13,7 +13,7 @@ from pathlib import Path
 
 from mozphab.commits import Commit
 from mozphab.conduit import (
-    conduit,
+    ConduitAPI,
 )
 from mozphab.config import (
     Config,
@@ -74,7 +74,7 @@ class UpliftOptions:
         )
 
 
-def map_train_arg_to_repo(train_repo_shortname: str) -> dict:
+def map_train_arg_to_repo(conduit: ConduitAPI, train_repo_shortname: str) -> dict:
     """Attempt to map the value of `--train` to a Phabricator repo."""
     repo = conduit.get_repository_by_shortname(train_repo_shortname)
     if not repo:
@@ -92,7 +92,7 @@ def map_train_arg_to_repo(train_repo_shortname: str) -> dict:
     return repo
 
 
-def list_trains():
+def list_trains(conduit: ConduitAPI):
     """List all uplift repositories on Phabricator.
 
     Queries the Phabricator repository search endpoint for all repositories
@@ -125,11 +125,11 @@ def build_assessment_linking_url(
     return url
 
 
-def link_assessment(lando_url: str, revision_id: int, assessment_id: int):
+def link_assessment(
+    lando_url: str, revision_id: int, assessment_id: int, api_token: str
+):
     """Link an uplift revision to an existing assessment via the Lando API."""
     api_url = f"{lando_url.rstrip('/')}/api/uplift/assessments/link"
-    api_token = conduit.load_api_token()
-
     payload = json.dumps(
         {"revision_id": revision_id, "assessment_id": assessment_id}
     ).encode()
@@ -173,14 +173,14 @@ def link_assessment(lando_url: str, revision_id: int, assessment_id: int):
 
 
 def attempt_link_assessment(
-    lando_url: str, revision_id: int, assessment_id: int
+    lando_url: str, revision_id: int, assessment_id: int, api_token: str
 ) -> bool:
     """Attempt to link an uplift revision to an assessment, returning success status."""
     try:
         with wait_message(
             f"Linking assessment {assessment_id} to {revision_monogram(revision_id)}"
         ):
-            link_assessment(lando_url, revision_id, assessment_id)
+            link_assessment(lando_url, revision_id, assessment_id, api_token)
     except Error as err:
         logger.warning("Failed to automatically link assessment: %s", err)
         return False
@@ -205,14 +205,16 @@ def uplift(session: RepoSession, args: argparse.Namespace):
     options = UpliftOptions.from_args(args, config)
 
     if options.list_trains:
-        return list_trains()
+        return list_trains(session.conduit)
 
     if not options.train:
         raise Error("Missing `--train` argument!")
 
     # Parsed before finding the train, so a bad pair of flags fails straight away.
     merge_conflict = MergeConflict.from_args(args)
-    phab_repo = map_train_arg_to_repo(train_repo_shortname=options.train)
+    phab_repo = map_train_arg_to_repo(
+        session.conduit, train_repo_shortname=options.train
+    )
 
     # When using `moz-phab uplift`, we perform a standard `submit` but with the
     # revisions sent to the release train's repository instead.
@@ -234,7 +236,10 @@ def uplift(session: RepoSession, args: argparse.Namespace):
 
     if tip_commit_id:
         if options.assessment_id and attempt_link_assessment(
-            repo.lando_url, tip_commit_id, options.assessment_id
+            repo.lando_url,
+            tip_commit_id,
+            options.assessment_id,
+            session.conduit.load_api_token(),
         ):
             logger.warning(
                 "\nUplift submitted and linked to assessment. "
