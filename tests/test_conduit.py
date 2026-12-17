@@ -27,6 +27,7 @@ from mozphab.models import (
     PhabricatorRepository,
     RemoteDiff,
     Revision,
+    RevisionStatus,
 )
 from tests.conftest import search_diff, search_rev, search_revision
 
@@ -1894,3 +1895,18 @@ def test_get_diffs_search_in_pages(get_diffs, m_call, key):
         "Should request one full page and one partial page"
     )
     assert sorted(v for p in pages for v in p) == sorted(values)
+
+
+def test_conduit_methods_use_their_own_instance(git):
+    """A `ConduitAPI` looks revisions up itself, not through the module's instance."""
+    other = ConduitAPI()
+    other.set_repo(git)
+    revision = Revision(id=1, phid="PHID-DREV-1", status=RevisionStatus.NEEDS_REVIEW)
+
+    with (
+        mock.patch.object(other, "get_revisions", return_value=[revision]) as m_get,
+        mock.patch.object(other, "call", return_value={"object": {}}),
+    ):
+        other.edit_revision(transactions=[], rev_id=1)
+
+    m_get.assert_called_once_with(ids=[1])

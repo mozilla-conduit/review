@@ -842,9 +842,9 @@ class ConduitAPI:
                 revision_id = int(rev_id)
             except ValueError:
                 # `rev_id` holds a PHID rather than a revision id.
-                existing_revision = conduit.get_revisions(phids=[str(rev_id)])[0]
+                existing_revision = self.get_revisions(phids=[str(rev_id)])[0]
             else:
-                existing_revision = conduit.get_revisions(ids=[revision_id])[0]
+                existing_revision = self.get_revisions(ids=[revision_id])[0]
 
             existing_status = existing_revision.status
 
@@ -1107,16 +1107,16 @@ class ConduitAPI:
             diff.changes.values(), key=operator.attrgetter("cur_path")
         )
         changes = [
-            change.to_conduit(conduit.repo.get_public_node(commit.node))
+            change.to_conduit(self.repo.get_public_node(commit.node))
             for change in files_changed
         ]
 
-        base_revision = conduit.repo.get_public_node(commit.parent)
+        base_revision = self.repo.get_public_node(commit.parent)
 
         creation_method_str = self.build_creation_method(uplift_repository is not None)
 
         # Use the repo of the existing revision if this is an update.
-        revs = conduit.get_revisions(ids=[commit.rev_id]) if commit.rev_id else []
+        revs = self.get_revisions(ids=[commit.rev_id]) if commit.rev_id else []
         if revs:
             diff_repo_phid = revs[0].repository_phid
         elif uplift_repository:
@@ -1165,8 +1165,8 @@ class ConduitAPI:
                 "time": commit.author_date_epoch,
                 "summary": commit.revision_title(),
                 "message": message,
-                "commit": conduit.repo.get_public_node(commit.node),
-                "parents": [conduit.repo.get_public_node(commit.parent)],
+                "commit": self.repo.get_public_node(commit.node),
+                "parents": [self.repo.get_public_node(commit.parent)],
             }
         }
         if first_public_parent:
