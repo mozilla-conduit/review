@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 
 from mozphab.conduit import ConduitAPIError
+from mozphab.config import Config
 from mozphab.environment import INSTALL_CERT_MSG
 from mozphab.helpers import get_arcrc_path, read_json_field
 from mozphab.logger import logger
@@ -42,7 +43,7 @@ def doctor(session: RepoSession, args: argparse.Namespace):
     logger.info("No critical issues detected with moz-phab installation.")
 
 
-def add_parser(parser):
+def add_parser(parser, config: Config):
     doctor_parser = parser.add_parser(
         "doctor", help="Ensure your moz-phab installation is valid."
     )

@@ -7,6 +7,7 @@ import platform
 
 import pytest
 
+from mozphab import config as config_module
 from mozphab.config import Config
 
 
@@ -123,3 +124,16 @@ def test_invalid_bool_field(config):
     assert (
         str(e.value) == "could not convert ui.no_ansi to a boolean: Not a boolean: test"
     )
+
+
+def test_load_config(monkeypatch, tmp_path):
+    """`load_config` reads the config file, unless `MOZPHAB_NO_USER_CONFIG`."""
+    monkeypatch.setattr(config_module.environment, "HOME_DIR", tmp_path)
+    (tmp_path / ".moz-phab-config").write_text("[submit]\nauto_submit = true\n")
+
+    assert not config_module.load_config().auto_submit, (
+        "The config file shouldn't be read with `MOZPHAB_NO_USER_CONFIG` set."
+    )
+
+    monkeypatch.delenv("MOZPHAB_NO_USER_CONFIG")
+    assert config_module.load_config().auto_submit, "The config file should be read."

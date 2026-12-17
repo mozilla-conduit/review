@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass
 
 from mozphab.conduit import ConduitAPI
+from mozphab.config import Config
 from mozphab.exceptions import Error, NotFoundError
 from mozphab.helpers import PHABRICATOR_URL_REVISION_PATTERN, prompt
 from mozphab.logger import logger
@@ -117,7 +118,7 @@ def abandon(session: RepoSession, args: argparse.Namespace):
     abandon_revisions(session.conduit, AbandonOptions.from_args(args))
 
 
-def add_parser(parser):
+def add_parser(parser, config: Config):
     """Add the abandon command parser."""
     abandon_parser = parser.add_parser(
         "abandon", help="Abandon revisions in Phabricator."

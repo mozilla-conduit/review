@@ -12,6 +12,7 @@ from callee import Contains
 
 from mozphab import exceptions
 from mozphab.commands import abandon
+from mozphab.config import Config
 from mozphab.models import Revision, RevisionStatus, Transaction, TransactionType
 
 
@@ -278,7 +279,7 @@ class TestAbandonParser(unittest.TestCase):
         subparsers = parent_parser.add_subparsers()
 
         # Add our abandon parser
-        abandon.add_parser(subparsers)
+        abandon.add_parser(subparsers, Config(should_access_file=False))
 
         # Test parsing valid arguments (check_revision_id converts to int)
         args = parent_parser.parse_args(["abandon", "D123", "D124"])

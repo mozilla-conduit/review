@@ -40,6 +40,7 @@ from mozphab.commands import patch as patch_cmd
 from mozphab.commands import submit
 from mozphab.commits import Commit
 from mozphab.conduit import ConduitAPI, conduit
+from mozphab.config import Config
 from mozphab.vcs import Vcs
 
 from .conftest import repo_session
@@ -452,11 +453,7 @@ def test_submit_call_count(
     commits = [build_submit_commit(index) for index in range(1, num_commits + 1)]
     repo.commit_stack.return_value = commits
 
-    with mock.patch("mozphab.commands.submit.config") as fake_config:
-        fake_config.always_full_stack = False
-        fake_config.filename = "/fake/.moz-phab-config"
-
-        submit.submit_stack(repo_session(repo), build_submit_options())
+    submit.submit_stack(repo_session(repo), build_submit_options())
 
     expected = SUBMIT_EXPECTED[num_commits]
     assert dict(calls) == expected, (
@@ -495,11 +492,7 @@ def test_submit_with_reviewers_uses_preloaded_revision_and_diff(
         )
     repo.commit_stack.return_value = commits
 
-    with mock.patch("mozphab.commands.submit.config") as fake_config:
-        fake_config.always_full_stack = False
-        fake_config.filename = "/fake/.moz-phab-config"
-
-        submit.submit_stack(repo_session(repo), build_submit_options())
+    submit.submit_stack(repo_session(repo), build_submit_options())
 
     expected = {
         **SUBMIT_EXPECTED[num_commits],
@@ -530,11 +523,7 @@ def test_wip_history_lookup_is_one_call_per_revision(
         diff["attachments"]["commits"]["commits"][0]["message"] = f"WIP: {commit.title}"
     repo.commit_stack.return_value = commits
 
-    with mock.patch("mozphab.commands.submit.config") as fake_config:
-        fake_config.always_full_stack = False
-        fake_config.filename = "/fake/.moz-phab-config"
-
-        submit.submit_stack(repo_session(repo), build_submit_options())
+    submit.submit_stack(repo_session(repo), build_submit_options())
 
     expected = {
         **SUBMIT_EXPECTED[num_commits],
@@ -582,13 +571,9 @@ def test_patch_call_count(
     populate_patch_state(state, num_revisions)
     target_rev_id = 100 + num_revisions
 
-    with mock.patch("mozphab.commands.patch.config") as fake_config:
-        fake_config.create_commit = True
-        fake_config.always_full_stack = True
-        fake_config.apply_patch_to = "base"
-        fake_config.branch_name_template = "phab-D{rev_id}"
-
-        patch_cmd.patch(repo_session(repo), build_patch_args(target_rev_id))
+    config = Config(should_access_file=False)
+    config.always_full_stack = True
+    patch_cmd.patch(repo_session(repo, config=config), build_patch_args(target_rev_id))
 
     expected = PATCH_EXPECTED[num_revisions]
     assert dict(calls) == expected, (

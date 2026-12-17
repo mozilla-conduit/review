@@ -9,10 +9,10 @@ from .helpers import temporary_binary_file
 from .logger import logger
 
 
-def apply_patch(diff: str, cwd: str):
-    """Apply a patch provided in the `diff`."""
+def apply_patch(diff: str, cwd: str, git_command: tuple[str, ...]):
+    """Apply a patch provided in the `diff`, running Git with `git_command`."""
     try:
-        git = GitCommand(cwd)
+        git = GitCommand(cwd, git_command)
     except Error:
         logger.error("Git is required to apply patches.")
         raise

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 
+from mozphab.config import Config
 from mozphab.environment import (
     IS_WINDOWS,
     MOZPHAB_VERSION,
@@ -22,7 +23,7 @@ from mozphab.updater import (
 
 def self_update(session: Session, args: argparse.Namespace):
     """Run the `self-update` command, which updates this package."""
-    new_version = check_for_updates(force_check=True)
+    new_version = check_for_updates(session.config, force_check=True)
 
     if not new_version:
         logger.info(
@@ -37,11 +38,11 @@ def self_update(session: Session, args: argparse.Namespace):
         return
 
     with wait_message(f"Upgrading to version {new_version}"):
-        self_upgrade()
+        self_upgrade(session.config.get_pre_releases)
 
     logger.info(f"Upgraded to version {new_version}")
 
 
-def add_parser(parser):
+def add_parser(parser, config: Config):
     update_parser = parser.add_parser("self-update", help="Update review script.")
     update_parser.set_defaults(func=self_update, needs_repo=False)

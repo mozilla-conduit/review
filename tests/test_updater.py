@@ -147,10 +147,10 @@ def test_self_upgrade_dispatches_to_uv(monkeypatch):
     monkeypatch.setattr(updater, "uv_upgrade", uv_upgrade)
     monkeypatch.setattr(updater, "pip_upgrade", pip_upgrade)
 
-    updater.self_upgrade()
+    updater.self_upgrade(get_pre_releases=True)
 
-    assert uv_upgrade.called, (
-        "`self_upgrade` should use `uv_upgrade` for `uv` installs."
+    assert uv_upgrade.call_args_list == [mock.call(True)], (
+        "`self_upgrade` should pass `get_pre_releases` to `uv_upgrade` for `uv`."
     )
     assert not pip_upgrade.called, (
         "`self_upgrade` should not use `pip_upgrade` for `uv` installs."
@@ -164,10 +164,10 @@ def test_self_upgrade_dispatches_to_pip(monkeypatch):
     monkeypatch.setattr(updater, "uv_upgrade", uv_upgrade)
     monkeypatch.setattr(updater, "pip_upgrade", pip_upgrade)
 
-    updater.self_upgrade()
+    updater.self_upgrade(get_pre_releases=True)
 
-    assert pip_upgrade.called, (
-        "`self_upgrade` should use `pip_upgrade` for non-`uv` installs."
+    assert pip_upgrade.call_args_list == [mock.call(True)], (
+        "`self_upgrade` should pass `get_pre_releases` to `pip_upgrade` otherwise."
     )
     assert not uv_upgrade.called, (
         "`self_upgrade` should not use `uv_upgrade` for non-`uv` installs."
@@ -183,11 +183,10 @@ def mock_successful_upgrade(monkeypatch):
 def test_uv_upgrade_command(monkeypatch):
     check_call = mock.Mock()
     monkeypatch.setattr(updater, "check_call", check_call)
-    monkeypatch.setattr(updater.config, "get_pre_releases", False)
     monkeypatch.setattr(updater.environment, "DEBUG", False)
     mock_successful_upgrade(monkeypatch)
 
-    updater.uv_upgrade()
+    updater.uv_upgrade(get_pre_releases=False)
 
     assert check_call.call_args[0][0] == [
         "uv",
@@ -201,11 +200,10 @@ def test_uv_upgrade_command(monkeypatch):
 def test_uv_upgrade_command_pre_releases(monkeypatch):
     check_call = mock.Mock()
     monkeypatch.setattr(updater, "check_call", check_call)
-    monkeypatch.setattr(updater.config, "get_pre_releases", True)
     monkeypatch.setattr(updater.environment, "DEBUG", True)
     mock_successful_upgrade(monkeypatch)
 
-    updater.uv_upgrade()
+    updater.uv_upgrade(get_pre_releases=True)
 
     assert check_call.call_args[0][0] == [
         "uv",
@@ -227,24 +225,22 @@ def test_uv_upgrade_command_pre_releases(monkeypatch):
 def test_uv_upgrade_raises_unless_version_increases(monkeypatch, installed_version):
     """`uv tool upgrade` exits zero when it declines to upgrade a pinned tool."""
     monkeypatch.setattr(updater, "check_call", mock.Mock())
-    monkeypatch.setattr(updater.config, "get_pre_releases", False)
     monkeypatch.setattr(updater.environment, "DEBUG", False)
     monkeypatch.setattr(updater, "MOZPHAB_VERSION", "1.0.0")
     monkeypatch.setattr(updater, "get_mozphab_version", lambda: installed_version)
 
     with pytest.raises(Error, match="did not move `moz-phab` past version 1.0.0"):
-        updater.uv_upgrade()
+        updater.uv_upgrade(get_pre_releases=False)
 
 
 def test_uv_upgrade_accepts_pre_release_upgrade(monkeypatch):
     """A pre-release newer than the installed version should count as an upgrade."""
     monkeypatch.setattr(updater, "check_call", mock.Mock())
-    monkeypatch.setattr(updater.config, "get_pre_releases", True)
     monkeypatch.setattr(updater.environment, "DEBUG", False)
     monkeypatch.setattr(updater, "MOZPHAB_VERSION", "1.0.0")
     monkeypatch.setattr(updater, "get_mozphab_version", lambda: "1.0.1rc1")
 
-    updater.uv_upgrade()
+    updater.uv_upgrade(get_pre_releases=True)
 
 
 def test_uv_upgrade_missing_uv_raises_error(monkeypatch):
@@ -252,8 +248,7 @@ def test_uv_upgrade_missing_uv_raises_error(monkeypatch):
         raise FileNotFoundError("uv")
 
     monkeypatch.setattr(updater, "check_call", raise_not_found)
-    monkeypatch.setattr(updater.config, "get_pre_releases", False)
     monkeypatch.setattr(updater.environment, "DEBUG", False)
 
     with pytest.raises(Error, match="not found on your PATH"):
-        updater.uv_upgrade()
+        updater.uv_upgrade(get_pre_releases=False)

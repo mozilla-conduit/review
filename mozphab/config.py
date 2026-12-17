@@ -213,8 +213,8 @@ class Config(object):
             self._config.write(f)
 
 
-should_access_file = True
-if os.environ.get("MOZPHAB_NO_USER_CONFIG", False):
-    should_access_file = False
-
-config = Config(should_access_file=should_access_file)
+def load_config() -> Config:
+    """Read the user's config, or the defaults if `MOZPHAB_NO_USER_CONFIG` is set."""
+    return Config(
+        should_access_file=not os.environ.get("MOZPHAB_NO_USER_CONFIG", False)
+    )

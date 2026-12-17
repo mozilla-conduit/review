@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 
 from mozphab.conduit import ConduitAPIError
+from mozphab.config import Config
 from mozphab.helpers import prompt
 from mozphab.logger import logger
 from mozphab.session import RepoSession
@@ -45,7 +46,7 @@ def install_certificate(session: RepoSession, args: argparse.Namespace):
     session.repo.validate_email()
 
 
-def add_parser(parser):
+def add_parser(parser, config: Config):
     cert_parser = parser.add_parser(
         "install-certificate", help="Configure your Phabricator API Token."
     )

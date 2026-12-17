@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import configparser
 import os
 import ssl
 import subprocess
@@ -24,7 +25,7 @@ from mozphab.profiler import profiler
 from .args import parse_args
 from .commands.list import OutputFormat
 from .conduit import ConduitAPIError, conduit
-from .config import config
+from .config import Config, load_config
 from .detect_repository import open_repository
 from .exceptions import Error
 from .logger import disable_stdout_logging, init_logging, logger, stop_logging
@@ -69,7 +70,7 @@ def assert_api_token_is_present(session: RepoSession, args: argparse.Namespace):
         conduit.load_api_token()
     except ConduitAPIError:
         logger.info("No API token detected, running `install-certificate`...")
-        install = parse_args(["install-certificate"])
+        install = parse_args(["install-certificate"], session.config)
         install.func(session, install)
         logger.info("Token installed, resuming original command")
 
@@ -88,8 +89,11 @@ def should_disable_logging(args: argparse.Namespace) -> bool:
     return False
 
 
-def main(argv: list[str], *, is_development: bool):
+def main(argv: list[str], config: Config, *, is_development: bool):
     try:
+        if not config.profiler_enabled:
+            profiler.disable()
+
         if not is_development and config.report_to_sentry:
             init_sentry()
 
@@ -100,7 +104,7 @@ def main(argv: list[str], *, is_development: bool):
         os.environ["MOZPHAB"] = "1"
 
         try:
-            args = parse_args(argv)
+            args = parse_args(argv, config)
         except SystemExit:
             # Don't let help output or argument errors push out the profiles
             # worth keeping.
@@ -126,14 +130,14 @@ def main(argv: list[str], *, is_development: bool):
             disable_stdout_logging()
 
         elif args.command != "self-update":
-            new_version = check_for_updates()
+            new_version = check_for_updates(config)
 
             if new_version and environment.IS_WINDOWS and not is_uv_tool_install():
                 log_windows_update_message()
             elif new_version and config.self_auto_update:
                 try:
                     with wait_message(f"Upgrading to version {new_version}"):
-                        self_upgrade()
+                        self_upgrade(config.get_pre_releases)
                     restart_mozphab()
                 except Exception as e:
                     logger.warning(
@@ -142,18 +146,20 @@ def main(argv: list[str], *, is_development: bool):
                         " Please report a bug if this behaviour persists."
                     )
 
-        session = Session(user_data=user_data, conduit=conduit)
+        session = Session(config=config, user_data=user_data, conduit=conduit)
         repo = None
         if args.needs_repo:
             with wait_message("Starting up.."):
                 repo = open_repository(RepositoryOptions.from_args(args, config))
 
             conduit.set_repo(repo)
-            session = RepoSession(user_data=user_data, conduit=conduit, repo=repo)
+            session = RepoSession(
+                config=config, user_data=user_data, conduit=conduit, repo=repo
+            )
 
         if not is_development:
             with profiler.phase("Configuring telemetry"):
-                configure_telemetry(args, user_data)
+                configure_telemetry(args, session)
 
         if isinstance(session, RepoSession):
             assert_api_token_is_present(session, args)
@@ -203,7 +209,7 @@ def main(argv: list[str], *, is_development: bool):
         sys.exit(1)
 
 
-def save_profile():
+def save_profile(config: Config):
     try:
         if path := profiler.save(config.profiles_to_keep):
             logger.debug("Profile saved to %s", path)
@@ -214,13 +220,17 @@ def save_profile():
 
 def run():
     is_development = Version(environment.MOZPHAB_VERSION).is_prerelease
-    if not config.profiler_enabled:
-        profiler.disable()
     profiler.add_startup_phase()
     try:
-        main(sys.argv[1:], is_development=is_development)
+        config = load_config()
+    except (configparser.Error, ValueError) as e:
+        logger.error("Failed to read the config file: %s", e)
+        sys.exit(1)
+
+    try:
+        main(sys.argv[1:], config, is_development=is_development)
     finally:
-        save_profile()
+        save_profile(config)
 
 
 if __name__ == "__main__":

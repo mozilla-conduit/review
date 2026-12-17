@@ -14,7 +14,7 @@ from .conftest import git_out, hg_out
 call_conduit = mock.Mock()
 
 
-def test_no_need_to_reorganise(in_process, git_repo_path, init_sha):
+def test_no_need_to_reorganise(in_process, config, git_repo_path, init_sha):
     # One commit
     call_conduit.side_effect = (
         {},  # ping
@@ -47,7 +47,7 @@ Differential Revision: http://example.test/D1
     )
     git_out("commit", "--file", "msg")
     # Should succeed when no reorganization is needed
-    mozphab.main(["reorg", "--yes", init_sha], is_development=True)
+    mozphab.main(["reorg", "--yes", init_sha], config, is_development=True)
 
     # Stack of commits
     call_conduit.side_effect = (
@@ -85,10 +85,10 @@ Differential Revision: http://example.test/D2
     git_out("commit", "-a", "--file", "msg")
 
     # Should also succeed when stack is already correctly organized
-    mozphab.main(["reorg", "--yes", init_sha], is_development=True)
+    mozphab.main(["reorg", "--yes", init_sha], config, is_development=True)
 
 
-def test_new_separate_revisions_to_stack(in_process, git_repo_path, init_sha):
+def test_new_separate_revisions_to_stack(in_process, config, git_repo_path, init_sha):
     call_conduit.side_effect = (
         # ping
         {},
@@ -139,7 +139,7 @@ Differential Revision: http://example.test/D2
 """
     )
     git_out("commit", "-a", "--file", "msg")
-    mozphab.main(["reorg", "--yes", init_sha], is_development=True)
+    mozphab.main(["reorg", "--yes", init_sha], config, is_development=True)
     assert (
         mock.call(
             "differential.revision.edit",
@@ -152,7 +152,7 @@ Differential Revision: http://example.test/D2
     )
 
 
-def test_add_revision_existing_stack(in_process, git_repo_path, init_sha):
+def test_add_revision_existing_stack(in_process, config, git_repo_path, init_sha):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
         # ping
@@ -226,7 +226,7 @@ Differential Revision: http://example.test/D2
 """
     )
     git_out("commit", "-a", "--file", "msg")
-    mozphab.main(["reorg", "--yes", init_sha], is_development=True)
+    mozphab.main(["reorg", "--yes", init_sha], config, is_development=True)
     assert (
         mock.call(
             "differential.revision.edit",
@@ -249,7 +249,7 @@ Differential Revision: http://example.test/D2
     )
 
 
-def test_add_revision_existing_stack_hg(in_process, hg_repo_path):
+def test_add_revision_existing_stack_hg(in_process, config, hg_repo_path):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
         # ping
@@ -332,12 +332,12 @@ Differential Revision: http://example.test/D2
     )
     hg_out("commit", "-l", "msg")
     with pytest.raises(exceptions.Error) as e:
-        mozphab.main(["reorg", "--yes", "1", "3"], is_development=True)
+        mozphab.main(["reorg", "--yes", "1", "3"], config, is_development=True)
 
     assert (str(e.value)) == "Revision D1 has multiple children."
 
 
-def test_abandon_a_revision(in_process, git_repo_path, init_sha):
+def test_abandon_a_revision(in_process, config, git_repo_path, init_sha):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
         {},  # ping
@@ -381,7 +381,7 @@ Differential Revision: http://example.test/D1
 """
     )
     git_out("commit", "--file", "msg")
-    mozphab.main(["reorg", "--yes", init_sha], is_development=True)
+    mozphab.main(["reorg", "--yes", init_sha], config, is_development=True)
     # Search for the revision to get its PHID
     assert call_conduit.call_args_list[1] == mock.call(
         "differential.revision.search",
@@ -409,7 +409,7 @@ Differential Revision: http://example.test/D1
     )
 
 
-def test_reorganise_on_landed_base(in_process, git_repo_path, init_sha):
+def test_reorganise_on_landed_base(in_process, config, git_repo_path, init_sha):
     # Remote: D3 (landed) -> D1 -> D2, local: D2 -> D1.
     stack_graph = {"PHID-3": [], "PHID-1": ["PHID-3"], "PHID-2": ["PHID-1"]}
     call_conduit.reset_mock()
@@ -453,7 +453,7 @@ def test_reorganise_on_landed_base(in_process, git_repo_path, init_sha):
             f"Differential Revision: http://example.test/D{rev_id}\n"
         )
         git_out("commit", "--file", "msg")
-    mozphab.main(["reorg", "--yes", init_sha], is_development=True)
+    mozphab.main(["reorg", "--yes", init_sha], config, is_development=True)
 
     edits = [
         (args[1]["objectIdentifier"], args[1]["transactions"])

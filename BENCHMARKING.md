@@ -6,7 +6,7 @@ benchmarking of the `submit` and `patch` workflows.
 ## What's covered today
 
 End-to-end benchmarks under `tests/benchmarks/` drive the real CLI
-through `mozphab.main([...], is_development=True)` against a real git
+through `mozphab.main([...], config, is_development=True)` against a real git
 repository (`git_repo_path` from `tests/conftest.py`). Only the HTTP
 boundary (`ConduitAPI.call`) is mocked, via a function-based
 module-level `call_conduit`:

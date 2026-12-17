@@ -15,10 +15,7 @@ from mozphab.commits import Commit
 from mozphab.conduit import (
     ConduitAPI,
 )
-from mozphab.config import (
-    Config,
-    config,
-)
+from mozphab.config import Config
 from mozphab.environment import (
     USER_AGENT,
 )
@@ -202,7 +199,7 @@ def merge_conflict_output(commits: list[Commit]) -> dict | None:
 
 
 def uplift(session: RepoSession, args: argparse.Namespace):
-    options = UpliftOptions.from_args(args, config)
+    options = UpliftOptions.from_args(args, session.config)
 
     if options.list_trains:
         return list_trains(session.conduit)
@@ -220,7 +217,7 @@ def uplift(session: RepoSession, args: argparse.Namespace):
     # revisions sent to the release train's repository instead.
     submit_options = SubmitOptions.from_args(
         args,
-        config,
+        session.config,
         uplift=UpliftSettings(
             repository=PhabricatorRepository.from_conduit(phab_repo),
             train=options.train,
@@ -272,7 +269,7 @@ def uplift(session: RepoSession, args: argparse.Namespace):
             json.dump(data, f)
 
 
-def add_parser(parser):
+def add_parser(parser, config: Config):
     uplift_parser = parser.add_parser(
         "uplift",
         help="Submit uplift request commit(s) to Phabricator.",
@@ -288,7 +285,7 @@ def add_parser(parser):
     )
 
     # Add all the same arguments as `moz-phab submit`.
-    add_submit_arguments(uplift_parser)
+    add_submit_arguments(uplift_parser, config)
 
     # Add uplift-specific arguments.
     uplift_parser.add_argument(

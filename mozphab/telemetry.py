@@ -14,10 +14,10 @@ from mozphab import environment
 from mozphab.profiler import Category, MarkerType, profiler
 
 from .bmo import BMOAPIError
-from .config import config
 from .environment import MOZPHAB_VERSION
 from .helpers import prompt
 from .logger import logger
+from .session import Session
 from .user import UserData
 
 # Methods of Glean metrics and pings recorded as profiler markers.
@@ -168,13 +168,14 @@ class TelemetryDisabled(Telemetry):
         pass
 
 
-def update_user_data(user_data: UserData):
-    """Update user_data to enable or disable Telemetry.
+def update_user_data(session: Session):
+    """Update the session's user data to enable or disable Telemetry.
 
     If employment data has been changed Telemetry might be switched on
     automatically. The opt-in decision is taken for the new employee. Non employees
     will have an option to enable data collection.
     """
+    user_data, config = session.user_data, session.config
     is_employee_changed = user_data.set_user_data()
     if not is_employee_changed:
         return
@@ -208,7 +209,7 @@ def update_user_data(user_data: UserData):
     config.write()
 
 
-def configure_telemetry(args, user_data: UserData):
+def configure_telemetry(args, session: Session):
     if args.command == "install-certificate":
         # Collecting data without a certificate is not possible.
         _Globals.telemetry = TelemetryDisabled()
@@ -223,7 +224,7 @@ def configure_telemetry(args, user_data: UserData):
     # requiring existence of the Repository.
     if args.needs_repo:
         try:
-            update_user_data(user_data)
+            update_user_data(session)
         except BMOAPIError as err:
             # Error in retrieving user status.
             # We quietly allow to work without enabling Telemetry.
@@ -232,7 +233,8 @@ def configure_telemetry(args, user_data: UserData):
             return
 
     # We can't call telemetry if user data was never collected.
-    if not config.telemetry_enabled or not user_data.is_data_collected:
+    user_data = session.user_data
+    if not session.config.telemetry_enabled or not user_data.is_data_collected:
         _Globals.telemetry = TelemetryDisabled()
         return
 

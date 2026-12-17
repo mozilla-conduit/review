@@ -1512,12 +1512,6 @@ def m_logger():
         yield m
 
 
-@pytest.fixture
-def m_config():
-    with mock.patch("mozphab.commands.submit.config") as m:
-        yield m
-
-
 def test_find_unchanged_patches_reads_patches_during_download():
     local = commit(rev_id=1, title="A", node="new1" * 10)
     remote_commit = DiffCommit(
@@ -1561,9 +1555,7 @@ def submit_options(**overrides: Any) -> submit.SubmitOptions:
     return submit.SubmitOptions(yes=True, **overrides)
 
 
-def test_ai_review_requested_for_each_commit(
-    m_conduit, m_repo, m_validate, m_logger, m_config
-):
+def test_ai_review_requested_for_each_commit(m_conduit, m_repo, m_validate, m_logger):
     commits = [commit(bug_id="1"), commit(bug_id="1")]
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=True)
@@ -1573,9 +1565,7 @@ def test_ai_review_requested_for_each_commit(
     assert m_conduit.request_ai_review.call_count == 2
 
 
-def test_update_revision_error_names_revision(
-    m_conduit, m_repo, m_validate, m_logger, m_config
-):
+def test_update_revision_error_names_revision(m_conduit, m_repo, m_validate, m_logger):
     """A failing revision update reports which revision it belongs to."""
     validation_error = (
         "Validation errors:\n"
@@ -1598,7 +1588,7 @@ def test_update_revision_error_names_revision(
 
 
 def test_public_base_found_while_loading_revisions(
-    m_conduit, m_repo, m_validate, m_logger, m_config
+    m_conduit, m_repo, m_validate, m_logger
 ):
     looking = threading.Event()
     load_remote_state = submit.load_remote_state
@@ -1621,9 +1611,7 @@ def test_public_base_found_while_loading_revisions(
     assert first_public_parent == "public-base"
 
 
-def test_public_base_of_first_submitted_commit(
-    m_conduit, m_repo, m_validate, m_logger, m_config
-):
+def test_public_base_of_first_submitted_commit(m_conduit, m_repo, m_validate, m_logger):
     """A public commit at the bottom of the stack has no public base itself."""
     commits = [commit(bug_id="1", submit=False), commit(bug_id="1")]
     m_repo.commit_stack.return_value = commits
@@ -1637,9 +1625,7 @@ def test_public_base_of_first_submitted_commit(
     assert first_public_parent == "public-base"
 
 
-def test_review_queue_checked_while_amending(
-    m_conduit, m_repo, m_validate, m_logger, m_config
-):
+def test_review_queue_checked_while_amending(m_conduit, m_repo, m_validate, m_logger):
     checking = threading.Event()
 
     def get_pending_reviews(include_groups):
@@ -1666,7 +1652,7 @@ def test_review_queue_checked_while_amending(
     m_save.assert_called_once()
 
 
-def test_deferred_amends(m_conduit, m_repo, m_validate, m_logger, m_config):
+def test_deferred_amends(m_conduit, m_repo, m_validate, m_logger):
     """A VCS deferring its amends gets every commit to amend at once."""
     m_repo.defers_amends = True
     commits = [commit(bug_id="1", title="A"), commit(bug_id="1", title="B")]
@@ -1678,9 +1664,7 @@ def test_deferred_amends(m_conduit, m_repo, m_validate, m_logger, m_config):
     m_repo.amend_commits.assert_called_once_with(commits, commits)
 
 
-def test_deferred_amends_after_failure(
-    m_conduit, m_repo, m_validate, m_logger, m_config
-):
+def test_deferred_amends_after_failure(m_conduit, m_repo, m_validate, m_logger):
     """The commits submitted before a failure are still amended."""
     m_repo.defers_amends = True
     commits = [commit(bug_id="1", title="A"), commit(bug_id="1", title="B")]
@@ -1700,7 +1684,7 @@ def test_deferred_amends_after_failure(
     "failure, amended", ((KeyboardInterrupt, True), (SystemExit, False))
 )
 def test_deferred_amends_after_interrupt(
-    m_conduit, m_repo, m_validate, m_logger, m_config, failure, amended
+    m_conduit, m_repo, m_validate, m_logger, failure, amended
 ):
     """The commits submitted before a Ctrl-C are amended, but not before an exit."""
     m_repo.defers_amends = True
@@ -1717,7 +1701,7 @@ def test_deferred_amends_after_interrupt(
     assert m_repo.amend_commits.called == amended
 
 
-def test_deferred_amends_failing(m_conduit, m_repo, m_validate, m_logger, m_config):
+def test_deferred_amends_failing(m_conduit, m_repo, m_validate, m_logger):
     """A failed amend names the revision each commit was left without."""
     m_repo.defers_amends = True
     m_repo.amend_commits.side_effect = CommandError("amend failed")
@@ -1731,9 +1715,7 @@ def test_deferred_amends_failing(m_conduit, m_repo, m_validate, m_logger, m_conf
     )
 
 
-def test_deferred_amends_failing_after_failure(
-    m_conduit, m_repo, m_validate, m_logger, m_config
-):
+def test_deferred_amends_failing_after_failure(m_conduit, m_repo, m_validate, m_logger):
     """A failed submission stays the error to report when the amend fails too."""
     m_repo.defers_amends = True
     m_repo.amend_commits.side_effect = CommandError("amend failed")
@@ -1763,9 +1745,7 @@ def test_run_submit_fallback_warning(m_logger, error, warned):
     assert m_logger.warning.called == warned
 
 
-def test_ai_review_not_called_without_flag(
-    m_conduit, m_repo, m_validate, m_logger, m_config
-):
+def test_ai_review_not_called_without_flag(m_conduit, m_repo, m_validate, m_logger):
     commits = [commit(bug_id="1")]
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=False)
@@ -1776,7 +1756,7 @@ def test_ai_review_not_called_without_flag(
 
 
 def test_ai_review_failure_does_not_abort_submission(
-    m_conduit, m_repo, m_validate, m_logger, m_config
+    m_conduit, m_repo, m_validate, m_logger
 ):
     commits = [commit(bug_id="1")]
     m_repo.commit_stack.return_value = commits
@@ -1792,7 +1772,7 @@ def test_ai_review_failure_does_not_abort_submission(
 
 
 def test_uplift_first_public_parent_uses_train_head(
-    m_conduit, m_repo, m_validate, m_logger, m_config
+    m_conduit, m_repo, m_validate, m_logger
 ):
     """`firstPublicParent` for uplifts should come from the train's head."""
     commits = [commit(bug_id="1")]
@@ -1818,7 +1798,7 @@ def test_uplift_first_public_parent_uses_train_head(
 
 
 def test_uplift_no_rebase_off_train_uses_public_base(
-    m_conduit, m_repo, m_validate, m_logger, m_config
+    m_conduit, m_repo, m_validate, m_logger
 ):
     """`--no-rebase` off the train should keep the commits' own public base.
 
@@ -1844,7 +1824,7 @@ def test_uplift_no_rebase_off_train_uses_public_base(
 
 
 def test_uplift_no_rebase_on_train_uses_train_head(
-    m_conduit, m_repo, m_validate, m_logger, m_config
+    m_conduit, m_repo, m_validate, m_logger
 ):
     """`--no-rebase` commits already on the train should report the train head."""
     commits = [commit(bug_id="1")]
@@ -1867,7 +1847,7 @@ def test_uplift_no_rebase_on_train_uses_train_head(
 
 
 def test_ai_review_skipped_for_non_submitted_commits(
-    m_conduit, m_repo, m_validate, m_logger, m_config
+    m_conduit, m_repo, m_validate, m_logger
 ):
     submitted = commit(bug_id="1")
     skipped = commit(bug_id="1", submit=False)
@@ -1879,9 +1859,7 @@ def test_ai_review_skipped_for_non_submitted_commits(
     assert m_conduit.request_ai_review.call_count == 1
 
 
-def test_ai_review_triggered_by_config(
-    m_conduit, m_repo, m_validate, m_logger, m_config
-):
+def test_ai_review_triggered_by_config(m_conduit, m_repo, m_validate, m_logger):
     commits = [commit(bug_id="1")]
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=False, ai_review=True)
@@ -1891,22 +1869,23 @@ def test_ai_review_triggered_by_config(
     assert m_conduit.request_ai_review.call_count == 1
 
 
-def test_ai_review_config_hint_shown(m_conduit, m_repo, m_validate, m_logger, m_config):
+def test_ai_review_config_hint_shown(m_conduit, m_repo, m_validate, m_logger):
     commits = [commit(bug_id="1")]
     m_repo.commit_stack.return_value = commits
     options = submit_options(ai=True, ai_review=False)
+    session = repo_session(m_repo, conduit=m_conduit)
 
-    submit.submit_stack(repo_session(m_repo, conduit=m_conduit), options)
+    submit.submit_stack(session, options)
 
     m_logger.info.assert_any_call(
         "Tip: to always request AI review on new revisions, set "
         "submit.ai_review to true in %s",
-        m_config.filename,
+        session.config.filename,
     )
 
 
 def test_ai_review_skipped_for_updates_with_config(
-    m_conduit, m_repo, m_validate, m_logger, m_config
+    m_conduit, m_repo, m_validate, m_logger
 ):
     # Commit with rev_id set simulates an update to an existing revision.
     commits = [
@@ -1925,7 +1904,7 @@ def test_ai_review_skipped_for_updates_with_config(
 
 
 def test_ai_review_requested_for_updates_with_flag(
-    m_conduit, m_repo, m_validate, m_logger, m_config
+    m_conduit, m_repo, m_validate, m_logger
 ):
     # --ai flag should always request AI review, even for updates.
     commits = [
@@ -1944,7 +1923,7 @@ def test_ai_review_requested_for_updates_with_flag(
 
 
 def test_ai_review_config_hint_not_shown_when_config_set(
-    m_conduit, m_repo, m_validate, m_logger, m_config
+    m_conduit, m_repo, m_validate, m_logger
 ):
     commits = [commit(bug_id="1")]
     m_repo.commit_stack.return_value = commits
@@ -1969,7 +1948,6 @@ def test_no_stack_linking(
     m_repo,
     m_validate,
     m_logger,
-    m_config,
     no_stack,
     expected_second_parent,
 ):
@@ -2120,7 +2098,9 @@ def test_submit_options_from_args():
     """`SubmitOptions.from_args` keeps the flags and marks `uplift` runs."""
     test_config = Config(should_access_file=False)
     options = submit.SubmitOptions.from_args(
-        mozphab.parse_args(["submit", "-r", "alice", "-R", "bob", "--wip"]),
+        mozphab.parse_args(
+            ["submit", "-r", "alice", "-R", "bob", "--wip"], test_config
+        ),
         test_config,
     )
     assert options.reviewers == ("alice",), "`-r` should set the reviewers."
@@ -2130,7 +2110,7 @@ def test_submit_options_from_args():
 
     uplift = submit.UpliftSettings(repository=BETA, train="beta", no_rebase=True)
     options = submit.SubmitOptions.from_args(
-        mozphab.parse_args(["uplift", "--train", "beta", "--no-rebase"]),
+        mozphab.parse_args(["uplift", "--train", "beta", "--no-rebase"], test_config),
         test_config,
         uplift=uplift,
     )
@@ -2143,7 +2123,7 @@ def test_submit_options_from_args():
     test_config.review_queue_reminder_frequency = 0
     test_config.review_queue_reminder_include_groups = False
     options = submit.SubmitOptions.from_args(
-        mozphab.parse_args(["submit"]), test_config
+        mozphab.parse_args(["submit"], test_config), test_config
     )
     assert (
         options.auto_submit
@@ -2173,7 +2153,7 @@ def test_submit_options_can_prompt(options, can_prompt):
 
 @pytest.mark.parametrize("force_vcs", [False, True])
 def test_force_vcs_skips_the_vcs_check(
-    m_conduit, m_repo, m_validate, m_logger, m_config, force_vcs
+    m_conduit, m_repo, m_validate, m_logger, force_vcs
 ):
     m_repo.commit_stack.return_value = [commit(bug_id="1")]
     options = submit_options(force_vcs=force_vcs)
@@ -2197,7 +2177,8 @@ def test_merge_conflict_from_args(tmp_path):
             str(conflict_path),
             "--merge-conflict-commit",
             "abc123",
-        ]
+        ],
+        Config(should_access_file=False),
     )
 
     assert submit.MergeConflict.from_args(args) == submit.MergeConflict(
@@ -2205,7 +2186,9 @@ def test_merge_conflict_from_args(tmp_path):
     ), "`--merge-conflict` and its commit should give the merge conflict."
     assert (
         submit.MergeConflict.from_args(
-            mozphab.parse_args(["uplift", "--train", "beta"])
+            mozphab.parse_args(
+                ["uplift", "--train", "beta"], Config(should_access_file=False)
+            )
         )
         is None
     ), "Uplifts without `--merge-conflict` shouldn't have a merge conflict."
@@ -2220,7 +2203,9 @@ def test_merge_conflict_from_args(tmp_path):
 )
 def test_merge_conflict_from_args_needs_both_flags(flags):
     """`--merge-conflict` and `--merge-conflict-commit` can't be used alone."""
-    args = mozphab.parse_args(["uplift", "--train", "beta", *flags])
+    args = mozphab.parse_args(
+        ["uplift", "--train", "beta", *flags], Config(should_access_file=False)
+    )
 
     with pytest.raises(exceptions.Error, match="must be used together"):
         submit.MergeConflict.from_args(args)
@@ -2283,7 +2268,7 @@ def revision_calls(m_conduit) -> list[str]:
 
 
 def test_merge_conflict_new_revision(
-    m_conflict_conduit, m_repo, m_validate, m_logger, m_config, merge_conflict
+    m_conflict_conduit, m_repo, m_validate, m_logger, merge_conflict
 ):
     """A new revision gets the merge conflict diff first, then its resolution."""
     commits = [commit(bug_id="1", node="abc" + "0" * 37)]
@@ -2331,7 +2316,7 @@ def test_find_merge_conflict_commit_matches_original_sha():
 
 
 def test_merge_conflict_only_for_matching_commit(
-    m_conflict_conduit, m_repo, m_validate, m_logger, m_config, merge_conflict
+    m_conflict_conduit, m_repo, m_validate, m_logger, merge_conflict
 ):
     """Only the commit matching `--merge-conflict-commit` gets the conflict diff."""
     commits = [
@@ -2367,7 +2352,7 @@ def test_merge_conflict_only_for_matching_commit(
 
 
 def test_merge_conflict_skipped_on_update(
-    m_conflict_conduit, m_repo, m_validate, m_logger, m_config, merge_conflict
+    m_conflict_conduit, m_repo, m_validate, m_logger, merge_conflict
 ):
     """The conflict isn't uploaded when the commit updates an existing revision."""
     commits = [
@@ -2412,7 +2397,6 @@ def test_merge_conflict_commit_must_match_one_commit(
     m_repo,
     m_validate,
     m_logger,
-    m_config,
     merge_conflict,
     sha,
     message,
@@ -2624,9 +2608,7 @@ def test_unassigned_bugs_warning(unassigned, present, absent):
         assert phrase not in text
 
 
-def test_submit_applies_the_validation(
-    m_conduit, m_repo, m_validate, m_logger, m_config
-):
+def test_submit_applies_the_validation(m_conduit, m_repo, m_validate, m_logger):
     """`submit_stack` skips the unchanged commits and links the existing revisions."""
     unchanged = commit(bug_id="1", body="Differential Revision: http://example.test/D1")
     changed = commit(bug_id="1", body="Differential Revision: http://example.test/D2")
@@ -2783,7 +2765,7 @@ def test_plan_reorg_advice_skipped(options):
 
 @pytest.mark.parametrize("changed", [False, True], ids=["unchanged", "changed"])
 def test_submit_warns_about_stale_dependencies(
-    m_conduit, m_repo, m_validate, m_logger, m_config, changed
+    m_conduit, m_repo, m_validate, m_logger, changed
 ):
     """A reordered stack gets the `reorg` hint, whether its patches changed or not.
 
@@ -2935,7 +2917,7 @@ def test_reorg_advice_finds_the_submitted_repository(
 
     # Inside a repository, an unknown first argument falls back to `submit`.
     m_find_repo_root.return_value = "/repo"
-    args = parse_args(shlex.split(command)[1:])
+    args = parse_args(shlex.split(command)[1:], Config(should_access_file=False))
     assert args.command == "reorg"
     assert (args.start_rev, args.end_rev) == ("aaa", "bbb")
     assert args.avoid_jj_vcs == options.avoid_jj

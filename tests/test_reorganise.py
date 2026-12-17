@@ -1134,7 +1134,7 @@ class TestReorganiseParser:
         subparsers = parent_parser.add_subparsers()
 
         # Add our reorganise parser
-        reorganise.add_parser(subparsers)
+        reorganise.add_parser(subparsers, Config(should_access_file=False))
 
         # Test parsing without --force flag
         args = parent_parser.parse_args(["reorg"])
@@ -1181,7 +1181,7 @@ class TestReorganiseParser:
 def test_reorg_options_from_args():
     """`ReorgOptions.from_args` combines `--no-hyperlinks` with the config."""
     test_config = Config(should_access_file=False)
-    args = mozphab.parse_args(["reorg"])
+    args = mozphab.parse_args(["reorg"], test_config)
 
     assert (
         reorganise.ReorgOptions.from_args(args, test_config)

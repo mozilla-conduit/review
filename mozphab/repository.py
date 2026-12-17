@@ -51,6 +51,15 @@ class RepositoryOptions:
     # The Git remotes to look for published commits on, overriding `git.remote`.
     upstream: tuple[str, ...] = ()
 
+    # The Git remotes from the `git.remote` config.
+    git_remote: tuple[str, ...] = ()
+
+    # The command running Git, from the `git.command_path` config.
+    git_command: tuple[str, ...] = tuple(environment.GIT_COMMAND)
+
+    # The command running Mercurial, from the `hg.command_path` config.
+    hg_command: tuple[str, ...] = tuple(environment.HG_COMMAND)
+
     @classmethod
     def from_args(cls, args: argparse.Namespace, config: Config) -> RepositoryOptions:
         """Build the options from the parsed command line and the user's config."""
@@ -59,6 +68,9 @@ class RepositoryOptions:
             avoid_jj=args.avoid_jj_vcs,
             safe_mode=args.safe_mode or config.safe_mode,
             upstream=tuple(args.upstream or ()),
+            git_remote=tuple(config.git_remote),
+            git_command=tuple(config.git_command),
+            hg_command=tuple(config.hg_command),
         )
 
 

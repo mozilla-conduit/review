@@ -25,11 +25,17 @@ from .conftest import make_session
 def profiles_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(environment, "MOZBUILD_PATH", str(tmp_path))
     monkeypatch.delenv("PROFILER_ORIGIN", raising=False)
-    monkeypatch.setattr(profile.config, "profiler_origin", "https://profiler.test")
     directory = tmp_path / "profiles"
     directory.mkdir()
     profiler.start()
     return directory
+
+
+@pytest.fixture
+def profile_config():
+    config = Config(should_access_file=False)
+    config.profiler_origin = "https://profiler.test"
+    return config
 
 
 def profile_args(path=None, list_profiles=False):
@@ -52,10 +58,10 @@ def fetch_profile(profiler_url, responses):
     return thread
 
 
-def test_open_latest_profile(profiles_dir, monkeypatch):
+def test_open_latest_profile(profiles_dir, profile_config):
     (profiles_dir / "profile-1.json").write_text('{"old": true}')
     (profiles_dir / "profile-2.json").write_text('{"new": true}')
-    monkeypatch.setattr(profile.config, "open_browser", True)
+    profile_config.open_browser = True
     responses = []
     threads = []
 
@@ -64,7 +70,7 @@ def test_open_latest_profile(profiles_dir, monkeypatch):
         return True
 
     with mock.patch("webbrowser.open_new_tab", side_effect=open_new_tab) as m_open:
-        profile.open_profile(make_session(), profile_args())
+        profile.open_profile(make_session(config=profile_config), profile_args())
 
     m_open.assert_called_once()
     threads[0].join()
@@ -75,10 +81,12 @@ def test_open_latest_profile(profiles_dir, monkeypatch):
     assert not profiler.enabled
 
 
-def test_open_profile_without_browser(profiles_dir, monkeypatch, caplog):
+def test_open_profile_without_browser(
+    profiles_dir, profile_config, monkeypatch, caplog
+):
     path = profiles_dir / "profile-1.json"
     path.write_text("{}")
-    monkeypatch.setattr(profile.config, "open_browser", False)
+    profile_config.open_browser = False
     caplog.set_level(logging.INFO)
     monkeypatch.setattr(
         profile.ProfileServer,
@@ -87,7 +95,9 @@ def test_open_profile_without_browser(profiles_dir, monkeypatch, caplog):
     )
 
     with mock.patch("webbrowser.open_new_tab") as m_open:
-        profile.open_profile(make_session(), profile_args(str(path)))
+        profile.open_profile(
+            make_session(config=profile_config), profile_args(str(path))
+        )
 
     m_open.assert_not_called()
     assert caplog.messages[-1].endswith("in your browser to view the profile.")
@@ -108,7 +118,9 @@ def test_open_profile_without_profiles(profiles_dir):
 def test_list_profiles(profiles_dir, caplog):
     caplog.set_level(logging.INFO)
     # Through `main`, to check the arguments it gives to the command.
-    mozphab.main(["profile", "--list"], is_development=True)
+    mozphab.main(
+        ["profile", "--list"], Config(should_access_file=False), is_development=True
+    )
     assert f"No profile found in {profiles_dir}" in caplog.messages
 
     for name in ("profile-1.json", "profile-2.json"):
@@ -125,7 +137,7 @@ def test_list_profiles(profiles_dir, caplog):
 @pytest.mark.parametrize("argv", [["help"], ["submit", "--help"], ["--no-such-arg"]])
 def test_argument_parsing_exit_does_not_save_a_profile(profiles_dir, argv):
     with pytest.raises(SystemExit):
-        mozphab.main(argv, is_development=True)
+        mozphab.main(argv, Config(should_access_file=False), is_development=True)
 
     assert profiler.save(20) is None
     assert list(profiles_dir.iterdir()) == []

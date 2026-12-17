@@ -4,7 +4,7 @@
 
 """End-to-end benchmark for the `moz-phab patch` workflow.
 
-Drives the real CLI through `mozphab.main([...], is_development=True)`
+Drives the real CLI through `mozphab.main([...], config, is_development=True)`
 against a real git repository (`git_repo_path` from `tests/conftest.py`)
 and the integration tests' `in_process` fixture. As in
 `test_bench_submit.py`, only the HTTP boundary is mocked, via a
@@ -110,11 +110,13 @@ def reset_repo_to_init(git_repo_path: Path, init_sha: str) -> None:
 
 
 @pytest.mark.benchmark
-def test_bench_patch_raw(in_process: None, git_repo_path: Path, init_sha: str) -> None:
+def test_bench_patch_raw(
+    in_process: None, config, git_repo_path: Path, init_sha: str
+) -> None:
     """Benchmark `moz-phab patch D1 --raw` for a single revision."""
     reset_repo_to_init(git_repo_path, init_sha)
 
     call_conduit.reset_mock()
     call_conduit.side_effect = make_patch_raw_dispatcher()
 
-    mozphab.main(["patch", "D1", "--raw"], is_development=True)
+    mozphab.main(["patch", "D1", "--raw"], config, is_development=True)

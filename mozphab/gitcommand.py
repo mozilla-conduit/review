@@ -12,16 +12,17 @@ from typing import (
     Any,
 )
 
-from .config import config
 from .exceptions import Error
 from .helpers import parse_config, which_path
 from .subprocess_wrapper import check_call, command_output
 
 
 class GitCommand:
-    def __init__(self, path: str, bare_repo_path: str | None = None):
+    def __init__(
+        self, path: str, command: tuple[str, ...], bare_repo_path: str | None = None
+    ):
         """Check if Git is available, set initial values."""
-        self.command = config.git_command.copy()
+        self.command = list(command)
         if not which_path(self.command[0]):
             raise Error("Failed to find Git executable ({})".format(self.command[0]))
 

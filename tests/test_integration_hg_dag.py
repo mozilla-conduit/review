@@ -34,7 +34,7 @@ def _checkout(repo, name):
     hg_out("update", repo["rev_map"][name])
 
 
-def submit_stack(repo, start, end, expected, wip=False):
+def submit_stack(config, repo, start, end, expected, wip=False):
     mozphab.main(
         [
             "submit",
@@ -45,6 +45,7 @@ def submit_stack(repo, start, end, expected, wip=False):
             repo["rev_map"][start],
             repo["rev_map"][end],
         ],
+        config,
         is_development=True,
     )
     log = hg_out("log", "--graph", "--template", r"{desc|firstline}\n")
@@ -81,13 +82,14 @@ def _conduit_side_effect(calls=1):
     return side_effect
 
 
-def test_submit_wip(in_process, hg_repo_path):
+def test_submit_wip(in_process, config, hg_repo_path):
     repo = _init_repo(hg_repo_path)
 
     call_conduit.side_effect = _conduit_side_effect()  # TODO verify bool
 
     _add_commit(repo, "R0", "A1")
     submit_stack(
+        config,
         repo,
         "A1",
         "A1",
@@ -117,7 +119,7 @@ o  init
     )
 
 
-def test_submit_single_1(in_process, hg_repo_path):
+def test_submit_single_1(in_process, config, hg_repo_path):
     repo = _init_repo(hg_repo_path)
 
     call_conduit.side_effect = _conduit_side_effect()
@@ -126,6 +128,7 @@ def test_submit_single_1(in_process, hg_repo_path):
     _add_commit(repo, "A1", "B1")
     _add_commit(repo, "B1", "C1")
     submit_stack(
+        config,
         repo,
         "A1",
         "A1",
@@ -143,7 +146,7 @@ o  init
     )
 
 
-def test_submit_single_2(in_process, hg_repo_path):
+def test_submit_single_2(in_process, config, hg_repo_path):
     repo = _init_repo(hg_repo_path)
 
     call_conduit.side_effect = _conduit_side_effect()
@@ -152,6 +155,7 @@ def test_submit_single_2(in_process, hg_repo_path):
     _add_commit(repo, "A1", "B1")
     _add_commit(repo, "A1", "B2")
     submit_stack(
+        config,
         repo,
         "A1",
         "A1",
@@ -169,7 +173,7 @@ o  init
     )
 
 
-def test_submit_single_3(in_process, hg_repo_path):
+def test_submit_single_3(in_process, config, hg_repo_path):
     repo = _init_repo(hg_repo_path)
 
     call_conduit.side_effect = _conduit_side_effect()
@@ -179,6 +183,7 @@ def test_submit_single_3(in_process, hg_repo_path):
     _add_commit(repo, "B1", "C1")
     _add_commit(repo, "B1", "C2")
     submit_stack(
+        config,
         repo,
         "A1",
         "A1",
@@ -198,7 +203,7 @@ o  init
     )
 
 
-def test_submit_stack_1(in_process, hg_repo_path):
+def test_submit_stack_1(in_process, config, hg_repo_path):
     repo = _init_repo(hg_repo_path)
 
     call_conduit.side_effect = _conduit_side_effect(2)
@@ -207,6 +212,7 @@ def test_submit_stack_1(in_process, hg_repo_path):
     _add_commit(repo, "A1", "B1")
     _checkout(repo, "A1")
     submit_stack(
+        config,
         repo,
         "A1",
         "B1",
@@ -222,7 +228,7 @@ o  init
     )
 
 
-def test_submit_stack_2(in_process, hg_repo_path):
+def test_submit_stack_2(in_process, config, hg_repo_path):
     repo = _init_repo(hg_repo_path)
 
     call_conduit.side_effect = _conduit_side_effect(2)
@@ -231,6 +237,7 @@ def test_submit_stack_2(in_process, hg_repo_path):
     _add_commit(repo, "A1", "B1")
     _add_commit(repo, "A1", "B2")
     submit_stack(
+        config,
         repo,
         "A1",
         "B1",
@@ -248,7 +255,7 @@ o  init
     )
 
 
-def test_submit_stack_3(in_process, hg_repo_path):
+def test_submit_stack_3(in_process, config, hg_repo_path):
     repo = _init_repo(hg_repo_path)
 
     call_conduit.side_effect = _conduit_side_effect(2)
@@ -258,6 +265,7 @@ def test_submit_stack_3(in_process, hg_repo_path):
     _add_commit(repo, "A1", "B2")
     _add_commit(repo, "B1", "C1")
     submit_stack(
+        config,
         repo,
         "A1",
         "B1",

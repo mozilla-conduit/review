@@ -10,7 +10,7 @@ from importlib import import_module
 
 from mozphab import commands
 
-from .config import config
+from .config import Config
 from .detect_repository import find_repo_root
 from .logger import logger
 
@@ -41,7 +41,8 @@ def should_fallback_to_submit(argv: list[str], commands: set[str]) -> bool:
     return True
 
 
-def parse_args(argv: list[str]) -> argparse.Namespace:
+def parse_args(argv: list[str], config: Config) -> argparse.Namespace:
+    """Parse the command line, showing `config`'s values as the defaults in the help."""
     main_parser = argparse.ArgumentParser(add_help=False)
     main_parser.add_argument("--version", action="store_true", help=argparse.SUPPRESS)
     main_parser.add_argument(
@@ -89,7 +90,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         module = import_module("mozphab.commands.{}".format(command))
         add_parser = getattr(module, "add_parser", None)
         if callable(add_parser):
-            add_parser(commands_parser)
+            add_parser(commands_parser, config)
             logger.debug("Command added - %s", command)
 
     help_parser = commands_parser.add_parser("help")

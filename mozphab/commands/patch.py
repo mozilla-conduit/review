@@ -11,10 +11,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from mozphab.conduit import ConduitAPI
-from mozphab.config import (
-    Config,
-    config,
-)
+from mozphab.config import Config
 from mozphab.exceptions import CommandError, Error, NonLinearException, NotFoundError
 from mozphab.helpers import assert_never, prepare_body, prompt, short_node
 from mozphab.logger import logger
@@ -367,7 +364,7 @@ def resolve_target_node(
 
 
 def fetch_revision_stack(
-    conduit: ConduitAPI, options: PatchOptions
+    conduit: ConduitAPI, config: Config, options: PatchOptions
 ) -> list[Revision] | None:
     """Return the revisions to patch, root first, or `None` if the user stops.
 
@@ -386,7 +383,7 @@ def fetch_revision_stack(
         shape, related_by_phid, options.include_abandoned
     )
 
-    include = ask_include_children(options, children, shape.children_non_linear)
+    include = ask_include_children(config, options, children, shape.children_non_linear)
     if include is None:
         return None
     return [*ancestors, revision, *(children if include else ())]
@@ -524,12 +521,15 @@ def filter_stack(
 
 
 def ask_include_children(
-    options: PatchOptions, children: Sequence[Revision], children_non_linear: bool
+    config: Config,
+    options: PatchOptions,
+    children: Sequence[Revision],
+    children_non_linear: bool,
 ) -> bool | None:
     """Return whether to patch the children too, or `None` if the user stops.
 
     Asks unless `--yes` or `patch.always_full_stack` says to include them, and
-    saves `patch.always_full_stack` when the user answers "Always".
+    saves `patch.always_full_stack` to `config` when the user answers "Always".
     """
     if children_non_linear:
         # The children can't be patched, but the rest of the stack still can.
@@ -728,7 +728,7 @@ def apply_to_working_tree(session: RepoSession, plan: PatchPlan):
     raw_diffs = download_raw_diffs(session.conduit, plan)
     for revision in plan.revisions:
         with wait_message("Applying %s.." % revision.monogram):
-            apply_patch(raw_diffs[revision.id], repo.path)
+            apply_patch(raw_diffs[revision.id], repo.path, repo.options.git_command)
         if revision.id != plan.revisions[-1].id:
             logger.info("%s applied", revision.monogram)
 
@@ -881,10 +881,10 @@ def patch(session: RepoSession, args: argparse.Namespace):
       option or doesn't help either
     * Error if `--diff-id` does not belong to any revision in the stack
     """
-    options = PatchOptions.from_args(args, config)
+    options = PatchOptions.from_args(args, session.config)
     check_environment(session, options)
 
-    revisions = fetch_revision_stack(session.conduit, options)
+    revisions = fetch_revision_stack(session.conduit, session.config, options)
     if revisions is None:
         return
 
@@ -930,7 +930,7 @@ def check_revision_id(value: str) -> int:
     )
 
 
-def add_parser(parser):
+def add_parser(parser, config: Config):
     patch_parser = parser.add_parser("patch", help="Patch from Phabricator revision.")
     patch_parser.add_argument(
         "revision_id", type=check_revision_id, help="Revision number."

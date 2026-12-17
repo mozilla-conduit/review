@@ -14,6 +14,7 @@ import pytest
 from mozphab import exceptions
 from mozphab.commands import list as list_command
 from mozphab.conduit import ConduitAPI
+from mozphab.config import Config
 from mozphab.models import RevisionStatus
 from mozphab.repository import Repository
 
@@ -381,7 +382,7 @@ def test_add_parser():
     subparsers = parent_parser.add_subparsers()
 
     # Add our list parser
-    list_command.add_parser(subparsers)
+    list_command.add_parser(subparsers, Config(should_access_file=False))
 
     # Test parsing with defaults
     args = parent_parser.parse_args(["list"])

@@ -29,7 +29,6 @@ from packaging.version import Version
 from mozphab import environment
 
 from .commits import Commit
-from .config import config
 from .diff import Diff
 from .exceptions import CommandError, Error, NotFoundError
 from .helpers import (
@@ -104,7 +103,7 @@ class Mercurial(Repository):
 
         super().__init__(path, dot_path, options=options)
         self.vcs = Vcs.HG
-        self._hg_binary = config.hg_command[0]
+        self._hg_binary = options.hg_command[0]
         # Set by `select_stack` once the commit range is known.
         self.revset = ""
         self.strip_nodes = []

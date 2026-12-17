@@ -17,7 +17,6 @@ from functools import lru_cache
 from mozphab import environment
 
 from .commits import Commit
-from .config import config
 from .diff import Diff
 from .exceptions import CommandError, Error, NotFoundError
 from .gitcommand import GitCommand
@@ -176,7 +175,7 @@ class Git(Repository):
         logger.debug("found git repo in %s", path)
         logger.debug("bare git repo path: %s", bare_path)
 
-        self.git = GitCommand(path, bare_path)
+        self.git = GitCommand(path, options.git_command, bare_path)
 
         if os.path.isfile(dot_path):
             # We're working from a worktree. Let's find the dot_path directory.
@@ -439,9 +438,10 @@ class Git(Repository):
             logger.debug(f"Using remote from `--upstream` arg: {upstream}.")
             return upstream
 
-        if config.git_remote:
-            logger.debug(f"Using remote from `git.remote` config: {config.git_remote}.")
-            return config.git_remote
+        if self.options.git_remote:
+            git_remote = list(self.options.git_remote)
+            logger.debug(f"Using remote from `git.remote` config: {git_remote}.")
+            return git_remote
 
         remotes: list[str] = self.git_out(["remote"])
 

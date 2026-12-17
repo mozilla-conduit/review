@@ -4,7 +4,7 @@
 
 """End-to-end benchmark for the `moz-phab submit` workflow.
 
-Drives the real CLI through `mozphab.main([...], is_development=True)`
+Drives the real CLI through `mozphab.main([...], config, is_development=True)`
 against a real git repository (`git_repo_path` from `tests/conftest.py`)
 and the integration tests' `in_process` fixture. Only the HTTP boundary
 (`ConduitAPI.call`) is mocked, via a function-based module-level
@@ -90,7 +90,7 @@ def reset_repo_to_init(git_repo_path: Path, init_sha: str) -> None:
 
 @pytest.mark.benchmark
 def test_bench_submit_create(
-    in_process: None, git_repo_path: Path, init_sha: str
+    in_process: None, config, git_repo_path: Path, init_sha: str
 ) -> None:
     """Benchmark `moz-phab submit` for a single new commit."""
     reset_repo_to_init(git_repo_path, init_sha)
@@ -104,5 +104,6 @@ def test_bench_submit_create(
 
     mozphab.main(
         ["submit", "--yes", "--bug", "1", init_sha],
+        config,
         is_development=True,
     )

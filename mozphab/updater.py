@@ -18,7 +18,7 @@ from packaging.version import parse as parse_version
 from mozphab import environment
 from mozphab.profiler import profiler
 
-from .config import config
+from .config import Config
 from .environment import MOZPHAB_VERSION, get_mozphab_version
 from .exceptions import Error
 from .logger import logger
@@ -99,12 +99,12 @@ def should_self_update(self_last_check: int, current_time: int) -> bool:
     return True
 
 
-def check_for_updates(force_check: bool = False) -> str | None:
+def check_for_updates(config: Config, force_check: bool = False) -> str | None:
     """Check if an update is available for `moz-phab`.
 
     Log a message about the new version, return the version as a `str` if it is
     found or return `None`. Use `force_check` to check for updates even when the
-    usual conditions aren't met.
+    usual conditions aren't met. The time of the check is saved to `config`.
     """
     logger.debug(f"Forced update check: {force_check}.")
 
@@ -180,19 +180,19 @@ def is_uv_tool_install() -> bool:
     return find_uv_receipt() is not None
 
 
-def self_upgrade():
+def self_upgrade(get_pre_releases: bool):
     """Upgrade ourselves, dispatching to the installer that owns this install."""
     if is_uv_tool_install():
-        uv_upgrade()
+        uv_upgrade(get_pre_releases)
     else:
-        pip_upgrade()
+        pip_upgrade(get_pre_releases)
 
 
-def uv_upgrade():
+def uv_upgrade(get_pre_releases: bool):
     """Upgrade ourselves with `uv tool upgrade`."""
     command = ["uv", "tool", "upgrade", environment.MOZPHAB_NAME]
 
-    if config.get_pre_releases:
+    if get_pre_releases:
         # `uv` excludes pre-releases by default; opt in to match the pip path.
         command += ["--prerelease", "allow"]
 
@@ -224,7 +224,7 @@ def uv_upgrade():
         )
 
 
-def pip_upgrade():
+def pip_upgrade(get_pre_releases: bool):
     """Upgrade ourselves with pip."""
 
     # Run pip using the current python executable to accommodate for virtualenvs
@@ -237,7 +237,7 @@ def pip_upgrade():
         + ["--disable-pip-version-check"]
     )
 
-    if config.get_pre_releases:
+    if get_pre_releases:
         command += ["--pre"]
 
     if not environment.DEBUG:

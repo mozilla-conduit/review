@@ -23,7 +23,7 @@ from mozphab.bmo import BMOAPIError, bmo
 from mozphab.checks import DIFF_CHECKS, OVERRIDE_HINTS, failed_checks
 from mozphab.commits import AiReviewState, Commit, MergeConflictDiffs
 from mozphab.conduit import ConduitAPI, ConduitAPIError, normalise_reviewer
-from mozphab.config import Config, config
+from mozphab.config import Config
 from mozphab.diff import Diff
 from mozphab.exceptions import (
     CommandError,
@@ -372,7 +372,7 @@ def show_review_queue_reminder(
         pending,
         plural,
         session.repo.phab_url,
-        config.filename,
+        session.config.filename,
     )
 
 
@@ -1706,15 +1706,15 @@ def submit_changes(
     elif not options.can_prompt:
         logger.info(
             "Automatically submitting (as per submit.auto_submit in %s)",
-            config.filename,
+            session.config.filename,
         )
     else:
         res = prompt(f"Submit to {repo.phab_url}", ["Yes", "No", "Always"])
         if res == "No":
             return []
         if res == "Always":
-            config.auto_submit = True
-            config.write()
+            session.config.auto_submit = True
+            session.config.write()
 
     # Process.
     telemetry().submission.process_time.start()
@@ -1800,7 +1800,7 @@ def submit_changes(
         logger.info(
             "Tip: to always request AI review on new revisions, set "
             "submit.ai_review to true in %s",
-            config.filename,
+            session.config.filename,
         )
 
     telemetry().submission.process_time.stop()
@@ -1810,7 +1810,7 @@ def submit_changes(
 
 
 def submit(session: RepoSession, args: argparse.Namespace) -> list[Commit]:
-    return run_submit(session, SubmitOptions.from_args(args, config))
+    return run_submit(session, SubmitOptions.from_args(args, session.config))
 
 
 def run_submit(session: RepoSession, options: SubmitOptions) -> list[Commit]:
@@ -1834,7 +1834,7 @@ def run_submit(session: RepoSession, options: SubmitOptions) -> list[Commit]:
         raise e
 
 
-def add_parser(parser):
+def add_parser(parser, config: Config):
     submit_parser = parser.add_parser(
         "submit",
         aliases=["upload"],
@@ -1844,11 +1844,11 @@ def add_parser(parser):
             "the submission process."
         ),
     )
-    add_submit_arguments(submit_parser)
+    add_submit_arguments(submit_parser, config)
     submit_parser.set_defaults(func=submit, needs_repo=True)
 
 
-def add_submit_arguments(parser):
+def add_submit_arguments(parser, config: Config):
     """Add `moz-phab submit` command line arguments to a parser."""
     parser.add_argument(
         "--path", "-p", help="Set path to repository (default: detected)."

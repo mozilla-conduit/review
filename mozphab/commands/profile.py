@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import quote
 
-from mozphab.config import Config, config
+from mozphab.config import Config
 from mozphab.exceptions import Error
 from mozphab.logger import logger
 from mozphab.profiler import list_profiles, profiler, profiles_dir
@@ -88,7 +88,7 @@ def print_profiles():
 
 
 def open_profile(session: Session, args: argparse.Namespace):
-    options = ProfileOptions.from_args(args, config)
+    options = ProfileOptions.from_args(args, session.config)
 
     # Don't let this run replace one of the profiles it lists or opens.
     profiler.disable()
@@ -130,7 +130,7 @@ def open_profile(session: Session, args: argparse.Namespace):
         server.server_close()
 
 
-def add_parser(parser):
+def add_parser(parser, config: Config):
     profile_parser = parser.add_parser(
         "profile",
         help="Open the profile of a previous run in the Firefox Profiler.",

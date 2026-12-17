@@ -5,7 +5,10 @@ from __future__ import annotations
 
 from unittest import mock
 
-from mozphab.args import should_fallback_to_submit
+import pytest
+
+from mozphab.args import parse_args, should_fallback_to_submit
+from mozphab.config import Config
 
 
 @mock.patch("mozphab.args.find_repo_root")
@@ -48,4 +51,17 @@ def test_should_fallback_to_submit(m_repo_root):
     assert not should_fallback_to_submit(argv, commands), (
         "Running `moz-phab` with unknown command outside of repo root should "
         "not result in fallback."
+    )
+
+
+def test_parse_args_help_shows_the_config(capsys):
+    config = Config(should_access_file=False)
+    config.auto_submit = True
+
+    with pytest.raises(SystemExit):
+        parse_args(["submit", "--help"], config)
+
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert "Submit without confirmation (default: True)." in help_text, (
+        "The help should show the defaults from the given config."
     )

@@ -101,7 +101,9 @@ def test_get_lando_url_for_phabricator():
 
 def test_repository_options_from_args():
     config = Config(should_access_file=False)
-    args = mozphab.parse_args(["submit", "--path", "repo", "-u", "upstream"])
+    args = mozphab.parse_args(
+        ["submit", "--path", "repo", "-u", "upstream"], Config(should_access_file=False)
+    )
 
     assert RepositoryOptions.from_args(args, config) == RepositoryOptions(
         path="repo", upstream=("upstream",)
@@ -117,6 +119,16 @@ def test_repository_options_from_args():
     assert RepositoryOptions.from_args(args, config).safe_mode, (
         "`--safe-mode` should enable safe mode."
     )
+
+    config.git_remote = ["custom"]
+    config.git_command = ["/usr/bin/git"]
+    config.hg_command = ["/usr/bin/hg"]
+    options = RepositoryOptions.from_args(args, config)
+    assert options.git_remote == ("custom",), "`git.remote` should be kept."
+    assert options.git_command == ("/usr/bin/git",), (
+        "`git.command_path` should be kept."
+    )
+    assert options.hg_command == ("/usr/bin/hg",), "`hg.command_path` should be kept."
 
 
 # The tests below check every VCS backend behaves the same, using real repositories.

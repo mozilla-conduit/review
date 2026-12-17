@@ -10,7 +10,7 @@ from collections import OrderedDict
 from collections.abc import Container, Mapping, Sequence
 from dataclasses import dataclass
 
-from mozphab.config import Config, config
+from mozphab.config import Config
 from mozphab.exceptions import Error, StackSelectionError
 from mozphab.helpers import BUG_ID_RE, augment_commits_from_body, prompt
 from mozphab.logger import logger
@@ -786,7 +786,7 @@ def reorganise_inner(session: RepoSession, options: ReorgOptions):
 def reorganise(session: RepoSession, args: argparse.Namespace):
     """Reorganise the stack on Phabricator to match the stack in the local VCS."""
     repo = session.repo
-    options = ReorgOptions.from_args(args, config)
+    options = ReorgOptions.from_args(args, session.config)
     # Selecting the stack fails like a bad argument would, without the hint
     # about `--force` below.
     repo.select_stack(options.stack)
@@ -804,7 +804,7 @@ def reorganise(session: RepoSession, args: argparse.Namespace):
         raise e
 
 
-def add_parser(parser):
+def add_parser(parser, config: Config):
     reorg_parser = parser.add_parser("reorg", help="Reorganise commits in Phabricator.")
     reorg_parser.add_argument(
         "--yes",

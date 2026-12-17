@@ -38,7 +38,7 @@ check_call_by_line.side_effect = by_line_mock
 initial_sha = None
 
 
-def test_submit_create(in_process, git_repo_path: pathlib.Path, init_sha):
+def test_submit_create(in_process, config, git_repo_path: pathlib.Path, init_sha):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
         # ping
@@ -61,7 +61,9 @@ def test_submit_create(in_process, git_repo_path: pathlib.Path, init_sha):
     git_out("commit", "--file", "msg")
     (git_repo_path / "untracked").write_text("a\n")
 
-    mozphab.main(["submit", "--yes", "--bug", "1", init_sha], is_development=True)
+    mozphab.main(
+        ["submit", "--yes", "--bug", "1", init_sha], config, is_development=True
+    )
 
     log = git_out("log", "--format=%s%n%n%b", "-1")
     expected = """
@@ -174,7 +176,7 @@ Differential Revision: http://example.test/D123
 
 
 def test_submit_leaves_worktree_untouched(
-    in_process, git_repo_path: pathlib.Path, init_sha
+    in_process, config, git_repo_path: pathlib.Path, init_sha
 ):
     """Submit must not touch worktree files.
 
@@ -209,7 +211,9 @@ def test_submit_leaves_worktree_untouched(
     watched = [git_repo_path / "X"]
     before = {path: path.stat().st_mtime_ns for path in watched}
 
-    mozphab.main(["submit", "--yes", "--bug", "1", init_sha], is_development=True)
+    mozphab.main(
+        ["submit", "--yes", "--bug", "1", init_sha], config, is_development=True
+    )
 
     after = {path: path.stat().st_mtime_ns for path in watched}
     assert after == before, (
@@ -219,7 +223,7 @@ def test_submit_leaves_worktree_untouched(
 
 
 def test_submit_create_added_not_commited(
-    in_process, git_repo_path: pathlib.Path, init_sha
+    in_process, config, git_repo_path: pathlib.Path, init_sha
 ):
     call_conduit.side_effect = (
         # ping
@@ -244,13 +248,16 @@ def test_submit_create_added_not_commited(
     git_out("add", "untracked")
 
     with pytest.raises(exceptions.Error) as excinfo:
-        mozphab.main(["submit", "--yes", "--bug", "1", init_sha], is_development=True)
+        mozphab.main(
+            ["submit", "--yes", "--bug", "1", init_sha], config, is_development=True
+        )
 
     assert "Uncommitted changes present." in str(excinfo.value)
 
 
 def test_submit_create_conflict_markers(
     in_process,
+    config,
     git_repo_path: pathlib.Path,
     init_sha,
     caplog: pytest.LogCaptureFixture,
@@ -267,7 +274,9 @@ def test_submit_create_conflict_markers(
     git_out("commit", "-m", "conflicted")
 
     with pytest.raises(exceptions.Error) as excinfo:
-        mozphab.main(["submit", "--yes", "--bug", "1", init_sha], is_development=True)
+        mozphab.main(
+            ["submit", "--yes", "--bug", "1", init_sha], config, is_development=True
+        )
 
     assert "Conflict markers found in:" in str(excinfo.value)
     assert " X" in str(excinfo.value)
@@ -289,6 +298,7 @@ def test_submit_create_conflict_markers(
     caplog.clear()
     mozphab.main(
         ["submit", "--yes", "--force", "--bug", "1", init_sha],
+        config,
         is_development=True,
     )
     methods = [c.args[0] for c in call_conduit.call_args_list]
@@ -330,6 +340,7 @@ def test_submit_create_conflict_markers(
 )
 def test_submit_create_rejected_files(
     in_process,
+    config,
     git_repo_path: pathlib.Path,
     init_sha,
     caplog: pytest.LogCaptureFixture,
@@ -350,7 +361,9 @@ def test_submit_create_rejected_files(
     git_out("commit", "-m", "rejected")
 
     with pytest.raises(exceptions.Error) as excinfo:
-        mozphab.main(["submit", "--yes", "--bug", "1", init_sha], is_development=True)
+        mozphab.main(
+            ["submit", "--yes", "--bug", "1", init_sha], config, is_development=True
+        )
 
     assert message in str(excinfo.value)
     assert f" {path}" in str(excinfo.value)
@@ -372,6 +385,7 @@ def test_submit_create_rejected_files(
     caplog.clear()
     mozphab.main(
         ["submit", "--yes", "--bypass-check", check, "--bug", "1", init_sha],
+        config,
         is_development=True,
     )
     methods = [c.args[0] for c in call_conduit.call_args_list]
@@ -384,7 +398,7 @@ def test_submit_create_rejected_files(
 
 @mock.patch("mozphab.commands.submit.prompt", return_value="Yes")
 def test_submit_create_adds_override_hint(
-    m_prompt, in_process, git_repo_path: pathlib.Path, init_sha
+    m_prompt, in_process, config, git_repo_path: pathlib.Path, init_sha
 ):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
@@ -404,7 +418,7 @@ def test_submit_create_adds_override_hint(
     git_out("add", ".")
     git_out("commit", "-m", "Bug 1 - workflow")
 
-    mozphab.main(["submit", "--bug", "1", init_sha], is_development=True)
+    mozphab.main(["submit", "--bug", "1", init_sha], config, is_development=True)
 
     assert "DOT_GITHUB_OVERRIDE" in m_prompt.call_args_list[-1].args[0]
     assert (
@@ -426,6 +440,7 @@ def test_submit_create_adds_override_hint(
 def test_submit_create_force_skips_override_prompt(
     m_prompt,
     in_process,
+    config,
     git_repo_path: pathlib.Path,
     init_sha,
     caplog: pytest.LogCaptureFixture,
@@ -448,7 +463,9 @@ def test_submit_create_force_skips_override_prompt(
     git_out("add", ".")
     git_out("commit", "-m", "Bug 1 - workflow")
 
-    mozphab.main(["submit", "--force", "--bug", "1", init_sha], is_development=True)
+    mozphab.main(
+        ["submit", "--force", "--bug", "1", init_sha], config, is_development=True
+    )
 
     # Only the "Submit to" confirmation is shown.
     prompts = [c.args[0] for c in m_prompt.call_args_list]
@@ -462,7 +479,9 @@ def test_submit_create_force_skips_override_prompt(
     )
 
 
-def test_submit_create_no_bug(in_process, git_repo_path: pathlib.Path, init_sha):
+def test_submit_create_no_bug(
+    in_process, config, git_repo_path: pathlib.Path, init_sha
+):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
         # ping
@@ -485,7 +504,7 @@ def test_submit_create_no_bug(in_process, git_repo_path: pathlib.Path, init_sha)
     msgfile.write_text("A r?alice")
     git_out("commit", "--file", "msg")
 
-    mozphab.main(["submit", "--yes", "--no-bug", init_sha], is_development=True)
+    mozphab.main(["submit", "--yes", "--no-bug", init_sha], config, is_development=True)
 
     log = git_out("log", "--format=%s%n%n%b", "-1")
     expected = """
@@ -497,7 +516,7 @@ Differential Revision: http://example.test/D123
 
 
 def test_submit_create_binary(
-    in_process, git_repo_path: pathlib.Path, init_sha, data_file
+    in_process, config, git_repo_path: pathlib.Path, init_sha, data_file
 ):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
@@ -520,7 +539,9 @@ def test_submit_create_binary(
     git_out("add", ".")
     git_out("commit", "-m", "IMG")
 
-    mozphab.main(["submit", "--yes", "--bug", "1", init_sha], is_development=True)
+    mozphab.main(
+        ["submit", "--yes", "--bug", "1", init_sha], config, is_development=True
+    )
 
     log = git_out("log", "--format=%s%n%n%b", "-1")
     expected = """
@@ -543,7 +564,7 @@ Differential Revision: http://example.test/D123
 
 
 def test_submit_create_binary_existing(
-    in_process, git_repo_path: pathlib.Path, init_sha, data_file
+    in_process, config, git_repo_path: pathlib.Path, init_sha, data_file
 ):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
@@ -565,7 +586,9 @@ def test_submit_create_binary_existing(
     git_out("add", ".")
     git_out("commit", "-m", "IMG")
 
-    mozphab.main(["submit", "--yes", "--bug", "1", init_sha], is_development=True)
+    mozphab.main(
+        ["submit", "--yes", "--bug", "1", init_sha], config, is_development=True
+    )
 
     log = git_out("log", "--format=%s%n%n%b", "-1")
     expected = """
@@ -585,7 +608,7 @@ Differential Revision: http://example.test/D123
 
 
 def test_submit_create_binary_chunked(
-    in_process, git_repo_path: pathlib.Path, init_sha, data_file
+    in_process, config, git_repo_path: pathlib.Path, init_sha, data_file
 ):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
@@ -618,7 +641,9 @@ def test_submit_create_binary_chunked(
     git_out("add", ".")
     git_out("commit", "-m", "IMG")
 
-    mozphab.main(["submit", "--yes", "--bug", "1", init_sha], is_development=True)
+    mozphab.main(
+        ["submit", "--yes", "--bug", "1", init_sha], config, is_development=True
+    )
 
     log = git_out("log", "--format=%s%n%n%b", "-1")
     expected = """
@@ -676,7 +701,9 @@ Differential Revision: http://example.test/D123
     )
 
 
-def test_submit_create_no_checkout(in_process, git_repo_path: pathlib.Path, init_sha):
+def test_submit_create_no_checkout(
+    in_process, config, git_repo_path: pathlib.Path, init_sha
+):
     """Tests that updates which rewrite the commit message behave correctly.
 
     They should:
@@ -743,7 +770,9 @@ def test_submit_create_no_checkout(in_process, git_repo_path: pathlib.Path, init
 
     start_branch = git_out("rev-parse", "--abbrev-ref", "HEAD").strip()
 
-    mozphab.main(["submit", "--yes", "--bug", "1", init_sha], is_development=True)
+    mozphab.main(
+        ["submit", "--yes", "--bug", "1", init_sha], config, is_development=True
+    )
 
     current_branch = git_out("rev-parse", "--abbrev-ref", "HEAD").strip()
 
@@ -795,7 +824,7 @@ def test_submit_create_no_checkout(in_process, git_repo_path: pathlib.Path, init
     assert current_branch == start_branch, "The current branch has changed"
 
 
-def test_submit_update(in_process, git_repo_path: pathlib.Path, init_sha):
+def test_submit_update(in_process, config, git_repo_path: pathlib.Path, init_sha):
     call_conduit.reset_mock()
     call_conduit.side_effect = conduit_responses(
         {
@@ -828,6 +857,7 @@ def test_submit_update(in_process, git_repo_path: pathlib.Path, init_sha):
 
     mozphab.main(
         ["submit", "--yes", "--message", "update message ćwikła", init_sha],
+        config,
         is_development=True,
     )
 
@@ -852,7 +882,9 @@ def test_submit_update(in_process, git_repo_path: pathlib.Path, init_sha):
     )
 
 
-def test_submit_update_uplift(in_process, git_repo_path: pathlib.Path, init_sha):
+def test_submit_update_uplift(
+    in_process, config, git_repo_path: pathlib.Path, init_sha
+):
     call_conduit.reset_mock()
     call_conduit.side_effect = [
         # conduit.ping
@@ -884,7 +916,7 @@ def test_submit_update_uplift(in_process, git_repo_path: pathlib.Path, init_sha)
     )
     git_out("commit", "--file", "msg")
 
-    mozphab.main(["submit", "-y", init_sha], is_development=True)
+    mozphab.main(["submit", "-y", init_sha], config, is_development=True)
 
     log = git_out("log", "--format=%s%n%n%b", "-1").strip()
     expected = (
@@ -915,6 +947,7 @@ def test_submit_update_uplift(in_process, git_repo_path: pathlib.Path, init_sha)
 
 def test_submit_update_no_change(
     in_process,
+    config,
     git_repo_path: pathlib.Path,
     init_sha,
     git_sha,
@@ -951,6 +984,7 @@ Differential Revision: http://example.test/D123
 
     mozphab.main(
         ["submit", "--yes"] + [init_sha],
+        config,
         is_development=True,
     )
 
@@ -959,6 +993,7 @@ Differential Revision: http://example.test/D123
 
 def test_submit_update_test_plan_only(
     in_process,
+    config,
     git_repo_path: pathlib.Path,
     init_sha,
     git_sha,
@@ -996,6 +1031,7 @@ def test_submit_update_test_plan_only(
 
     mozphab.main(
         ["submit", "--yes", "--test-plan", "New plan", init_sha],
+        config,
         is_development=True,
     )
 
@@ -1013,7 +1049,7 @@ def test_submit_update_test_plan_only(
     )
 
 
-def test_submit_remove_cr(in_process, git_repo_path: pathlib.Path, init_sha):
+def test_submit_remove_cr(in_process, config, git_repo_path: pathlib.Path, init_sha):
     call_conduit.reset_mock()
     call_conduit.side_effect = [
         # ping
@@ -1040,7 +1076,7 @@ def test_submit_remove_cr(in_process, git_repo_path: pathlib.Path, init_sha):
     git_out("-c", "core.autocrlf=false", "add", "X")
     git_out("-c", "core.autocrlf=false", "commit", "-m", "B r?alice")
 
-    mozphab.main(["submit", "--yes", "--bug", "1", "-s"], is_development=True)
+    mozphab.main(["submit", "--yes", "--bug", "1", "-s"], config, is_development=True)
 
     call_conduit.assert_any_call(
         "differential.creatediff",
@@ -1048,7 +1084,9 @@ def test_submit_remove_cr(in_process, git_repo_path: pathlib.Path, init_sha):
     )
 
 
-def test_submit_remove_form_feed(in_process, git_repo_path: pathlib.Path, init_sha):
+def test_submit_remove_form_feed(
+    in_process, config, git_repo_path: pathlib.Path, init_sha
+):
     """Test deleting a file with a form feed character will not corrupt the diff."""
     call_conduit.side_effect = (
         # CREATE
@@ -1076,7 +1114,9 @@ def test_submit_remove_form_feed(in_process, git_repo_path: pathlib.Path, init_s
     git_out("commit", "-am", "B r?alice")
 
     call_conduit.reset_mock()
-    mozphab.main(["submit", "--yes", "--bug", "1", "HEAD~"], is_development=True)
+    mozphab.main(
+        ["submit", "--yes", "--bug", "1", "HEAD~"], config, is_development=True
+    )
 
     failing = True
     for arg in call_conduit.call_args_list:
@@ -1089,7 +1129,7 @@ def test_submit_remove_form_feed(in_process, git_repo_path: pathlib.Path, init_s
     assert not failing
 
 
-def test_submit_single_last(in_process, git_repo_path: pathlib.Path, init_sha):
+def test_submit_single_last(in_process, config, git_repo_path: pathlib.Path, init_sha):
     call_conduit.side_effect = (
         # ping
         {},
@@ -1108,7 +1148,9 @@ def test_submit_single_last(in_process, git_repo_path: pathlib.Path, init_sha):
     (git_repo_path / "X").write_text("b\n")
     git_out("commit", "-am", "B")
 
-    mozphab.main(["submit", "--yes", "--bug", "1", "--single"], is_development=True)
+    mozphab.main(
+        ["submit", "--yes", "--bug", "1", "--single"], config, is_development=True
+    )
 
     log = git_out("log", "--format=%s%n%n%b", "-2")
     expected = """\
@@ -1123,7 +1165,7 @@ A
 
 
 def test_submit_single_first(
-    in_process, git_repo_path: pathlib.Path, init_sha, git_sha
+    in_process, config, git_repo_path: pathlib.Path, init_sha, git_sha
 ):
     call_conduit.side_effect = (
         # ping
@@ -1145,7 +1187,7 @@ def test_submit_single_first(
     git_out("commit", "-am", "B")
 
     mozphab.main(
-        ["submit", "--yes", "--bug", "1", "--single", sha], is_development=True
+        ["submit", "--yes", "--bug", "1", "--single", sha], config, is_development=True
     )
 
     log = git_out("log", "--format=%s%n%n%b", "-2")
@@ -1160,7 +1202,9 @@ Differential Revision: http://example.test/D123
     assert log == expected
 
 
-def test_submit_update_no_message(in_process, git_repo_path: pathlib.Path, init_sha):
+def test_submit_update_no_message(
+    in_process, config, git_repo_path: pathlib.Path, init_sha
+):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
         # ping
@@ -1189,7 +1233,9 @@ Differential Revision: http://example.test/D123
     )
     git_out("commit", "--file", "msg")
 
-    mozphab.main(["submit", "--yes", "--bug", "1", init_sha], is_development=True)
+    mozphab.main(
+        ["submit", "--yes", "--bug", "1", init_sha], config, is_development=True
+    )
 
     log = git_out("log", "--format=%s%n%n%b", "-1")
     expected = """\
@@ -1202,7 +1248,11 @@ Differential Revision: http://example.test/D123
 
 
 def test_submit_update_revision_not_found(
-    in_process, git_repo_path: pathlib.Path, init_sha, caplog: pytest.LogCaptureFixture
+    in_process,
+    config,
+    git_repo_path: pathlib.Path,
+    init_sha,
+    caplog: pytest.LogCaptureFixture,
 ):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
@@ -1232,6 +1282,7 @@ def test_submit_update_revision_not_found(
             + ["--no-wip"]
             + ["--message", "update message ćwikła"]
             + [init_sha],
+            config,
             is_development=True,
         )
 
@@ -1242,6 +1293,7 @@ def test_submit_update_revision_not_found(
 def test_uplift_create(
     m_lando_url,
     in_process,
+    config,
     git_repo_path: pathlib.Path,
     init_sha: str,
     tmp_path: Path,
@@ -1318,6 +1370,7 @@ def test_uplift_create(
             str(out_file),
             init_sha,
         ],
+        config,
         is_development=True,
     )
 
@@ -1375,6 +1428,7 @@ def test_uplift_create(
 def test_uplift_create_with_merge_conflict(
     m_lando_url,
     in_process,
+    config,
     git_repo_path: pathlib.Path,
     init_sha: str,
     tmp_path: Path,
@@ -1480,6 +1534,7 @@ def test_uplift_create_with_merge_conflict(
             init_sha,
             "HEAD",
         ],
+        config,
         is_development=True,
     )
 
@@ -1526,7 +1581,7 @@ def test_uplift_create_with_merge_conflict(
     }, "Output should contain the revision and the diffs to compare."
 
 
-def test_empty_file(in_process, git_repo_path: pathlib.Path, init_sha):
+def test_empty_file(in_process, config, git_repo_path: pathlib.Path, init_sha):
     # Add an empty file
     call_conduit.side_effect = (
         # ping
@@ -1545,7 +1600,9 @@ def test_empty_file(in_process, git_repo_path: pathlib.Path, init_sha):
     git_out("add", ".")
     git_out("commit", "--message", "A")
 
-    mozphab.main(["submit", "--yes", "--bug", "1", init_sha], is_development=True)
+    mozphab.main(
+        ["submit", "--yes", "--bug", "1", init_sha], config, is_development=True
+    )
 
     # Check the raw message: `%b` would hide a stray blank line after the title.
     assert (
@@ -1606,7 +1663,9 @@ def test_empty_file(in_process, git_repo_path: pathlib.Path, init_sha):
     else:
         os.chmod(testfile, 0o0755)
     git_out("commit", "-a", "--message", "B")
-    mozphab.main(["submit", "--yes", "--bug", "1", "HEAD~"], is_development=True)
+    mozphab.main(
+        ["submit", "--yes", "--bug", "1", "HEAD~"], config, is_development=True
+    )
     log = git_out("log", "--format=%s%n%n%b", "-1")
     expected = """
 Bug 1 - B
@@ -1662,7 +1721,9 @@ Differential Revision: http://example.test/D124
     )
     testfile.unlink()
     git_out("commit", "-a", "--message", "C")
-    mozphab.main(["submit", "--yes", "--bug", "1", "HEAD~"], is_development=True)
+    mozphab.main(
+        ["submit", "--yes", "--bug", "1", "HEAD~"], config, is_development=True
+    )
     log = git_out("log", "--format=%s%n%n%b", "-1")
     expected = """
 Bug 1 - C
@@ -1708,7 +1769,7 @@ Differential Revision: http://example.test/D125
 
 
 def test_submit_create_with_test_plan(
-    in_process, git_repo_path: pathlib.Path, init_sha
+    in_process, config, git_repo_path: pathlib.Path, init_sha
 ):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
@@ -1731,6 +1792,7 @@ def test_submit_create_with_test_plan(
 
     mozphab.main(
         ["submit", "--yes", "--bug", "1", "--test-plan", "Run the tests", init_sha],
+        config,
         is_development=True,
     )
 
@@ -1750,7 +1812,7 @@ def test_submit_create_with_test_plan(
 
 
 def test_submit_create_without_test_plan_sends_no_testPlan_transaction(
-    in_process, git_repo_path: pathlib.Path, init_sha
+    in_process, config, git_repo_path: pathlib.Path, init_sha
 ):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
@@ -1771,7 +1833,9 @@ def test_submit_create_without_test_plan_sends_no_testPlan_transaction(
     git_out("add", ".")
     git_out("commit", "-m", "Bug 1 - test r=alice")
 
-    mozphab.main(["submit", "--yes", "--bug", "1", init_sha], is_development=True)
+    mozphab.main(
+        ["submit", "--yes", "--bug", "1", init_sha], config, is_development=True
+    )
 
     revision_edit_calls = [
         args
@@ -1787,7 +1851,7 @@ def test_submit_create_without_test_plan_sends_no_testPlan_transaction(
 
 
 def test_submit_update_without_test_plan_preserves_existing(
-    in_process, git_repo_path: pathlib.Path, init_sha
+    in_process, config, git_repo_path: pathlib.Path, init_sha
 ):
     call_conduit.reset_mock()
     call_conduit.side_effect = conduit_responses(
@@ -1827,7 +1891,7 @@ def test_submit_update_without_test_plan_preserves_existing(
         "Bug 1 - test r=alice\n\nDifferential Revision: http://example.test/D123",
     )
 
-    mozphab.main(["submit", "--yes", init_sha], is_development=True)
+    mozphab.main(["submit", "--yes", init_sha], config, is_development=True)
 
     revision_edit_calls = [
         args
@@ -1849,7 +1913,7 @@ def raw_diff(node, *args):
     )
 
 
-def test_get_patches(git_command, git_repo_path: pathlib.Path):
+def test_get_patches(git_repo_path: pathlib.Path):
     def commit(message, lines, binary):
         content = "".join(f"{line}\n" for line in lines).encode("latin-1")
         (git_repo_path / "X").write_bytes(content)
@@ -1902,7 +1966,7 @@ def test_get_patches(git_command, git_repo_path: pathlib.Path):
         assert not same_changes(patches[node], submitted)
 
 
-def test_get_patches_repeated_context(git_command, git_repo_path: pathlib.Path):
+def test_get_patches_repeated_context(git_repo_path: pathlib.Path):
     block = [f"line {i}\n" for i in range(12)]
 
     def commit(edited_block):
@@ -1928,7 +1992,7 @@ def test_get_patches_repeated_context(git_command, git_repo_path: pathlib.Path):
     assert not same_changes(patches[moved], submitted)
 
 
-def test_get_patches_copy(git_command, git_repo_path: pathlib.Path):
+def test_get_patches_copy(git_repo_path: pathlib.Path):
     lines = [f"line {i}\n" for i in range(40)]
 
     def commit(message, edits, copy_edits=None):

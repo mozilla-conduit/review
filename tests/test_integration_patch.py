@@ -27,6 +27,7 @@ def test_patch_raw(
     m_get_diffs,
     m_get_revs,
     in_process,
+    config,
     hg_repo_path,
     git_repo_path,
 ):
@@ -44,17 +45,17 @@ def test_patch_raw(
 
     m_print.reset_mock()
     m_call_conduit.return_value = PATCH_1_DIFF
-    mozphab.main(["patch", "D1", "--raw"], is_development=True)
+    mozphab.main(["patch", "D1", "--raw"], config, is_development=True)
     assert m_print.call_args_list == [mock.call(PATCH_1_DIFF)]
 
     m_print.reset_mock()
     m_call_conduit.return_value = BIN_PATCH_DIFF
-    mozphab.main(["patch", "D1", "--raw"], is_development=True)
+    mozphab.main(["patch", "D1", "--raw"], config, is_development=True)
     assert m_print.call_args_list == [mock.call(BIN_PATCH_DIFF)]
 
     m_print.reset_mock()
     m_call_conduit.return_value = BIN_PATCH_DIFF
-    mozphab.main(["patch", "D1", "--raw"], is_development=True)
+    mozphab.main(["patch", "D1", "--raw"], config, is_development=True)
     assert m_print.call_args_list == [mock.call(BIN_PATCH_DIFF)]
 
     m_print.reset_mock()
@@ -70,7 +71,7 @@ def test_patch_raw(
         1: PATCH_1_DIFF,
         2: PATCH_2_DIFF,
     }[args["diffID"]]
-    mozphab.main(["patch", "D2", "--raw"], is_development=True)
+    mozphab.main(["patch", "D2", "--raw"], config, is_development=True)
     assert m_print.call_args_list == [mock.call(PATCH_1_DIFF), mock.call(PATCH_2_DIFF)]
 
     # hg tests
@@ -78,17 +79,17 @@ def test_patch_raw(
 
     m_print.reset_mock()
     m_call_conduit.return_value = PATCH_1_DIFF
-    mozphab.main(["patch", "D1", "--raw"], is_development=True)
+    mozphab.main(["patch", "D1", "--raw"], config, is_development=True)
     assert m_print.call_args_list == [mock.call(PATCH_1_META + PATCH_1_DIFF)]
 
     m_print.reset_mock()
     m_call_conduit.return_value = BIN_PATCH_DIFF
-    mozphab.main(["patch", "D1", "--raw"], is_development=True)
+    mozphab.main(["patch", "D1", "--raw"], config, is_development=True)
     assert m_print.call_args_list == [mock.call(BIN_PATCH_META + BIN_PATCH_DIFF)]
 
     m_print.reset_mock()
     m_call_conduit.return_value = BIN_PATCH_DIFF
-    mozphab.main(["patch", "D1", "--raw"], is_development=True)
+    mozphab.main(["patch", "D1", "--raw"], config, is_development=True)
     assert m_print.call_args_list == [mock.call(BIN_PATCH_META + BIN_PATCH_DIFF)]
 
     m_print.reset_mock()
@@ -101,7 +102,7 @@ def test_patch_raw(
         1: PATCH_1_DIFF,
         2: PATCH_2_DIFF,
     }[args["diffID"]]
-    mozphab.main(["patch", "D2", "--raw"], is_development=True)
+    mozphab.main(["patch", "D2", "--raw"], config, is_development=True)
     assert m_print.call_args_list == [
         mock.call(PATCH_1_META + PATCH_1_DIFF),
         mock.call(PATCH_2_META + PATCH_2_DIFF),
@@ -118,6 +119,7 @@ def test_patch_format_patch(
     m_get_diffs,
     m_get_revs,
     in_process,
+    config,
     hg_repo_path,
     git_repo_path,
     tmp_path,
@@ -134,7 +136,7 @@ def test_patch_format_patch(
 
     m_print.reset_mock()
     m_call_conduit.return_value = PATCH_1_DIFF
-    mozphab.main(["patch", "D1", "--format-patch"], is_development=True)
+    mozphab.main(["patch", "D1", "--format-patch"], config, is_development=True)
     assert m_print.call_args_list == [mock.call(PATCH_1_MBOX + PATCH_1_DIFF)]
 
     mbox = tmp_path / "D1.patch"
@@ -164,7 +166,7 @@ def test_patch_format_patch(
         1: PATCH_1_DIFF,
         2: PATCH_2_DIFF,
     }[args["diffID"]]
-    mozphab.main(["patch", "D2", "--format-patch"], is_development=True)
+    mozphab.main(["patch", "D2", "--format-patch"], config, is_development=True)
     assert m_print.call_args_list == [
         mock.call(PATCH_1_MBOX + PATCH_1_DIFF),
         mock.call(PATCH_2_MBOX + PATCH_2_DIFF),
@@ -175,7 +177,7 @@ def test_patch_format_patch(
 
     m_print.reset_mock()
     m_call_conduit.return_value = PATCH_1_DIFF
-    mozphab.main(["patch", "D1", "--format-patch"], is_development=True)
+    mozphab.main(["patch", "D1", "--format-patch"], config, is_development=True)
     assert m_print.call_args_list == [mock.call(PATCH_1_META + PATCH_1_DIFF)]
 
 
@@ -189,6 +191,7 @@ def test_patch_no_commit(
     m_get_revs,
     m_hg_is_public,
     in_process,
+    config,
     hg_repo_path,
 ):
     m_get_revs.return_value = [REV_1]
@@ -204,7 +207,7 @@ def test_patch_no_commit(
         "differential.getrawdiff": PATCH_1_DIFF,
     }[method]
 
-    mozphab.main(["patch", "D1", "--no-commit"], is_development=True)
+    mozphab.main(["patch", "D1", "--no-commit"], config, is_development=True)
     assert sorted(os.listdir(str(hg_repo_path))) == [".arcconfig", ".hg", "X"]
     test_file = hg_repo_path / "X"
     assert test_file.read_text() == "a\n"
@@ -213,7 +216,7 @@ def test_patch_no_commit(
     test_file.unlink()
 
     m_call_conduit.side_effect = [BIN_PATCH_DIFF]
-    mozphab.main(["patch", "D1", "--no-commit"], is_development=True)
+    mozphab.main(["patch", "D1", "--no-commit"], config, is_development=True)
     assert sorted(os.listdir(str(hg_repo_path))) == [".arcconfig", ".hg", "sample.bin"]
     test_file = hg_repo_path / "sample.bin"
     test_file.unlink()
@@ -227,7 +230,7 @@ def test_patch_no_commit(
         1: PATCH_1_DIFF,
         2: PATCH_2_DIFF,
     }[args["diffID"]]
-    mozphab.main(["patch", "D2", "--no-commit"], is_development=True)
+    mozphab.main(["patch", "D2", "--no-commit"], config, is_development=True)
     assert sorted(os.listdir(str(hg_repo_path))) == [".arcconfig", ".hg", "X"]
     test_file = hg_repo_path / "X"
     assert test_file.read_text() == "b\n"
@@ -244,6 +247,7 @@ def test_git_patch_with_commit(
     m_get_revs,
     m_git_is_public,
     in_process,
+    config,
     git_repo_path,
 ):
     sha = git_out("rev-parse", "HEAD").rstrip("\n")
@@ -258,7 +262,7 @@ def test_git_patch_with_commit(
         "differential.getrawdiff": PATCH_1_DIFF,
     }[method]
 
-    mozphab.main(["patch", "D1", "--apply-to", "here"], is_development=True)
+    mozphab.main(["patch", "D1", "--apply-to", "here"], config, is_development=True)
     assert sorted(os.listdir(str(git_repo_path))) == [".arcconfig", ".git", "X"]
     test_file = git_repo_path / "X"
     assert test_file.read_text() == "a\n"
@@ -271,7 +275,7 @@ def test_git_patch_with_commit(
 
     time.sleep(1)  # to ensure the patch is applied with a different timestamp
     m_call_conduit.side_effect = [PATCH_1_DIFF]
-    mozphab.main(["patch", "D1"], is_development=True)
+    mozphab.main(["patch", "D1"], config, is_development=True)
     assert sorted(os.listdir(str(git_repo_path))) == [".arcconfig", ".git", "X"]
     test_file = git_repo_path / "X"
     assert test_file.read_text() == "a\n"
@@ -287,7 +291,7 @@ def test_git_patch_with_commit(
     m_get_revs.return_value = [REV_BIN]
     m_get_diffs.return_value = {"PHID-DIFF-3": diff_1}
     m_call_conduit.side_effect = [BIN_PATCH_DIFF]
-    mozphab.main(["patch", "D3"], is_development=True)
+    mozphab.main(["patch", "D3"], config, is_development=True)
     assert sorted(os.listdir(str(git_repo_path))) == [
         ".arcconfig",
         ".git",
@@ -314,7 +318,7 @@ def test_git_patch_with_commit(
         1: PATCH_1_DIFF,
         2: PATCH_2_DIFF,
     }[args["diffID"]]
-    mozphab.main(["patch", "D2"], is_development=True)
+    mozphab.main(["patch", "D2"], config, is_development=True)
     assert sorted(os.listdir(str(git_repo_path))) == [".arcconfig", ".git", "X"]
     test_file = git_repo_path / "X"
     assert test_file.read_text() == "b\n"
@@ -335,7 +339,7 @@ def test_git_patch_with_commit(
     m_get_revs.side_effect = ([REV_BIN],)
     m_get_diffs.return_value = {"PHID-DIFF-3": diff_1}
     m_call_conduit.side_effect = (PATCH_UTF8,)
-    mozphab.main(["patch", "D4"], is_development=True)
+    mozphab.main(["patch", "D4"], config, is_development=True)
     path = git_repo_path / "X"
     with path.open(encoding="utf-8") as f:
         line = f.readline().rstrip()
@@ -355,6 +359,7 @@ def test_git_patch_here_no_branch(
     m_git_is_public,
     m_prompt,
     in_process,
+    config,
     git_repo_path,
 ):
     """`--apply-to here --no-branch` applies on the current branch, as-is."""
@@ -373,7 +378,9 @@ def test_git_patch_here_no_branch(
     }[method]
 
     mozphab.main(
-        ["patch", "D1", "--apply-to", "here", "--no-branch"], is_development=True
+        ["patch", "D1", "--apply-to", "here", "--no-branch"],
+        config,
+        is_development=True,
     )
 
     # No detached HEAD, hence nothing to ask about.
@@ -401,6 +408,7 @@ def test_git_patch_here_without_retry_restores_branch(
     m_is_public,
     m_prompt,
     in_process,
+    config,
     git_repo_path,
     stack,
     no_branch,
@@ -450,6 +458,7 @@ def test_git_patch_here_without_retry_restores_branch(
     with pytest.raises(Error, match="Patch failed to apply"):
         mozphab.main(
             args,
+            config,
             is_development=True,
         )
 
@@ -478,6 +487,7 @@ def test_hg_patch_with_commit(
     m_get_revs,
     m_hg_is_public,
     in_process,
+    config,
     hg_repo_path,
 ):
     m_get_revs.return_value = [REV_1]
@@ -490,7 +500,7 @@ def test_hg_patch_with_commit(
         "differential.getrawdiff": PATCH_1_DIFF,
     }[method]
 
-    mozphab.main(["patch", "D1", "--apply-to", "here"], is_development=True)
+    mozphab.main(["patch", "D1", "--apply-to", "here"], config, is_development=True)
     assert sorted(os.listdir(str(hg_repo_path))) == [".arcconfig", ".hg", "X"]
     test_file = hg_repo_path / "X"
     assert test_file.read_text() == "a\n"
@@ -503,7 +513,7 @@ def test_hg_patch_with_commit(
     assert "o  changeset:   0:" in result
 
     m_call_conduit.side_effect = [BIN_PATCH_DIFF, 67]
-    mozphab.main(["patch", "D1"], is_development=True)
+    mozphab.main(["patch", "D1"], config, is_development=True)
     assert sorted(os.listdir(str(hg_repo_path))) == [".arcconfig", ".hg", "sample.bin"]
     result = hg_out("log", "-G")
     assert "@  changeset:   2" in result
@@ -523,7 +533,7 @@ def test_hg_patch_with_commit(
         1: PATCH_1_DIFF,
         2: PATCH_2_DIFF,
     }[args["diffID"]]
-    mozphab.main(["patch", "D2"], is_development=True)
+    mozphab.main(["patch", "D2"], config, is_development=True)
     assert sorted(os.listdir(str(hg_repo_path))) == [
         ".arcconfig",
         ".hg",
@@ -553,7 +563,7 @@ def test_hg_patch_with_commit(
         1: PATCH_1_DIFF,
         2: PATCH_2_DIFF,
     }[args["diffID"]]
-    mozphab.main(["patch", "--name=myfeature", "D2"], is_development=True)
+    mozphab.main(["patch", "--name=myfeature", "D2"], config, is_development=True)
     result = hg_out("log", "-G")
     assert "@  changeset:   3:" in result
     assert "|  bookmark:    myfeature" in result

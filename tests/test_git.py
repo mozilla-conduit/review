@@ -61,10 +61,9 @@ def test_get_public_base_node(m_git_out, git):
     assert git.get_public_base_node("no-public") is None
 
 
-@mock.patch("mozphab.git.config")
 @mock.patch("mozphab.git.Git.git_out")
-def test_get_base_remotes_with_git_remote(mock_git_out, mock_config, git):
-    mock_config.git_remote = ["custom"]
+def test_get_base_remotes_with_git_remote(mock_git_out, git):
+    git.options = RepositoryOptions(git_remote=("custom",))
     mock_git_out.return_value = ["origin", "upstream"]
 
     remotes = git.get_base_remotes()
@@ -74,24 +73,18 @@ def test_get_base_remotes_with_git_remote(mock_git_out, mock_config, git):
     mock_git_out.assert_not_called()
 
 
-@mock.patch("mozphab.git.config")
 @mock.patch("mozphab.git.Git.git_out")
-def test_get_base_remotes_with_remote_arg(mock_git_out, mock_config, git):
-    mock_config.git_remote = ["origin"]
-    git.options = RepositoryOptions(upstream=("custom",))
+def test_get_base_remotes_with_remote_arg(mock_git_out, git):
+    git.options = RepositoryOptions(upstream=("custom",), git_remote=("origin",))
 
     remotes = git.get_base_remotes()
     assert remotes == ["custom"], "--upstream arg should take priority."
     mock_git_out.assert_not_called()
 
 
-@mock.patch("mozphab.git.config")
 @mock.patch("mozphab.git.Git.git_out")
-def test_get_base_remotes_single(
-    mock_git_out, mock_config, git, caplog: pytest.LogCaptureFixture
-):
+def test_get_base_remotes_single(mock_git_out, git, caplog: pytest.LogCaptureFixture):
     caplog.set_level(logging.INFO)
-    mock_config.git_remote = []
     mock_git_out.return_value = ["onlyremote"]
 
     remotes = git.get_base_remotes()
@@ -102,12 +95,10 @@ def test_get_base_remotes_single(
     assert caplog.messages == ["Using the only available remote: onlyremote"]
 
 
-@mock.patch("mozphab.git.config")
 @mock.patch("mozphab.git.Git.git_out")
 def test_get_base_remotes_with_origin(
-    mock_git_out, mock_config, git, caplog: pytest.LogCaptureFixture
+    mock_git_out, git, caplog: pytest.LogCaptureFixture
 ):
-    mock_config.git_remote = []
     mock_git_out.return_value = ["upstream", "origin", "custom"]
 
     remotes = git.get_base_remotes()
@@ -118,12 +109,10 @@ def test_get_base_remotes_with_origin(
     assert caplog.messages == [Contains("Defaulting to 'origin'")]
 
 
-@mock.patch("mozphab.git.config")
 @mock.patch("mozphab.git.Git.git_out")
 def test_get_base_remotes_multiple_without_origin(
-    mock_git_out, mock_config, git, caplog: pytest.LogCaptureFixture
+    mock_git_out, git, caplog: pytest.LogCaptureFixture
 ):
-    mock_config.git_remote = []
     mock_git_out.return_value = ["upstream", "custom"]
 
     remotes = git.get_base_remotes()
@@ -137,13 +126,11 @@ def test_get_base_remotes_multiple_without_origin(
     ]
 
 
-@mock.patch("mozphab.git.config")
 @mock.patch("mozphab.git.Git.git_out")
 def test_get_base_remotes_is_cached(
-    mock_git_out, mock_config, git, caplog: pytest.LogCaptureFixture
+    mock_git_out, git, caplog: pytest.LogCaptureFixture
 ):
     caplog.set_level(logging.INFO)
-    mock_config.git_remote = []
     mock_git_out.return_value = ["onlyremote"]
 
     remotes = git.get_base_remotes()
@@ -390,11 +377,10 @@ def test_select_stack(m_git_get_first, git):
     assert git.revset is None, "No range should be set without unpublished commits."
 
 
-@mock.patch("mozphab.mozphab.config")
 @mock.patch("mozphab.gitcommand.parse_config")
 @mock.patch("mozphab.git.Git.get_first_unpublished_node")
 @mock.patch("mozphab.git.Git.git_out")
-def test_configure(m_git_git_out, m_git_get_first, m_parse_config, m_config, git):
+def test_configure(m_git_git_out, m_git_get_first, m_parse_config, git):
     def configure(safe_mode=False):
         git.options = RepositoryOptions(safe_mode=safe_mode)
         git.configure()

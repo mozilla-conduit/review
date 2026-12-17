@@ -27,7 +27,7 @@ arc_ping.return_value = False
 call_conduit = mock.Mock()
 
 
-def test_submit_create(in_process, hg_repo_path):
+def test_submit_create(in_process, config, hg_repo_path):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
         # ping
@@ -73,7 +73,7 @@ def test_submit_create(in_process, hg_repo_path):
     hg_out("commit", "-l", msg)
     msg.unlink()
 
-    mozphab.main(["submit", "--yes", "--bug", "1", "."], is_development=True)
+    mozphab.main(["submit", "--yes", "--bug", "1", "."], config, is_development=True)
 
     log = hg_out("log", "--template", r"{desc}\n", "--rev", ".")
     expected = """
@@ -278,7 +278,7 @@ Differential Revision: http://example.test/D123
     )
 
 
-def test_submit_create_no_trailing_newline(in_process, hg_repo_path):
+def test_submit_create_no_trailing_newline(in_process, config, hg_repo_path):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
         # ping
@@ -324,7 +324,7 @@ def test_submit_create_no_trailing_newline(in_process, hg_repo_path):
     hg_out("commit", "-l", msg)
     msg.unlink()
 
-    mozphab.main(["submit", "--yes", "--bug", "1", "."], is_development=True)
+    mozphab.main(["submit", "--yes", "--bug", "1", "."], config, is_development=True)
 
     log = hg_out("log", "--template", r"{desc}\n", "--rev", ".")
     expected = """
@@ -522,7 +522,7 @@ Differential Revision: http://example.test/D123
     )
 
 
-def test_submit_create_no_bug(in_process, hg_repo_path):
+def test_submit_create_no_bug(in_process, config, hg_repo_path):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
         # ping
@@ -540,7 +540,7 @@ def test_submit_create_no_bug(in_process, hg_repo_path):
     write_text(hg_repo_path / "x", "a")
     hg_out("add")
     hg_out("commit", "--message", "A r?alice")
-    mozphab.main(["submit", "--yes", "--no-bug", "."], is_development=True)
+    mozphab.main(["submit", "--yes", "--no-bug", "."], config, is_development=True)
 
     log = hg_out("log", "--template", r"{desc}\n", "--rev", ".")
     expected = """
@@ -551,7 +551,7 @@ Differential Revision: http://example.test/D123
     assert log.strip() == expected.strip()
 
 
-def test_submit_create_binary(in_process, hg_repo_path, data_file):
+def test_submit_create_binary(in_process, config, hg_repo_path, data_file):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
         # ping
@@ -573,7 +573,7 @@ def test_submit_create_binary(in_process, hg_repo_path, data_file):
     hg_out("add")
     hg_out("commit", "-m", "IMG")
 
-    mozphab.main(["submit", "--yes", "--bug", "1", "."], is_development=True)
+    mozphab.main(["submit", "--yes", "--bug", "1", "."], config, is_development=True)
 
     log = hg_out("log", "--template", r"{desc}\n", "--rev", ".")
     expected = """
@@ -595,7 +595,7 @@ Differential Revision: http://example.test/D123
     )
 
 
-def test_submit_create_binary_existing(in_process, hg_repo_path, data_file):
+def test_submit_create_binary_existing(in_process, config, hg_repo_path, data_file):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
         # ping
@@ -616,7 +616,7 @@ def test_submit_create_binary_existing(in_process, hg_repo_path, data_file):
     hg_out("add")
     hg_out("commit", "-m", "IMG")
 
-    mozphab.main(["submit", "--yes", "--bug", "1", "."], is_development=True)
+    mozphab.main(["submit", "--yes", "--bug", "1", "."], config, is_development=True)
 
     log = hg_out("log", "--template", r"{desc}\n", "--rev", ".")
     expected = """
@@ -635,7 +635,7 @@ Differential Revision: http://example.test/D123
     assert mock.call("file.upload", mock.ANY) not in call_conduit.call_args_list
 
 
-def test_submit_create_binary_chunked(in_process, hg_repo_path, data_file):
+def test_submit_create_binary_chunked(in_process, config, hg_repo_path, data_file):
     call_conduit.reset_mock()
     call_conduit.side_effect = (
         # ping
@@ -667,7 +667,7 @@ def test_submit_create_binary_chunked(in_process, hg_repo_path, data_file):
     hg_out("add")
     hg_out("commit", "-m", "IMG")
 
-    mozphab.main(["submit", "--yes", "--bug", "1", "."], is_development=True)
+    mozphab.main(["submit", "--yes", "--bug", "1", "."], config, is_development=True)
 
     log = hg_out("log", "--template", r"{desc}\n", "--rev", ".")
     expected = """
@@ -725,7 +725,7 @@ Differential Revision: http://example.test/D123
     )
 
 
-def test_submit_create_no_checkout(in_process, hg_repo_path):
+def test_submit_create_no_checkout(in_process, config, hg_repo_path):
     """Test that diffing is consistent without a checkout before generating diffs.
 
     This is a counterpart to test_integration_git.test_submit_create_no_checkout
@@ -792,7 +792,7 @@ def test_submit_create_no_checkout(in_process, hg_repo_path):
     hg_out("add")
     hg_out("commit", "-m", "second")
 
-    mozphab.main(["submit", "--yes", "--bug", "1", "-2"], is_development=True)
+    mozphab.main(["submit", "--yes", "--bug", "1", "-2"], config, is_development=True)
 
     expected_calls = [
         (
@@ -1026,7 +1026,7 @@ def test_submit_create_no_checkout(in_process, hg_repo_path):
         assert actual == expected
 
 
-def test_submit_remove_cr(in_process, hg_repo_path):
+def test_submit_remove_cr(in_process, config, hg_repo_path):
     call_conduit.reset_mock()
     call_conduit.side_effect = [
         # ping
@@ -1052,7 +1052,7 @@ def test_submit_remove_cr(in_process, hg_repo_path):
         f.write("a\nb\n")
     hg_out("commit", "--message", "B r?alice")
 
-    mozphab.main(["submit", "--yes", "--bug", "1", "-s"], is_development=True)
+    mozphab.main(["submit", "--yes", "--bug", "1", "-s"], config, is_development=True)
 
     call_conduit.assert_any_call(
         "differential.creatediff",
@@ -1060,7 +1060,7 @@ def test_submit_remove_cr(in_process, hg_repo_path):
     )
 
 
-def test_submit_single_first(in_process, hg_repo_path, hg_sha):
+def test_submit_single_first(in_process, config, hg_repo_path, hg_sha):
     call_conduit.side_effect = (
         # ping
         {},
@@ -1081,7 +1081,7 @@ def test_submit_single_first(in_process, hg_repo_path, hg_sha):
     hg_out("commit", "-m", "B")
 
     mozphab.main(
-        ["submit", "--yes", "--bug", "1", "--single", sha], is_development=True
+        ["submit", "--yes", "--bug", "1", "--single", sha], config, is_development=True
     )
 
     log = hg_out("log", "--template", r"{desc}\n---\n", "--limit", "2")
@@ -1096,7 +1096,7 @@ Differential Revision: http://example.test/D123
     assert log == expected
 
 
-def test_submit_single_last(in_process, hg_repo_path):
+def test_submit_single_last(in_process, config, hg_repo_path):
     call_conduit.side_effect = (
         # ping
         {},
@@ -1115,7 +1115,9 @@ def test_submit_single_last(in_process, hg_repo_path):
     write_text(hg_repo_path / "X", "b\n")
     hg_out("commit", "-m", "B")
 
-    mozphab.main(["submit", "--yes", "--bug", "1", "--single"], is_development=True)
+    mozphab.main(
+        ["submit", "--yes", "--bug", "1", "--single"], config, is_development=True
+    )
 
     log = hg_out("log", "--template", r"{desc}\n---\n", "--limit", "2")
     expected = """\
@@ -1129,7 +1131,7 @@ A
     assert log == expected
 
 
-def test_multiple_copy(in_process, hg_repo_path):
+def test_multiple_copy(in_process, config, hg_repo_path):
     call_conduit.side_effect = (
         # ping
         {},
@@ -1149,7 +1151,9 @@ def test_multiple_copy(in_process, hg_repo_path):
     hg_out("cp", "X", "X_copy_2")
     hg_out("commit", "-m", "multiple copy")
 
-    mozphab.main(["submit", "--yes", "--bug", "1", "--single"], is_development=True)
+    mozphab.main(
+        ["submit", "--yes", "--bug", "1", "--single"], config, is_development=True
+    )
 
     assert (
         mock.call(
@@ -1259,7 +1263,7 @@ def test_symlink_file_mode(in_process, hg_repo_path):
     platform.system() == "Windows",
     reason="Skipped because Windows cannot modify UMASK bits",
 )
-def test_empty_file(in_process, hg_repo_path, hg_sha):
+def test_empty_file(in_process, config, hg_repo_path, hg_sha):
     # Add empty file
     call_conduit.reset_mock()
     call_conduit.side_effect = (
@@ -1279,7 +1283,7 @@ def test_empty_file(in_process, hg_repo_path, hg_sha):
     hg_out("add")
     hg_out("commit", "-m", "A")
     sha = hg_sha()
-    mozphab.main(["submit", "--yes", "--bug", "1", sha], is_development=True)
+    mozphab.main(["submit", "--yes", "--bug", "1", sha], config, is_development=True)
     log = hg_out("log", "--template", r"{desc}\n", "--rev", ".")
     expected = """
 Bug 1 - A
@@ -1337,7 +1341,7 @@ Differential Revision: http://example.test/D123
 
     hg_out("commit", "-m", "B")
     sha = hg_sha()
-    mozphab.main(["submit", "--yes", "--bug", "1", sha], is_development=True)
+    mozphab.main(["submit", "--yes", "--bug", "1", sha], config, is_development=True)
     log = hg_out("log", "--template", r"{desc}\n", "--rev", ".")
     expected = """
 Bug 1 - B
@@ -1395,7 +1399,7 @@ Differential Revision: http://example.test/D124
     hg_out("addremove")
     hg_out("commit", "-m", "C")
     sha = hg_sha()
-    mozphab.main(["submit", "--yes", "--bug", "1", sha], is_development=True)
+    mozphab.main(["submit", "--yes", "--bug", "1", sha], config, is_development=True)
     log = hg_out("log", "--template", r"{desc}\n", "--rev", ".")
     expected = """
 Bug 1 - C

@@ -481,7 +481,10 @@ def test_uplift_options_from_args():
     test_config.open_browser = False
 
     options = UpliftOptions.from_args(
-        mozphab.parse_args(["uplift", "--train", "beta"]), test_config
+        mozphab.parse_args(
+            ["uplift", "--train", "beta"], Config(should_access_file=False)
+        ),
+        test_config,
     )
     assert options.train == "beta", "`--train` should be kept."
     assert not options.no_rebase, "Uplifts should be rebased by default."
@@ -490,6 +493,9 @@ def test_uplift_options_from_args():
     )
 
     options = UpliftOptions.from_args(
-        mozphab.parse_args(["uplift", "--open-browser"]), test_config
+        mozphab.parse_args(
+            ["uplift", "--open-browser"], Config(should_access_file=False)
+        ),
+        test_config,
     )
     assert options.open_browser, "`--open-browser` should override the config."

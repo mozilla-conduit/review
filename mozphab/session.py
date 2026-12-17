@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .conduit import ConduitAPI
+from .config import Config
 from .repository import Repository
 from .user import UserData
 
@@ -14,6 +15,7 @@ from .user import UserData
 class Session:
     """What `main` runs every command with, built once per run."""
 
+    config: Config
     user_data: UserData
     conduit: ConduitAPI
 

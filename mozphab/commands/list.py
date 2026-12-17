@@ -8,6 +8,7 @@ import json
 from dataclasses import dataclass
 from enum import Enum
 
+from mozphab.config import Config
 from mozphab.exceptions import Error
 from mozphab.logger import logger
 from mozphab.models import ReviewerStatus, RevisionStatus, revision_monogram
@@ -189,7 +190,7 @@ def list_revisions(session: RepoSession, args: argparse.Namespace):
     logger.info(f"Total: {len(revisions)} revision(s)")
 
 
-def add_parser(parser):
+def add_parser(parser, config: Config):
     """Add the list command parser."""
     list_parser = parser.add_parser(
         "list",

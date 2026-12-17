@@ -46,9 +46,13 @@ environment.SHOW_SPINNER = False
 environment.HTTP_ALLOWED = True
 
 
-def make_session(user_data: user.UserData | None = None) -> Session:
+def make_session(
+    user_data: user.UserData | None = None,
+    config: config_module.Config | None = None,
+) -> Session:
     """Return the `Session` `main` runs a command without a repository with."""
     return Session(
+        config=config or config_module.Config(should_access_file=False),
         user_data=user_data or user.UserData(),
         conduit=conduit_module.conduit,
     )
@@ -58,9 +62,11 @@ def repo_session(
     repo: repository.Repository,
     user_data: user.UserData | None = None,
     conduit: conduit_module.ConduitAPI | None = None,
+    config: config_module.Config | None = None,
 ) -> RepoSession:
     """Return the `RepoSession` `main` runs a command against `repo` with."""
     return RepoSession(
+        config=config or config_module.Config(should_access_file=False),
         user_data=user_data or user.UserData(),
         conduit=conduit or conduit_module.conduit,
         repo=repo,
@@ -216,12 +222,6 @@ def data_file():
 
 
 @pytest.fixture
-def git_command():
-    mozphab.config.git_command = ["git"]
-    return mozphab.config
-
-
-@pytest.fixture
 @mock.patch("mozphab.gitcommand.GitCommand.output_text")
 @mock.patch("mozphab.git.Git._get_current_head")
 @mock.patch("mozphab.repository.os.path")
@@ -234,7 +234,6 @@ def git(
     m_git_get_current_head,
     m_git_git_out,
     repo_phab_url,
-    git_command,
 ):
     m_read_json_field.return_value = "TEST"
     m_os_path.join = os.path.join
@@ -279,7 +278,6 @@ def hg(
     m_os_path.isfile.return_value = False
     m_repository.version = 4, 7, 1, "bleh"
     m_os_chdir.return_value = True
-    mozphab.config.hg_command = ["hg"]
     hg = Mercurial("x")
     hg.use_evolve = True
     hg.has_mq = False
@@ -431,7 +429,7 @@ def safe_environ(monkeypatch):
 
 @pytest.fixture
 def config():
-    """Replace the original config with the fake one."""
+    """Return a config read from a temporary file, for tests to pass to `main`."""
     with tempfile.NamedTemporaryFile() as temp:
         test_config = config_module.Config(filename=Path(temp.name))
         # Never let tests open a real browser window.
@@ -440,11 +438,8 @@ def config():
 
 
 @pytest.fixture
-def in_process(monkeypatch, safe_environ, request, config, user_data):
+def in_process(monkeypatch, safe_environ, request, user_data):
     """Set up an environment to run moz-phab within the current process."""
-    monkeypatch.setattr("mozphab.config.config", config)
-    monkeypatch.setattr("mozphab.git.config", config)
-    monkeypatch.setattr("mozphab.mercurial.config", config)
     # Defensive: even if a test forces `--open-browser`, never actually open one.
     monkeypatch.setattr("webbrowser.open", mock.Mock(return_value=False))
     # Make sure other tests didn't leak and mess up the module-level

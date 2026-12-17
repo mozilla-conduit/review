@@ -210,6 +210,7 @@ SUBMIT_CREATE_EXPECTED: dict[str, int] = {
 
 def test_submit_create_git_call_count(
     in_process: None,
+    config,
     git_repo_path: Path,
     init_sha: str,
     git_call_counter: Counter,
@@ -229,6 +230,7 @@ def test_submit_create_git_call_count(
 
     mozphab.main(
         ["submit", "--yes", "--bug", "1", init_sha],
+        config,
         is_development=True,
     )
 
@@ -253,6 +255,7 @@ PATCH_RAW_EXPECTED: dict[str, int] = {
 
 def test_patch_raw_git_call_count(
     in_process: None,
+    config,
     git_repo_path: Path,
     init_sha: str,
     git_call_counter: Counter,
@@ -262,7 +265,7 @@ def test_patch_raw_git_call_count(
     call_conduit.reset_mock()
     call_conduit.side_effect = make_patch_raw_dispatcher()
 
-    mozphab.main(["patch", "D1", "--raw"], is_development=True)
+    mozphab.main(["patch", "D1", "--raw"], config, is_development=True)
 
     assert dict(git_call_counter) == PATCH_RAW_EXPECTED, (
         "`moz-phab patch D1 --raw` invoked an unexpected set of git "
