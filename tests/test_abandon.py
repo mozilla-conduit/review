@@ -81,9 +81,9 @@ class TestAbandonRevisions(unittest.TestCase):
             ),
         ]
 
-    @mock.patch("mozphab.commands.abandon.conduit")
-    def test_abandon_revisions_success(self, mock_conduit):
+    def test_abandon_revisions_success(self):
         """Test successful abandonment of revisions."""
+        mock_conduit = mock.MagicMock()
         # Setup mocks
         mock_conduit.check.return_value = True
         mock_conduit.get_revisions.return_value = [
@@ -93,7 +93,7 @@ class TestAbandonRevisions(unittest.TestCase):
 
         # Call function
         abandon.abandon_revisions(
-            abandon.AbandonOptions(revision_ids=(123, 125), yes=True)
+            mock_conduit, abandon.AbandonOptions(revision_ids=(123, 125), yes=True)
         )
 
         # Verify API calls
@@ -113,9 +113,9 @@ class TestAbandonRevisions(unittest.TestCase):
         ]
         mock_conduit.apply_transactions_to_revision.assert_has_calls(expected_calls)
 
-    @mock.patch("mozphab.commands.abandon.conduit")
-    def test_abandon_already_abandoned(self, mock_conduit):
+    def test_abandon_already_abandoned(self):
         """Test handling of already abandoned revisions."""
+        mock_conduit = mock.MagicMock()
         # Setup mocks
         mock_conduit.check.return_value = True
         mock_conduit.get_revisions.return_value = [
@@ -125,7 +125,7 @@ class TestAbandonRevisions(unittest.TestCase):
         # Call function
         with self.assertLogs() as logging_watcher:
             abandon.abandon_revisions(
-                abandon.AbandonOptions(revision_ids=(124,), yes=True)
+                mock_conduit, abandon.AbandonOptions(revision_ids=(124,), yes=True)
             )
 
         # Verify no abandonment calls were made
@@ -137,42 +137,44 @@ class TestAbandonRevisions(unittest.TestCase):
             in logging_watcher.output
         )
 
-    @mock.patch("mozphab.commands.abandon.conduit")
-    def test_abandon_connection_failure(self, mock_conduit):
+    def test_abandon_connection_failure(self):
         """Test handling of connection failures."""
+        mock_conduit = mock.MagicMock()
         mock_conduit.check.return_value = False
 
         with pytest.raises(exceptions.Error) as cm:
             abandon.abandon_revisions(
-                abandon.AbandonOptions(revision_ids=(123,), yes=True)
+                mock_conduit, abandon.AbandonOptions(revision_ids=(123,), yes=True)
             )
 
         assert "Failed to use Conduit API" in str(cm.value)
 
-    @mock.patch("mozphab.commands.abandon.conduit")
-    def test_abandon_revisions_not_found(self, mock_conduit):
+    def test_abandon_revisions_not_found(self):
         """Test handling of revisions not found."""
+        mock_conduit = mock.MagicMock()
         mock_conduit.check.return_value = True
         mock_conduit.get_revisions.return_value = []
 
         with pytest.raises(exceptions.Error) as cm:
             abandon.abandon_revisions(
-                abandon.AbandonOptions(revision_ids=(999,), yes=True)
+                mock_conduit, abandon.AbandonOptions(revision_ids=(999,), yes=True)
             )
 
         assert "No revisions found" in str(cm.value)
 
-    @mock.patch("mozphab.commands.abandon.conduit")
     @mock.patch("mozphab.commands.abandon.prompt")
-    def test_abandon_with_confirmation_no(self, mock_prompt, mock_conduit):
+    def test_abandon_with_confirmation_no(self, mock_prompt):
         """Test abandonment with confirmation prompt answering No."""
+        mock_conduit = mock.MagicMock()
         # Setup mocks
         mock_conduit.check.return_value = True
         mock_conduit.get_revisions.return_value = [self.mock_revisions[0]]
         mock_prompt.return_value = "No"
 
         # Call function
-        abandon.abandon_revisions(abandon.AbandonOptions(revision_ids=(123,)))
+        abandon.abandon_revisions(
+            mock_conduit, abandon.AbandonOptions(revision_ids=(123,))
+        )
 
         # Verify prompt was called
         mock_prompt.assert_called_once_with("Abandon these revisions?", ["Yes", "No"])
@@ -180,17 +182,19 @@ class TestAbandonRevisions(unittest.TestCase):
         # Verify no abandonment calls were made
         mock_conduit.apply_transactions_to_revision.assert_not_called()
 
-    @mock.patch("mozphab.commands.abandon.conduit")
     @mock.patch("mozphab.commands.abandon.prompt")
-    def test_abandon_with_confirmation_yes(self, mock_prompt, mock_conduit):
+    def test_abandon_with_confirmation_yes(self, mock_prompt):
         """Test abandonment with confirmation prompt answering Yes."""
+        mock_conduit = mock.MagicMock()
         # Setup mocks
         mock_conduit.check.return_value = True
         mock_conduit.get_revisions.return_value = [self.mock_revisions[0]]
         mock_prompt.return_value = "Yes"
 
         # Call function
-        abandon.abandon_revisions(abandon.AbandonOptions(revision_ids=(123,)))
+        abandon.abandon_revisions(
+            mock_conduit, abandon.AbandonOptions(revision_ids=(123,))
+        )
 
         # Verify prompt was called
         mock_prompt.assert_called_once_with("Abandon these revisions?", ["Yes", "No"])
@@ -201,9 +205,9 @@ class TestAbandonRevisions(unittest.TestCase):
             transactions=[Transaction(TransactionType.ABANDON, True)],
         )
 
-    @mock.patch("mozphab.commands.abandon.conduit")
-    def test_abandon_mixed_statuses(self, mock_conduit):
+    def test_abandon_mixed_statuses(self):
         """Test abandonment with mixed revision statuses."""
+        mock_conduit = mock.MagicMock()
         # Setup mocks
         mock_conduit.check.return_value = True
         mock_conduit.get_revisions.return_value = self.mock_revisions  # Mix of statuses
@@ -211,7 +215,8 @@ class TestAbandonRevisions(unittest.TestCase):
         # Call function
         with self.assertLogs() as logging_watcher:
             abandon.abandon_revisions(
-                abandon.AbandonOptions(revision_ids=(123, 124, 125), yes=True)
+                mock_conduit,
+                abandon.AbandonOptions(revision_ids=(123, 124, 125), yes=True),
             )
 
         # Verify only non-abandoned revisions were processed
@@ -241,11 +246,12 @@ class TestAbandonMainFunction(unittest.TestCase):
         args = argparse.Namespace(revisions=[123, 124], yes=False)
 
         # Call function
-        abandon.abandon(None, args)
+        session = mock.MagicMock()
+        abandon.abandon(session, args)
 
         # Verify calls
         mock_abandon_revisions.assert_called_once_with(
-            abandon.AbandonOptions(revision_ids=(123, 124))
+            session.conduit, abandon.AbandonOptions(revision_ids=(123, 124))
         )
 
     @mock.patch("mozphab.commands.abandon.abandon_revisions")
@@ -257,7 +263,7 @@ class TestAbandonMainFunction(unittest.TestCase):
 
         # Verify error is propagated
         with pytest.raises(exceptions.Error) as cm:
-            abandon.abandon(None, args)
+            abandon.abandon(mock.MagicMock(), args)
 
         assert str(cm.value) == "Test error"
 

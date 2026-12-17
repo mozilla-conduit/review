@@ -18,6 +18,8 @@ from mozphab.conduit import ConduitAPIError
 from mozphab.config import Config
 from mozphab.models import Revision, RevisionStatus, Transaction, TransactionType
 
+from .conftest import repo_session
+
 
 def test_linkify_bugs_in_text_without_bmo_url():
     text = "Bug 1 - do a thing"
@@ -361,7 +363,7 @@ def test_reorg_calling_stack_transactions(
     mozphab.conduit.repo.commit_stack = mock.Mock()
     mozphab.conduit.repo.commit_stack.return_value = commits
     m_id2phid.return_value = rev_ids
-    reorganise.reorganise(git, Args())
+    reorganise.reorganise(repo_session(git), Args())
     m_trans.assert_called_once_with(*args, **kwargs)
 
 
@@ -380,7 +382,7 @@ def test_conduit_broken(m_check):
         end_rev = "."
 
     with pytest.raises(exceptions.Error) as e:
-        reorganise.reorganise(mock.MagicMock(), Args())
+        reorganise.reorganise(repo_session(mock.MagicMock()), Args())
 
     assert str(e.value) == "Failed to use Conduit API"
 
@@ -427,13 +429,13 @@ def test_commits_invalid(_augment, _check, git):
     mozphab.conduit.repo.commit_stack = mock.Mock()
     mozphab.conduit.repo.commit_stack.return_value = []
     with pytest.raises(exceptions.Error) as e:
-        reorganise.reorganise(git, Args())
+        reorganise.reorganise(repo_session(git), Args())
 
     assert str(e.value) == "Failed to find any commits to reorganise."
 
     mozphab.conduit.repo.commit_stack.return_value = [Commit(rev_id=None, name="A")]
     with pytest.raises(exceptions.Error) as e:
-        reorganise.reorganise(git, Args())
+        reorganise.reorganise(repo_session(git), Args())
 
     error = str(e.value)
     assert error.startswith("Found new commit in the local stack: A.")
@@ -463,7 +465,7 @@ def test_remote_stack_invalid(m_walk, m_ids, git, caplog: pytest.LogCaptureFixtu
         mock.patch("mozphab.commands.reorganise.convert_stackgraph_to_linear"),
         pytest.raises(exceptions.Error, match="TEST"),
     ):
-        reorganise.reorganise(git, Args())
+        reorganise.reorganise(repo_session(git), Args())
 
     assert caplog.messages == [
         "Remote stack is not linear.\nDetected stack:\nA <- B <- C"
@@ -727,7 +729,7 @@ def test_reorg_force_mode(
     m_force_trans.return_value = {"A": [Transaction(TransactionType.CHILDREN_SET, ())]}
     m_stack_trans.return_value = {"A": [Transaction(TransactionType.CHILDREN_SET, ())]}
 
-    reorganise.reorganise(git, Args())
+    reorganise.reorganise(repo_session(git), Args())
 
     if force_mode:
         m_force_trans.assert_called_once_with(
@@ -759,7 +761,7 @@ def test_force_mode_requires_all_local_revisions_on_phabricator(_augment, _check
     mozphab.conduit.repo.commit_stack.return_value = [Commit(rev_id=None, name="A")]
 
     with pytest.raises(exceptions.Error) as e:
-        reorganise.reorganise(git, Args())
+        reorganise.reorganise(repo_session(git), Args())
 
     assert (
         str(e.value)
@@ -784,7 +786,7 @@ def test_no_abandon_unconnected_requires_force(_check):
     _check.return_value = True
 
     with pytest.raises(exceptions.Error) as e:
-        reorganise.reorganise(mock.MagicMock(), Args())
+        reorganise.reorganise(repo_session(mock.MagicMock()), Args())
 
     assert str(e.value) == "--no-abandon-unconnected can only be used with --force"
 
@@ -877,7 +879,7 @@ def test_apply_transactions_error_names_revision(
     m_apply_transactions.side_effect = side_effect
 
     with pytest.raises(exceptions.Error) as e:
-        reorganise.reorganise(git, Args())
+        reorganise.reorganise(repo_session(git), Args())
 
     assert str(e.value) == expected
 
@@ -950,7 +952,7 @@ def test_swap_edits_old_parent_first(
         return_value=[Commit(rev_id=2, name="B"), Commit(rev_id=1, name="A")]
     )
 
-    reorganise.reorganise(git, args)
+    reorganise.reorganise(repo_session(git), args)
 
     assert m_apply_transactions.call_args_list == expected_calls
 
@@ -982,7 +984,7 @@ def test_force_mode_ignores_remote_stack_errors(
         mock.patch("mozphab.commands.reorganise.convert_stackgraph_to_linear"),
     ):
         # This should not raise an error in force mode
-        reorganise.reorganise(git, Args())
+        reorganise.reorganise(repo_session(git), Args())
 
     # Should log a warning instead of an error
     # Check that the specific warning was called
@@ -1064,7 +1066,7 @@ def test_force_mode_tolerates_nonlinear_stackgraph(
         ]
 
         # Must not raise.
-        reorganise.reorganise(git, Args())
+        reorganise.reorganise(repo_session(git), Args())
 
     # The warning for the linearizer fallback should have fired. The raw
     # stack_graph keys ({"A", "B", "Z"}) should have been passed as
@@ -1117,7 +1119,7 @@ def test_non_force_mode_rejects_nonlinear_stackgraph(
         pytest.raises(exceptions.Error, match="multiple children"),
     ):
         m_get_revs.return_value = [Revision(id=1, phid="A", stack_graph={"A": []})]
-        reorganise.reorganise(git, Args())
+        reorganise.reorganise(repo_session(git), Args())
 
     assert "Remote stack is not linear." in caplog.messages
 
@@ -1305,13 +1307,12 @@ def test_reorg_without_force_refuses_a_non_linear_stack():
     )
 
     with (
-        mock.patch.object(reorganise, "conduit", m_conduit),
         mock.patch.object(reorganise, "augment_commits_from_body"),
         mock.patch.object(reorganise, "prompt") as m_prompt,
         mock.patch.object(reorganise, "logger") as m_logger,
         pytest.raises(exceptions.Error, match="D1 has multiple children"),
     ):
-        reorganise.reorganise(m_repo, Args())
+        reorganise.reorganise(repo_session(m_repo, conduit=m_conduit), Args())
 
     m_logger.warning.assert_any_call(Contains("try using --force"))
     m_prompt.assert_not_called()
@@ -1325,11 +1326,12 @@ def test_reorg_without_force_links_a_new_revision_below_the_stack():
     )
 
     with (
-        mock.patch.object(reorganise, "conduit", m_conduit),
         mock.patch.object(reorganise, "augment_commits_from_body"),
         mock.patch.object(reorganise, "show_revision_glossary"),
     ):
-        reorganise.reorganise_inner(m_repo, reorganise.ReorgOptions(yes=True))
+        reorganise.reorganise_inner(
+            repo_session(m_repo, conduit=m_conduit), reorganise.ReorgOptions(yes=True)
+        )
 
     m_conduit.apply_transactions_to_revision.assert_called()
 
@@ -1351,12 +1353,12 @@ def test_reorg_of_a_sub_range_abandons_the_rest_of_the_stack(no_abandon):
     )
 
     with (
-        mock.patch.object(reorganise, "conduit", m_conduit),
         mock.patch.object(reorganise, "augment_commits_from_body"),
         mock.patch.object(reorganise, "show_revision_glossary"),
     ):
         reorganise.reorganise_inner(
-            m_repo, reorganise.ReorgOptions(yes=True, no_abandon=no_abandon)
+            repo_session(m_repo, conduit=m_conduit),
+            reorganise.ReorgOptions(yes=True, no_abandon=no_abandon),
         )
 
     transactions = {

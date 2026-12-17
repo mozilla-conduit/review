@@ -10,7 +10,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 
-from mozphab.conduit import conduit
+from mozphab.conduit import ConduitAPI
 from mozphab.config import (
     Config,
     config,
@@ -26,6 +26,7 @@ from mozphab.repository import (
     PatchRefs,
     Repository,
 )
+from mozphab.session import RepoSession
 from mozphab.spinner import wait_message
 
 
@@ -224,7 +225,7 @@ def get_diff_author_and_date(diff: RemoteDiff) -> tuple[str | None, int | None]:
     return author, diff.date_created
 
 
-def get_diff_by_id(diff_id: int) -> RemoteDiff:
+def get_diff_by_id(conduit: ConduitAPI, diff_id: int) -> RemoteDiff:
     """Return the diff with the ID `diff_id` from Phabricator."""
     diff_dict = conduit.get_diffs(ids=[diff_id])
     if not diff_dict:
@@ -365,18 +366,22 @@ def resolve_target_node(
         raise Error(msg)
 
 
-def fetch_revision_stack(options: PatchOptions) -> list[Revision] | None:
+def fetch_revision_stack(
+    conduit: ConduitAPI, options: PatchOptions
+) -> list[Revision] | None:
     """Return the revisions to patch, root first, or `None` if the user stops.
 
     Asks whether to include the children of the requested revision, unless
     `--yes` or `patch.always_full_stack` says to.
     """
-    revision = fetch_revision(options.revision_id)
+    revision = fetch_revision(conduit, options.revision_id)
     if options.skip_dependencies:
         return [revision]
 
     shape = stack_shape(revision)
-    related_by_phid = fetch_related_revisions(shape.ancestor_phids + shape.child_phids)
+    related_by_phid = fetch_related_revisions(
+        conduit, shape.ancestor_phids + shape.child_phids
+    )
     ancestors, children = filter_stack(
         shape, related_by_phid, options.include_abandoned
     )
@@ -387,7 +392,7 @@ def fetch_revision_stack(options: PatchOptions) -> list[Revision] | None:
     return [*ancestors, revision, *(children if include else ())]
 
 
-def fetch_revision(revision_id: int) -> Revision:
+def fetch_revision(conduit: ConduitAPI, revision_id: int) -> Revision:
     """Return the revision `revision_id` from Phabricator."""
     with wait_message("Fetching %s.." % revision_monogram(revision_id)):
         revisions = conduit.get_revisions(ids=[revision_id])
@@ -478,7 +483,9 @@ def get_children_from_stack_graph(
     return children
 
 
-def fetch_related_revisions(phids: Sequence[str]) -> dict[str, Revision]:
+def fetch_related_revisions(
+    conduit: ConduitAPI, phids: Sequence[str]
+) -> dict[str, Revision]:
     """Return the revisions `phids` from Phabricator, keyed by PHID."""
     if not phids:
         return {}
@@ -556,8 +563,10 @@ def ask_include_children(
     return include
 
 
-def check_environment(repo: Repository, options: PatchOptions):
+def check_environment(session: RepoSession, options: PatchOptions):
     """Check Phabricator can be reached and, unless printing, the repository."""
+    repo = session.repo
+    conduit = session.conduit
     # The Phabricator ping, the VCS check, and the worktree-cleanness check
     # are independent: run them concurrently when all three are needed.
     # When printing only the ping runs, so skip the pool overhead.
@@ -590,9 +599,11 @@ def check_environment(repo: Repository, options: PatchOptions):
 
 
 def build_patch_plan(
-    repo: Repository, options: PatchOptions, revisions: list[Revision]
+    session: RepoSession, options: PatchOptions, revisions: list[Revision]
 ) -> PatchPlan:
     """Decide what to apply and where, reading but not changing the repository."""
+    repo = session.repo
+    conduit = session.conduit
     with wait_message("Downloading patch information.."):
         fetched = conduit.get_diffs(
             phids=[revision.diff_phid for revision in revisions]
@@ -601,7 +612,7 @@ def build_patch_plan(
 
     # `--diff-id` patches that diff instead of its revision's latest one.
     if options.diff_id:
-        diffs = with_requested_diff(diffs, get_diff_by_id(options.diff_id))
+        diffs = with_requested_diff(diffs, get_diff_by_id(conduit, options.diff_id))
 
     # Creating a commit, or printing the preamble `--format-patch` creates one
     # from, needs the diff's commit information.
@@ -666,7 +677,7 @@ def build_patch_plan(
     )
 
 
-def download_raw_diffs(plan: PatchPlan) -> dict[int, str]:
+def download_raw_diffs(conduit: ConduitAPI, plan: PatchPlan) -> dict[int, str]:
     """Download each revision's raw diff in parallel, keyed by revision ID."""
     with wait_message("Downloading patches.."):
         raw_diffs = conduit.get_raw_diffs(
@@ -678,9 +689,10 @@ def download_raw_diffs(plan: PatchPlan) -> dict[int, str]:
     }
 
 
-def print_patches(repo: Repository, plan: PatchPlan):
+def print_patches(session: RepoSession, plan: PatchPlan):
     """Print each patch in the format the VCS imports."""
-    raw_diffs = download_raw_diffs(plan)
+    repo = session.repo
+    raw_diffs = download_raw_diffs(session.conduit, plan)
     for revision in plan.revisions:
         diff = plan.diffs[revision.phid]
         body = prepare_body(
@@ -707,12 +719,13 @@ def print_patches(repo: Repository, plan: PatchPlan):
             logger.info("%s applied", revision.monogram)
 
 
-def apply_to_working_tree(repo: Repository, plan: PatchPlan):
+def apply_to_working_tree(session: RepoSession, plan: PatchPlan):
     """Apply each patch to the working tree at the target, without committing."""
+    repo = session.repo
     repo.before_patch(
         plan.target_node, plan.refs, plan.ref_name, assume_yes=plan.assume_yes
     )
-    raw_diffs = download_raw_diffs(plan)
+    raw_diffs = download_raw_diffs(session.conduit, plan)
     for revision in plan.revisions:
         with wait_message("Applying %s.." % revision.monogram):
             apply_patch(raw_diffs[revision.id], repo.path)
@@ -756,17 +769,18 @@ def confirm_retry(plan: PatchPlan) -> bool:
     return retry == "Yes"
 
 
-def commit_patches(repo: Repository, plan: PatchPlan):
+def commit_patches(session: RepoSession, plan: PatchPlan):
     """Commit each patch at the target, retrying at a public base if `plan` allows.
 
     Applying at the target is cheap, and avoids rebuilds from files touched
     only by a rebase, but it fails when the target and the diff's base have
     diverged.
     """
+    repo = session.repo
     attempt = repo.before_patch(
         plan.target_node, plan.refs, plan.ref_name, assume_yes=plan.assume_yes
     )
-    raw_diffs = download_raw_diffs(plan)
+    raw_diffs = download_raw_diffs(session.conduit, plan)
 
     try:
         apply_commits(repo, plan, raw_diffs, attempt)
@@ -828,7 +842,7 @@ def commit_patches(repo: Repository, plan: PatchPlan):
     logger.info("Successfully rebased patches to %s", short_node(plan.target_node))
 
 
-def patch(repo: Repository, args: argparse.Namespace):
+def patch(session: RepoSession, args: argparse.Namespace):
     """Patch repository from Phabricator's revisions.
 
     By default:
@@ -868,9 +882,9 @@ def patch(repo: Repository, args: argparse.Namespace):
     * Error if `--diff-id` does not belong to any revision in the stack
     """
     options = PatchOptions.from_args(args, config)
-    check_environment(repo, options)
+    check_environment(session, options)
 
-    revisions = fetch_revision_stack(options)
+    revisions = fetch_revision_stack(session.conduit, options)
     if revisions is None:
         return
 
@@ -880,14 +894,14 @@ def patch(repo: Repository, args: argparse.Namespace):
         " ".join(revision.monogram for revision in revisions),
     )
 
-    plan = build_patch_plan(repo, options, revisions)
+    plan = build_patch_plan(session, options, revisions)
     match plan.mode:
         case ApplyMode.PRINT | ApplyMode.FORMAT_PATCH:
-            print_patches(repo, plan)
+            print_patches(session, plan)
         case ApplyMode.WORKING_TREE:
-            apply_to_working_tree(repo, plan)
+            apply_to_working_tree(session, plan)
         case ApplyMode.COMMIT:
-            commit_patches(repo, plan)
+            commit_patches(session, plan)
         case _:
             assert_never(plan.mode)
 
@@ -1012,6 +1026,4 @@ def add_parser(parser):
         help="EXPERIMENTAL: Override VCS compatibility check.",
     )
     # `RepositoryOptions` reads `--path` and `--upstream`, which this command lacks.
-    patch_parser.set_defaults(
-        func=patch, needs_repo=True, needs_user_data=False, path=None, upstream=None
-    )
+    patch_parser.set_defaults(func=patch, needs_repo=True, path=None, upstream=None)

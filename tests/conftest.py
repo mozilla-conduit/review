@@ -31,15 +31,40 @@ from mozphab import (
     user,
 )
 from mozphab import (
+    conduit as conduit_module,
+)
+from mozphab import (
     config as config_module,
 )
 from mozphab.git import Git
 from mozphab.logger import logger
 from mozphab.mercurial import Mercurial
 from mozphab.models import RemoteDiff, Revision
+from mozphab.session import RepoSession, Session
 
 environment.SHOW_SPINNER = False
 environment.HTTP_ALLOWED = True
+
+
+def make_session(user_data: user.UserData | None = None) -> Session:
+    """Return the `Session` `main` runs a command without a repository with."""
+    return Session(
+        user_data=user_data or user.UserData(),
+        conduit=conduit_module.conduit,
+    )
+
+
+def repo_session(
+    repo: repository.Repository,
+    user_data: user.UserData | None = None,
+    conduit: conduit_module.ConduitAPI | None = None,
+) -> RepoSession:
+    """Return the `RepoSession` `main` runs a command against `repo` with."""
+    return RepoSession(
+        user_data=user_data or user.UserData(),
+        conduit=conduit or conduit_module.conduit,
+        repo=repo,
+    )
 
 
 def create_temp_fn(*filenames):

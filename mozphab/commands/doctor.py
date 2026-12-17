@@ -5,14 +5,14 @@ from __future__ import annotations
 
 import argparse
 
-from mozphab.conduit import ConduitAPIError, conduit
+from mozphab.conduit import ConduitAPIError
 from mozphab.environment import INSTALL_CERT_MSG
 from mozphab.helpers import get_arcrc_path, read_json_field
 from mozphab.logger import logger
-from mozphab.repository import Repository
+from mozphab.session import RepoSession
 
 
-def doctor(repo: Repository, args: argparse.Namespace):
+def doctor(session: RepoSession, args: argparse.Namespace):
     """Validates the user's installation of moz-phab.
 
     Currently, this only retrieves the user's Phabricator
@@ -20,12 +20,14 @@ def doctor(repo: Repository, args: argparse.Namespace):
 
     Raises ConduitAPIError if token is invalid in any way.
     """
-    token = read_json_field([get_arcrc_path()], ["hosts", repo.api_url, "token"])
+    token = read_json_field(
+        [get_arcrc_path()], ["hosts", session.repo.api_url, "token"]
+    )
     if not token:
         raise ConduitAPIError(INSTALL_CERT_MSG)
 
     try:
-        who = conduit.whoami(api_token=token)
+        who = session.conduit.whoami(api_token=token)
         logger.info(f"Phabricator API token for {who['userName']} is valid.")
     except ConduitAPIError as e:
         if "not valid" in str(e):
@@ -35,7 +37,7 @@ def doctor(repo: Repository, args: argparse.Namespace):
         # Re-raise the exception if it is N/A to the above conditions.
         raise e
 
-    repo.validate_email()
+    session.repo.validate_email()
 
     logger.info("No critical issues detected with moz-phab installation.")
 
@@ -51,6 +53,4 @@ def add_parser(parser):
         help="Run VCS with only necessary extensions.",
     )
     # `RepositoryOptions` reads `--path` and `--upstream`, which this command lacks.
-    doctor_parser.set_defaults(
-        func=doctor, needs_repo=True, needs_user_data=False, path=None, upstream=None
-    )
+    doctor_parser.set_defaults(func=doctor, needs_repo=True, path=None, upstream=None)

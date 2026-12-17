@@ -12,11 +12,12 @@ import pytest
 
 from mozphab import exceptions, helpers, mozphab
 from mozphab.commands import patch
+from mozphab.conduit import conduit
 from mozphab.config import Config
 from mozphab.models import RemoteDiff, Revision, RevisionStatus
 from mozphab.repository import PatchAttempt, PatchRefs, Repository
 
-from .conftest import with_stack_graph
+from .conftest import repo_session, with_stack_graph
 
 
 def patch_args(**overrides: Any) -> argparse.Namespace:
@@ -142,20 +143,20 @@ def test_check_revision_id():
 @mock.patch("mozphab.conduit.ConduitAPI.get_diffs")
 def test_get_diff_by_id(m_get_diffs):
     m_get_diffs.return_value = {"DIFFPHID-1": RemoteDiff(id=1, phid="DIFFPHID-1")}
-    assert patch.get_diff_by_id(1) == RemoteDiff(id=1, phid="DIFFPHID-1"), (
+    assert patch.get_diff_by_id(conduit, 1) == RemoteDiff(id=1, phid="DIFFPHID-1"), (
         "The requested diff should be returned."
     )
 
     m_get_diffs.return_value = {}
     with pytest.raises(exceptions.NotFoundError):
-        patch.get_diff_by_id(1)
+        patch.get_diff_by_id(conduit, 1)
 
     m_get_diffs.return_value = {
         "DIFFPHID-1": RemoteDiff(id=1, phid="DIFFPHID-1"),
         "DIFFPHID-2": RemoteDiff(id=2, phid="DIFFPHID-2"),
     }
     with pytest.raises(exceptions.Error):
-        patch.get_diff_by_id(1)
+        patch.get_diff_by_id(conduit, 1)
 
 
 def test_with_requested_diff():
@@ -531,12 +532,12 @@ def test_patch(
         node
     )
     with pytest.raises(exceptions.Error):
-        patch.patch(git, args)
+        patch.patch(repo_session(git), args)
 
     m_git_check_conduit.return_value = True
     m_git_is_worktree_clean.return_value = False
     with pytest.raises(exceptions.Error):
-        patch.patch(git, args)
+        patch.patch(repo_session(git), args)
 
     m_git_is_worktree_clean.return_value = True
 
@@ -560,7 +561,7 @@ def test_patch(
     m_get_diffs.return_value = {"DIFFPHID-1": DIFF_1}
     m_git_check_node.return_value = "sha111"
     m_prepare_body.return_value = "commit message"
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_git_apply_patch.assert_called_once_with(
         "raw",
         "commit message",
@@ -575,7 +576,7 @@ def test_patch(
 
     m_git_apply_patch.reset_mock()
     m_get_diffs.return_value = {"DIFFPHID-1": DIFF_1}
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_git_apply_patch.assert_called_once_with(
         "raw",
         "commit message",
@@ -590,7 +591,7 @@ def test_patch(
         {"DIFFPHID-3": DIFF_3},
     ]
     args = Args(diff_id=3)
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_git_apply_patch.assert_called_with(
         "raw",
         "commit message",
@@ -604,7 +605,7 @@ def test_patch(
     m_get_diffs.side_effect = [{"DIFFPHID-1": DIFF_1}, {}]
     args = Args(diff_id=100)
     with pytest.raises(exceptions.NotFoundError):
-        patch.patch(git, args)
+        patch.patch(repo_session(git), args)
 
     # --diff-id raises Error when belonging to different rev
     m_get_diffs.side_effect = [
@@ -613,20 +614,20 @@ def test_patch(
     ]
     args = Args(diff_id=4)
     with pytest.raises(exceptions.Error):
-        patch.patch(git, args)
+        patch.patch(repo_session(git), args)
     m_get_diffs.side_effect = None
 
     m_get_diffs.return_value = {"DIFFPHID-1": DIFF_1}
     m_get_diffs.return_value = {"DIFFPHID-1": DIFF_1_WITHOUT_BASE}
     with pytest.raises(exceptions.Error):
-        patch.patch(git, args)
+        patch.patch(repo_session(git), args)
 
     # `--apply-to here` should still work without a base ref (eg. an older
     # diff, or a web-UI upload): apply directly at the current checkout.
     m_git_before_patch.reset_mock()
     m_git_get_current_node.return_value = "current_sha"
     args = Args(apply_to="here")
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_git_before_patch.assert_called_once_with(
         "current_sha", DEFAULT_REFS, "phab-D1", assume_yes=False
     )
@@ -636,7 +637,7 @@ def test_patch(
     m_git_before_patch.reset_mock()
     # --raw
     args = Args(raw=True)
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_git_before_patch.assert_not_called()
     m_git_apply_patch.assert_not_called()
     m_apply_patch.assert_not_called()
@@ -645,7 +646,7 @@ def test_patch(
     # --format-patch
     m_print.reset_mock()
     args = Args(format_patch=True)
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_git_before_patch.assert_not_called()
     m_git_apply_patch.assert_not_called()
     m_apply_patch.assert_not_called()
@@ -662,16 +663,16 @@ def test_patch(
     # whereas --raw doesn't.
     m_get_diffs.return_value = {"DIFFPHID-1": DIFF_1_WITHOUT_COMMITS}
     with pytest.raises(exceptions.Error, match="Use `--raw`"):
-        patch.patch(git, Args(format_patch=True))
+        patch.patch(repo_session(git), Args(format_patch=True))
     m_print.reset_mock()
-    patch.patch(git, Args(raw=True))
+    patch.patch(repo_session(git), Args(raw=True))
     m_print.assert_called_once_with("raw")
     m_get_diffs.return_value = {"DIFFPHID-1": DIFF_1}
 
     m_git_before_patch.reset_mock()
     # --no_commit
     args = Args(no_commit=True)
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_git_before_patch.assert_called_once()
     m_git_apply_patch.assert_not_called()
     m_apply_patch.assert_called_once_with("raw", "x")
@@ -684,7 +685,7 @@ def test_patch(
     # create_commit=False in config
     m_config.create_commit = False
     args = Args()
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_git_before_patch.assert_called_once()
     m_git_apply_patch.assert_not_called()
     m_apply_patch.assert_called_once_with("raw", "x")
@@ -697,7 +698,7 @@ def test_patch(
     m_git_before_patch.reset_mock()
     # --no_commit --applyto head
     args = Args(no_commit=True, apply_to="head")
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
 
     m_apply_patch.reset_mock()
     m_git_rebase_node.reset_mock()
@@ -708,7 +709,7 @@ def test_patch(
     # (optimistic) attempt, since the mocked `apply_patch` never fails --
     # no base resolution or rebase is needed.
     args = Args(apply_to="head")
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_git_before_patch.assert_called_once_with(
         "head", DEFAULT_REFS, "phab-D1", assume_yes=False
     )
@@ -726,7 +727,7 @@ def test_patch(
     node = "abcdef"
     # --apply-to NODE: same as above, applied directly at `node`.
     args = Args(apply_to=node)
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_git_before_patch.assert_called_once_with(
         node, DEFAULT_REFS, "phab-D1", assume_yes=False
     )
@@ -736,7 +737,7 @@ def test_patch(
     m_git_get_current_node.return_value = "current_sha"
     # --applyto here: applied directly at whatever is currently checked out.
     args = Args(apply_to="here")
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_git_before_patch.assert_called_once_with(
         "current_sha", DEFAULT_REFS, "phab-D1", assume_yes=False
     )
@@ -745,7 +746,7 @@ def test_patch(
     m_git_before_patch.reset_mock()
     # --name NAME: default apply-to (base) uses the diff's own base commit.
     args = Args(name="feature")
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_git_before_patch.assert_called_once_with(
         "sha111", DEFAULT_REFS, "feature", assume_yes=False
     )
@@ -758,7 +759,7 @@ def test_patch(
     m_git_check_node.side_effect = exceptions.NotFoundError
     m_git_get_latest_landing_node.return_value = "landing_sha"
     args = Args()
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_git_before_patch.assert_called_once_with(
         "landing_sha", DEFAULT_REFS, "phab-D1", assume_yes=False
     )
@@ -769,7 +770,7 @@ def test_patch(
     m_git_before_patch.reset_mock()
     args = Args(no_commit=True)
     with pytest.raises(exceptions.Error):
-        patch.patch(git, args)
+        patch.patch(repo_session(git), args)
     m_git_before_patch.assert_not_called()
     m_git_check_node.side_effect = lambda n: n
     m_git_fetch_from_upstream.reset_mock()
@@ -781,7 +782,7 @@ def test_patch(
     m_git_apply_patch.side_effect = [exceptions.CommandError("boom"), mock.DEFAULT]
     m_git_is_public.return_value = True
     args = Args(apply_to="current_sha")
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     assert m_git_before_patch.call_args_list == [
         mock.call("current_sha", DEFAULT_REFS, "phab-D1", assume_yes=False),
         mock.call("sha111", DEFAULT_REFS, "phab-D1", assume_yes=False),
@@ -798,7 +799,7 @@ def test_patch(
     m_git_rebase_node.side_effect = exceptions.CommandError("boom")
     args = Args(apply_to="current_sha")
     with pytest.raises(exceptions.Error, match="original branch was original-branch"):
-        patch.patch(git, args)
+        patch.patch(repo_session(git), args)
     m_git_abort_rebase.assert_called_once()
     m_git_apply_patch.side_effect = None
     m_git_rebase_node.side_effect = None
@@ -813,7 +814,7 @@ def test_patch(
     m_prompt.return_value = "No"
     args = Args(apply_to="here")
     with pytest.raises(exceptions.Error, match="Patch failed to apply"):
-        patch.patch(git, args)
+        patch.patch(repo_session(git), args)
     m_prompt.assert_called_once_with(
         "The patch failed to apply here. Retry at sha111 and rebase onto current_sha",
         ["No", "Yes"],
@@ -837,7 +838,7 @@ def test_patch(
     m_git_before_patch.reset_mock()
     m_git_check_node.reset_mock()
     m_git_apply_patch.side_effect = [exceptions.CommandError("boom"), mock.DEFAULT]
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_git_check_node.assert_called_once_with("sha111")
     m_git_fetch_from_upstream.assert_not_called()
     m_git_discard_patch_attempt.assert_called_once_with(PatchAttempt("current_sha"))
@@ -851,7 +852,7 @@ def test_patch(
     m_warning.reset_mock()
     m_git_apply_patch.side_effect = [exceptions.CommandError("boom"), mock.DEFAULT]
     args = Args(apply_to="here", yes=True)
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_prompt.assert_not_called()
     m_warning.assert_any_call(
         "Retrying may switch you off the current branch %s and leave you at %s "
@@ -871,7 +872,7 @@ def test_patch(
     m_git_apply_patch.side_effect = exceptions.CommandError("boom")
     args = Args()
     with pytest.raises(exceptions.Error):
-        patch.patch(git, args)
+        patch.patch(repo_session(git), args)
     m_git_before_patch.assert_called_once_with(
         "sha111", DEFAULT_REFS, "phab-D1", assume_yes=False
     )
@@ -883,7 +884,7 @@ def test_patch(
     m_get_diffs.return_value = {"DIFFPHID-1": DIFF_1_WITHOUT_BASE}
     args = Args(apply_to="here")
     with pytest.raises(exceptions.Error):
-        patch.patch(git, args)
+        patch.patch(repo_session(git), args)
     m_git_before_patch.assert_called_once()
     m_git_discard_patch_attempt.assert_not_called()
     m_git_apply_patch.side_effect = None
@@ -896,19 +897,19 @@ def test_patch(
     m_call_conduit.side_effect = ("raw",)
     args = Args()
     with pytest.raises(exceptions.Error):
-        patch.patch(git, args)
+        patch.patch(repo_session(git), args)
 
     m_git_apply_patch.reset_mock()
     m_apply_patch.reset_mock()
     args = Args(no_commit=True)
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_git_apply_patch.assert_not_called()
     m_apply_patch.assert_called_once()
 
     m_print.reset_mock()
     m_call_conduit.side_effect = ("raw",)
     args = Args(raw=True)
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     m_print.assert_called_once_with("raw")
 
     # ########## multiple revisions
@@ -922,7 +923,7 @@ def test_patch(
     # results regardless of thread execution order.
     m_call_conduit.side_effect = lambda m, a: "raw%s" % a["diffID"]
     # --raw 2 revisions in stack
-    patch.patch(git, args)
+    patch.patch(repo_session(git), args)
     # Verify ancestors are fetched via a single batched get_revisions call.
     assert m_get_revisions.call_args_list == [
         mock.call(ids=[123]),
@@ -940,7 +941,7 @@ def test_patch(
     args = Args(apply_to="here")
     m_prompt.return_value = "Yes"
     with pytest.raises(exceptions.Error) as e:
-        patch.patch(git, args)
+        patch.patch(repo_session(git), args)
     m_git_fetch_from_upstream.assert_called_once()
     m_git_apply_patch.side_effect = None
     m_git_check_node.side_effect = lambda n: n
@@ -1080,7 +1081,7 @@ def test_patch_force_vcs_skips_the_vcs_check(_check, force_vcs):
     repo.is_worktree_clean.return_value = True
 
     with pytest.raises(exceptions.Error, match="Failed to use Conduit API"):
-        patch.patch(repo, patch_args(force_vcs=force_vcs))
+        patch.patch(repo_session(repo), patch_args(force_vcs=force_vcs))
 
     assert repo.check_vcs.called != force_vcs, (
         "The VCS should be checked unless `--force-vcs` is given."
@@ -1116,17 +1117,19 @@ def test_fetch_revision_stack(m_get_revisions):
 
     m_get_revisions.return_value = []
     with pytest.raises(exceptions.Error, match="Revision not found"):
-        patch.fetch_revision_stack(patch.PatchOptions(revision_id=2))
+        patch.fetch_revision_stack(conduit, patch.PatchOptions(revision_id=2))
 
     m_get_revisions.return_value = [target]
     assert patch.fetch_revision_stack(
-        patch.PatchOptions(revision_id=2, skip_dependencies=True)
+        conduit, patch.PatchOptions(revision_id=2, skip_dependencies=True)
     ) == [target], "`--skip-dependencies` should only patch the requested revision."
     m_get_revisions.assert_called_with(ids=[2])
 
     m_get_revisions.reset_mock()
     m_get_revisions.side_effect = ([target], [REV_1, REV_3])
-    assert patch.fetch_revision_stack(patch.PatchOptions(revision_id=2, yes=True)) == [
+    assert patch.fetch_revision_stack(
+        conduit, patch.PatchOptions(revision_id=2, yes=True)
+    ) == [
         REV_1,
         target,
         REV_3,
@@ -1204,7 +1207,9 @@ def test_build_patch_plan_failure_policy(
     }
 
     plan = patch.build_patch_plan(
-        repo_mock, patch.PatchOptions(revision_id=1, apply_to=apply_to), [REV_1]
+        repo_session(repo_mock),
+        patch.PatchOptions(revision_id=1, apply_to=apply_to),
+        [REV_1],
     )
 
     assert plan.on_failure is expected, (
@@ -1241,12 +1246,13 @@ def test_patch_here_accepts_fallback_from_current_unlanded_base(
         return "Yes"
 
     m_prompt.side_effect = accept_retry
+    session = repo_session(repo_mock)
     plan = patch.build_patch_plan(
-        repo_mock,
+        session,
         patch.PatchOptions(revision_id=1, apply_to="here", yes=assume_yes),
         [REV_1],
     )
-    patch.commit_patches(repo_mock, plan)
+    patch.commit_patches(session, plan)
 
     if assume_yes:
         m_prompt.assert_not_called()

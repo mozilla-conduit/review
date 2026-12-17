@@ -16,6 +16,7 @@ from mozphab.config import Config, config
 from mozphab.exceptions import Error
 from mozphab.logger import logger
 from mozphab.profiler import list_profiles, profiler, profiles_dir
+from mozphab.session import Session
 
 
 @dataclass(frozen=True)
@@ -86,7 +87,7 @@ def print_profiles():
         logger.info("%s  %s", modified.strftime("%Y-%m-%d %H:%M:%S"), path)
 
 
-def open_profile(args: argparse.Namespace):
+def open_profile(session: Session, args: argparse.Namespace):
     options = ProfileOptions.from_args(args, config)
 
     # Don't let this run replace one of the profiles it lists or opens.
@@ -150,6 +151,4 @@ def add_parser(parser):
         action="store_true",
         help="List the saved profiles, most recent first.",
     )
-    profile_parser.set_defaults(
-        func=open_profile, needs_repo=False, needs_user_data=False
-    )
+    profile_parser.set_defaults(func=open_profile, needs_repo=False)

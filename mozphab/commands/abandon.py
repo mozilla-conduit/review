@@ -7,11 +7,12 @@ import argparse
 import re
 from dataclasses import dataclass
 
-from mozphab.conduit import conduit
+from mozphab.conduit import ConduitAPI
 from mozphab.exceptions import Error, NotFoundError
 from mozphab.helpers import PHABRICATOR_URL_REVISION_PATTERN, prompt
 from mozphab.logger import logger
 from mozphab.models import Transaction, TransactionType, revision_monogram
+from mozphab.session import RepoSession
 from mozphab.spinner import wait_message
 
 
@@ -50,7 +51,7 @@ class AbandonOptions:
         return cls(revision_ids=tuple(args.revisions), yes=args.yes)
 
 
-def abandon_revisions(options: AbandonOptions):
+def abandon_revisions(conduit: ConduitAPI, options: AbandonOptions):
     """Abandon the specified revisions in Phabricator."""
 
     # Check connection to Phabricator
@@ -111,9 +112,9 @@ def abandon_revisions(options: AbandonOptions):
     logger.warning("Completed: %d revision(s) abandoned", len(revisions_to_abandon))
 
 
-def abandon(repo, args: argparse.Namespace):
+def abandon(session: RepoSession, args: argparse.Namespace):
     """Main function for the abandon command."""
-    abandon_revisions(AbandonOptions.from_args(args))
+    abandon_revisions(session.conduit, AbandonOptions.from_args(args))
 
 
 def add_parser(parser):
@@ -140,6 +141,4 @@ def add_parser(parser):
         help="Run VCS with only necessary extensions.",
     )
     # `RepositoryOptions` reads `--path` and `--upstream`, which this command lacks.
-    abandon_parser.set_defaults(
-        func=abandon, needs_repo=True, needs_user_data=False, path=None, upstream=None
-    )
+    abandon_parser.set_defaults(func=abandon, needs_repo=True, path=None, upstream=None)

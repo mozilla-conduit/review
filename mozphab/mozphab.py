@@ -28,8 +28,9 @@ from .config import config
 from .detect_repository import open_repository
 from .exceptions import Error
 from .logger import disable_stdout_logging, init_logging, logger, stop_logging
-from .repository import Repository, RepositoryOptions
+from .repository import RepositoryOptions
 from .sentry import init_sentry, report_to_sentry
+from .session import RepoSession, Session
 from .spinner import wait_message
 from .telemetry import configure_telemetry, telemetry
 from .updater import (
@@ -55,7 +56,7 @@ def restart_mozphab():
     sys.exit(p.returncode)
 
 
-def assert_api_token_is_present(repo: Repository, args: argparse.Namespace):
+def assert_api_token_is_present(session: RepoSession, args: argparse.Namespace):
     """Assert a local API token is present.
 
     Prompt for install by running `install-certificate` if missing,
@@ -69,7 +70,7 @@ def assert_api_token_is_present(repo: Repository, args: argparse.Namespace):
     except ConduitAPIError:
         logger.info("No API token detected, running `install-certificate`...")
         install = parse_args(["install-certificate"])
-        install.func(repo, install)
+        install.func(session, install)
         logger.info("Token installed, resuming original command")
 
 
@@ -141,33 +142,31 @@ def main(argv: list[str], *, is_development: bool):
                         " Please report a bug if this behaviour persists."
                     )
 
+        session = Session(user_data=user_data, conduit=conduit)
         repo = None
         if args.needs_repo:
             with wait_message("Starting up.."):
                 repo = open_repository(RepositoryOptions.from_args(args, config))
 
             conduit.set_repo(repo)
+            session = RepoSession(user_data=user_data, conduit=conduit, repo=repo)
 
         if not is_development:
             with profiler.phase("Configuring telemetry"):
                 configure_telemetry(args, user_data)
 
-        command_args: list = [args] if repo is None else [repo, args]
-        if args.needs_user_data:
-            command_args.append(user_data)
+        if isinstance(session, RepoSession):
+            assert_api_token_is_present(session, args)
 
-        if repo is not None:
-            assert_api_token_is_present(repo, args)
-
-            telemetry().set_vcs(repo)
+            telemetry().set_vcs(session.repo)
             try:
-                args.func(*command_args)
+                args.func(session, args)
             finally:
                 with profiler.phase("Cleaning up"):
-                    repo.cleanup()
+                    session.repo.cleanup()
 
         else:
-            args.func(*command_args)
+            args.func(session, args)
 
         telemetry().usage.command_time.stop()
         telemetry().submit()

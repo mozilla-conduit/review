@@ -18,6 +18,8 @@ from mozphab.config import Config
 from mozphab.exceptions import Error
 from mozphab.profiler import profiler
 
+from .conftest import make_session
+
 
 @pytest.fixture
 def profiles_dir(tmp_path, monkeypatch):
@@ -62,7 +64,7 @@ def test_open_latest_profile(profiles_dir, monkeypatch):
         return True
 
     with mock.patch("webbrowser.open_new_tab", side_effect=open_new_tab) as m_open:
-        profile.open_profile(profile_args())
+        profile.open_profile(make_session(), profile_args())
 
     m_open.assert_called_once()
     threads[0].join()
@@ -85,7 +87,7 @@ def test_open_profile_without_browser(profiles_dir, monkeypatch, caplog):
     )
 
     with mock.patch("webbrowser.open_new_tab") as m_open:
-        profile.open_profile(profile_args(str(path)))
+        profile.open_profile(make_session(), profile_args(str(path)))
 
     m_open.assert_not_called()
     assert caplog.messages[-1].endswith("in your browser to view the profile.")
@@ -93,12 +95,14 @@ def test_open_profile_without_browser(profiles_dir, monkeypatch, caplog):
 
 def test_open_missing_profile(profiles_dir):
     with pytest.raises(Error, match="Profile not found"):
-        profile.open_profile(profile_args(str(profiles_dir / "missing.json")))
+        profile.open_profile(
+            make_session(), profile_args(str(profiles_dir / "missing.json"))
+        )
 
 
 def test_open_profile_without_profiles(profiles_dir):
     with pytest.raises(Error, match="No profile found"):
-        profile.open_profile(profile_args())
+        profile.open_profile(make_session(), profile_args())
 
 
 def test_list_profiles(profiles_dir, caplog):
@@ -110,7 +114,7 @@ def test_list_profiles(profiles_dir, caplog):
     for name in ("profile-1.json", "profile-2.json"):
         (profiles_dir / name).write_text("{}")
     caplog.clear()
-    profile.open_profile(profile_args(list_profiles=True))
+    profile.open_profile(make_session(), profile_args(list_profiles=True))
 
     assert [message.split()[-1] for message in caplog.messages] == [
         str(profiles_dir / "profile-2.json"),

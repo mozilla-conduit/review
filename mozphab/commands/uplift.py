@@ -30,14 +30,9 @@ from mozphab.logger import (
 )
 from mozphab.models import PhabricatorRepository, revision_monogram
 from mozphab.profiler import profiler
-from mozphab.repository import (
-    Repository,
-)
+from mozphab.session import RepoSession
 from mozphab.spinner import (
     wait_message,
-)
-from mozphab.user import (
-    UserData,
 )
 
 from .submit import (
@@ -206,7 +201,7 @@ def merge_conflict_output(commits: list[Commit]) -> dict | None:
     return None
 
 
-def uplift(repo: Repository, args: argparse.Namespace, user_data: UserData):
+def uplift(session: RepoSession, args: argparse.Namespace):
     options = UpliftOptions.from_args(args, config)
 
     if options.list_trains:
@@ -231,7 +226,8 @@ def uplift(repo: Repository, args: argparse.Namespace, user_data: UserData):
             merge_conflict=merge_conflict,
         ),
     )
-    commits = run_submit(repo, submit_options, user_data)
+    repo = session.repo
+    commits = run_submit(session, submit_options)
 
     # The tip commit has a revision id once `submit` has sent the stack.
     tip_commit_id = commits[-1].rev_id if commits else None
@@ -343,4 +339,4 @@ def add_parser(parser):
         dest="merge_conflict_commit",
         help=argparse.SUPPRESS,
     )
-    uplift_parser.set_defaults(func=uplift, needs_repo=True, needs_user_data=True)
+    uplift_parser.set_defaults(func=uplift, needs_repo=True)

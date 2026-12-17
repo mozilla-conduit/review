@@ -3,11 +3,14 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 from __future__ import annotations
 
+import argparse
+
 from mozphab.environment import (
     IS_WINDOWS,
     MOZPHAB_VERSION,
 )
 from mozphab.logger import logger
+from mozphab.session import Session
 from mozphab.spinner import wait_message
 from mozphab.updater import (
     check_for_updates,
@@ -17,7 +20,7 @@ from mozphab.updater import (
 )
 
 
-def self_update(_):
+def self_update(session: Session, args: argparse.Namespace):
     """Run the `self-update` command, which updates this package."""
     new_version = check_for_updates(force_check=True)
 
@@ -41,6 +44,4 @@ def self_update(_):
 
 def add_parser(parser):
     update_parser = parser.add_parser("self-update", help="Update review script.")
-    update_parser.set_defaults(
-        func=self_update, needs_repo=False, needs_user_data=False
-    )
+    update_parser.set_defaults(func=self_update, needs_repo=False)

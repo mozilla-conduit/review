@@ -56,6 +56,7 @@ from mozphab.models import (
 )
 from mozphab.profiler import profiler
 from mozphab.repository import Repository, StackSelection, same_changes
+from mozphab.session import RepoSession
 from mozphab.spinner import wait_message
 from mozphab.telemetry import telemetry
 from mozphab.user import UserData
@@ -1788,21 +1789,18 @@ def submit_changes(
     return commits
 
 
-def submit(
-    repo: Repository, args: argparse.Namespace, user_data: UserData
-) -> list[Commit]:
-    return run_submit(repo, SubmitOptions.from_args(args, config), user_data)
+def submit(session: RepoSession, args: argparse.Namespace) -> list[Commit]:
+    return run_submit(session, SubmitOptions.from_args(args, config))
 
 
-def run_submit(
-    repo: Repository, options: SubmitOptions, user_data: UserData
-) -> list[Commit]:
+def run_submit(session: RepoSession, options: SubmitOptions) -> list[Commit]:
     """Submit the commits, as `submit` and `uplift` do."""
+    repo = session.repo
     # Selecting the stack fails like a bad argument would, rather than like a
     # failed `submit`.
     repo.select_stack(options.stack)
     try:
-        return submit_stack(repo, options, user_data)
+        return submit_stack(repo, options, session.user_data)
     except StackSelectionError:
         raise
     except Exception as e:
@@ -1827,7 +1825,7 @@ def add_parser(parser):
         ),
     )
     add_submit_arguments(submit_parser)
-    submit_parser.set_defaults(func=submit, needs_repo=True, needs_user_data=True)
+    submit_parser.set_defaults(func=submit, needs_repo=True)
 
 
 def add_submit_arguments(parser):

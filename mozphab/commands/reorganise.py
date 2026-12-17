@@ -10,7 +10,6 @@ from collections import OrderedDict
 from collections.abc import Container, Mapping, Sequence
 from dataclasses import dataclass
 
-from mozphab.conduit import conduit
 from mozphab.config import Config, config
 from mozphab.exceptions import Error, StackSelectionError
 from mozphab.helpers import BUG_ID_RE, augment_commits_from_body, prompt
@@ -24,6 +23,7 @@ from mozphab.models import (
     revision_monogram,
 )
 from mozphab.repository import Repository, StackSelection
+from mozphab.session import RepoSession
 from mozphab.spinner import wait_message
 from mozphab.telemetry import telemetry
 
@@ -497,8 +497,10 @@ def show_verbose_stack_info(
     logger.info("")
 
 
-def reorganise_inner(repo: Repository, options: ReorgOptions):
+def reorganise_inner(session: RepoSession, options: ReorgOptions):
     """Reorganise the stack on Phabricator to match the stack in the local VCS."""
+    repo = session.repo
+    conduit = session.conduit
     telemetry().submission.preparation_time.start()
 
     # Validate argument combinations
@@ -781,14 +783,15 @@ def reorganise_inner(repo: Repository, options: ReorgOptions):
     logger.info("Stack has been reorganised.")
 
 
-def reorganise(repo: Repository, args: argparse.Namespace):
+def reorganise(session: RepoSession, args: argparse.Namespace):
     """Reorganise the stack on Phabricator to match the stack in the local VCS."""
+    repo = session.repo
     options = ReorgOptions.from_args(args, config)
     # Selecting the stack fails like a bad argument would, without the hint
     # about `--force` below.
     repo.select_stack(options.stack)
     try:
-        reorganise_inner(repo, options)
+        reorganise_inner(session, options)
     except StackSelectionError:
         raise
     except Error as e:
@@ -868,6 +871,4 @@ def add_parser(parser):
         help="Disable terminal hyperlinks for revision IDs and bug numbers.",
     )
     # `RepositoryOptions` reads `--path`, which this command lacks.
-    reorg_parser.set_defaults(
-        func=reorganise, needs_repo=True, needs_user_data=False, path=None
-    )
+    reorg_parser.set_defaults(func=reorganise, needs_repo=True, path=None)

@@ -1753,7 +1753,7 @@ def test_run_submit_fallback_warning(m_logger, error, warned):
     """A fallback `submit` only warns about a failure past selecting the stack."""
     with mock.patch.object(submit, "submit_stack", side_effect=error("failed")):
         with pytest.raises(error):
-            submit.run_submit(mock.Mock(), submit_options(fallback=True), UserData())
+            submit.run_submit(mock.Mock(), submit_options(fallback=True))
 
     assert m_logger.warning.called == warned
 

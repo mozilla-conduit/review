@@ -8,11 +8,10 @@ import json
 from dataclasses import dataclass
 from enum import Enum
 
-from mozphab.conduit import conduit
 from mozphab.exceptions import Error
 from mozphab.logger import logger
 from mozphab.models import ReviewerStatus, RevisionStatus, revision_monogram
-from mozphab.repository import Repository
+from mozphab.session import RepoSession
 from mozphab.spinner import wait_message
 
 # The statuses listed when `--status` isn't passed.
@@ -77,9 +76,10 @@ def format_revision_status(status: str) -> str:
         return status.title()
 
 
-def list_revisions(repo: Repository, args: argparse.Namespace):
+def list_revisions(session: RepoSession, args: argparse.Namespace):
     """List in-flight patches for the current user."""
     options = ListOptions.from_args(args)
+    conduit = session.conduit
 
     # Check connection to Phabricator
     with wait_message("Checking connection to Phabricator..."):
@@ -234,7 +234,6 @@ def add_parser(parser):
     list_parser.set_defaults(
         func=list_revisions,
         needs_repo=True,
-        needs_user_data=False,
         path=None,
         upstream=None,
     )

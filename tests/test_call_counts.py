@@ -43,6 +43,8 @@ from mozphab.conduit import ConduitAPI, conduit
 from mozphab.user import UserData
 from mozphab.vcs import Vcs
 
+from .conftest import repo_session
+
 PHAB_URL = "http://phab.test"
 REPO_PHID = "PHID-REPO-1"
 ME_PHID = "PHID-USER-me"
@@ -587,7 +589,7 @@ def test_patch_call_count(
         fake_config.apply_patch_to = "base"
         fake_config.branch_name_template = "phab-D{rev_id}"
 
-        patch_cmd.patch(repo, build_patch_args(target_rev_id))
+        patch_cmd.patch(repo_session(repo), build_patch_args(target_rev_id))
 
     expected = PATCH_EXPECTED[num_revisions]
     assert dict(calls) == expected, (

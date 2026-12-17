@@ -5,14 +5,14 @@ from __future__ import annotations
 
 import argparse
 
-from mozphab.conduit import ConduitAPIError, conduit
+from mozphab.conduit import ConduitAPIError
 from mozphab.helpers import prompt
 from mozphab.logger import logger
-from mozphab.repository import Repository
+from mozphab.session import RepoSession
 from mozphab.spinner import wait_message
 
 
-def install_certificate(repo: Repository, args: argparse.Namespace):
+def install_certificate(session: RepoSession, args: argparse.Namespace):
     """Asks user to enter the Phabricator API Token.
 
     Named for parity with arc's corresponding command.
@@ -23,7 +23,7 @@ def install_certificate(repo: Repository, args: argparse.Namespace):
     logger.info(
         "LOGIN TO PHABRICATOR\nOpen this page in your browser and login "
         "to Phabricator if necessary:\n\n%s/conduit/login/\n",
-        conduit.repo.phab_url,
+        session.repo.phab_url,
     )
 
     for _attempts in range(3):
@@ -33,8 +33,8 @@ def install_certificate(repo: Repository, args: argparse.Namespace):
         # the default one-hour expiration of newly created tokens.
         try:
             with wait_message("Verifying token"):
-                who = conduit.whoami(api_token=token)
-            conduit.save_api_token(token)
+                who = session.conduit.whoami(api_token=token)
+            session.conduit.save_api_token(token)
             logger.info("Configured moz-phab for %s", who["realName"])
             break
         except ConduitAPIError as e:
@@ -42,7 +42,7 @@ def install_certificate(repo: Repository, args: argparse.Namespace):
     else:
         logger.error("Reached maximum retries for API Token validation.")
 
-    repo.validate_email()
+    session.repo.validate_email()
 
 
 def add_parser(parser):
@@ -59,7 +59,6 @@ def add_parser(parser):
     cert_parser.set_defaults(
         func=install_certificate,
         needs_repo=True,
-        needs_user_data=False,
         path=None,
         upstream=None,
     )

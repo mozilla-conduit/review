@@ -13,8 +13,11 @@ import pytest
 
 from mozphab import exceptions
 from mozphab.commands import list as list_command
+from mozphab.conduit import ConduitAPI
 from mozphab.models import RevisionStatus
 from mozphab.repository import Repository
+
+from .conftest import repo_session
 
 
 def test_format_known_statuses():
@@ -135,15 +138,15 @@ def mock_get_revisions():
 
 @pytest.fixture
 def mock_conduit(mock_get_revisions):
-    with mock.patch("mozphab.commands.list.conduit") as m:
-        m.check.return_value = True
-        m.whoami.return_value = {"phid": "PHID-USER-test"}
-        m.get_revisions_for_author.side_effect = mock_get_revisions
-        m.get_usernames_for_phids.return_value = {
-            "PHID-USER-1": "user1",
-            "PHID-USER-2": "user2",
-        }
-        yield m
+    m = mock.MagicMock(spec=ConduitAPI)
+    m.check.return_value = True
+    m.whoami.return_value = {"phid": "PHID-USER-test"}
+    m.get_revisions_for_author.side_effect = mock_get_revisions
+    m.get_usernames_for_phids.return_value = {
+        "PHID-USER-1": "user1",
+        "PHID-USER-2": "user2",
+    }
+    return m
 
 
 def test_list_revisions_success(repo, mock_conduit, args, caplog):
@@ -152,7 +155,7 @@ def test_list_revisions_success(repo, mock_conduit, args, caplog):
     caplog.set_level(logging.INFO, logger="moz-phab")
 
     # Call function
-    list_command.list_revisions(repo, args)
+    list_command.list_revisions(repo_session(repo, conduit=mock_conduit), args)
 
     # Verify API calls
     mock_conduit.check.assert_called_once()
@@ -181,7 +184,7 @@ def test_list_revisions_include_published(repo, mock_conduit, args, caplog):
     args.include_published = True
 
     # Call function
-    list_command.list_revisions(repo, args)
+    list_command.list_revisions(repo_session(repo, conduit=mock_conduit), args)
 
     call_args = mock_conduit.get_revisions_for_author.call_args
     statuses = call_args[1]["statuses"]
@@ -197,7 +200,7 @@ def test_list_revisions_include_abandoned(repo, mock_conduit, args, caplog):
     args.include_abandoned = True
 
     # Call function
-    list_command.list_revisions(repo, args)
+    list_command.list_revisions(repo_session(repo, conduit=mock_conduit), args)
 
     statuses = mock_conduit.get_revisions_for_author.call_args[1]["statuses"]
     assert "abandoned" in statuses, "Status filter should include 'abandoned'"
@@ -210,7 +213,7 @@ def test_list_revisions_status_filter(repo, mock_conduit, args):
     args.status = ["accepted"]
 
     # Call function
-    list_command.list_revisions(repo, args)
+    list_command.list_revisions(repo_session(repo, conduit=mock_conduit), args)
 
     # Verify the API call includes status constraint
     assert mock_conduit.get_revisions_for_author.call_args[1]["statuses"] == [
@@ -260,7 +263,7 @@ def test_list_revisions_no_results(repo, mock_conduit, args, caplog):
     args.status = ["changes-planned"]
 
     # Call function
-    list_command.list_revisions(repo, args)
+    list_command.list_revisions(repo_session(repo, conduit=mock_conduit), args)
 
     assert mock_conduit.get_revisions_for_author.call_args[1]["statuses"] == args.status
     assert "No revisions found" in caplog.text, "Should report no revisions found"
@@ -271,7 +274,7 @@ def test_list_revisions_connection_failure(repo, mock_conduit, args):
     mock_conduit.check.return_value = False
 
     with pytest.raises(exceptions.Error, match="Failed to use Conduit API"):
-        list_command.list_revisions(repo, args)
+        list_command.list_revisions(repo_session(repo, conduit=mock_conduit), args)
 
 
 def test_list_revisions_no_user_phid(repo, mock_conduit, args):
@@ -279,7 +282,7 @@ def test_list_revisions_no_user_phid(repo, mock_conduit, args):
     mock_conduit.whoami.return_value = {}  # No PHID
 
     with pytest.raises(exceptions.Error, match="Unable to determine current user"):
-        list_command.list_revisions(repo, args)
+        list_command.list_revisions(repo_session(repo, conduit=mock_conduit), args)
 
 
 def test_list_revisions_verbose(repo, mock_conduit, args, caplog):
@@ -287,7 +290,7 @@ def test_list_revisions_verbose(repo, mock_conduit, args, caplog):
     caplog.set_level(logging.INFO, logger="moz-phab")
 
     args.verbose = True
-    list_command.list_revisions(repo, args)
+    list_command.list_revisions(repo_session(repo, conduit=mock_conduit), args)
 
     assert "Reviewers:" in caplog.text, (
         "Reviewer information should be shown in verbose mode"
@@ -305,7 +308,7 @@ def json_args(args):
 def test_list_json_format(mock_print, repo, mock_conduit, json_args):
     """Test JSON output format."""
     # Call function
-    list_command.list_revisions(repo, json_args)
+    list_command.list_revisions(repo_session(repo, conduit=mock_conduit), json_args)
 
     # Verify print was called with JSON
     mock_print.assert_called_once()
@@ -327,7 +330,7 @@ def test_list_json_format_verbose(mock_print, repo, mock_conduit, json_args):
     json_args.verbose = True
 
     # Call function
-    list_command.list_revisions(repo, json_args)
+    list_command.list_revisions(repo_session(repo, conduit=mock_conduit), json_args)
 
     # Verify print was called with JSON
     mock_print.assert_called_once()
@@ -348,7 +351,7 @@ def test_list_json_empty_results(mock_print, repo, mock_conduit, json_args):
     json_args.status = ["changes-planned"]
 
     # Call function
-    list_command.list_revisions(repo, json_args)
+    list_command.list_revisions(repo_session(repo, conduit=mock_conduit), json_args)
 
     # Verify print was called with empty JSON array
     mock_print.assert_called_once()
@@ -363,7 +366,7 @@ def test_list_json_no_spinner(mock_print, repo, mock_conduit, json_args, caplog)
     caplog.set_level(logging.DEBUG, logger="moz-phab")
 
     # Call function - should not produce logs
-    list_command.list_revisions(repo, json_args)
+    list_command.list_revisions(repo_session(repo, conduit=mock_conduit), json_args)
 
     assert caplog.text == ""
 

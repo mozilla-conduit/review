@@ -6,40 +6,23 @@ from __future__ import annotations
 from unittest import mock
 
 from mozphab import mozphab
+from mozphab.session import Session
 
 
-def args_for_command(needs_user_data: bool) -> mock.MagicMock:
+@mock.patch("mozphab.mozphab.check_for_updates", new=mock.Mock(return_value=None))
+@mock.patch("mozphab.mozphab.parse_args")
+def test_command_is_given_a_session(m_parse_args, user_data):
     args = mock.MagicMock()
     # Skip the filesystem operations a repository would need.
     args.needs_repo = False
-    args.needs_user_data = needs_user_data
-    return args
-
-
-@mock.patch("mozphab.mozphab.check_for_updates", new=mock.Mock(return_value=None))
-@mock.patch("mozphab.mozphab.parse_args")
-def test_command_needing_user_data_is_given_it(m_parse_args, user_data):
-    args = args_for_command(needs_user_data=True)
     m_parse_args.return_value = args
 
     mozphab.main([], is_development=True)
 
-    assert args.func.call_args_list == [mock.call(args, user_data)], (
-        "A command declaring `needs_user_data` should be handed the `UserData`."
-    )
-
-
-@mock.patch("mozphab.mozphab.check_for_updates", new=mock.Mock(return_value=None))
-@mock.patch("mozphab.mozphab.parse_args")
-def test_command_not_needing_user_data_is_not_given_it(m_parse_args):
-    args = args_for_command(needs_user_data=False)
-    m_parse_args.return_value = args
-
-    mozphab.main([], is_development=True)
-
-    assert args.func.call_args_list == [mock.call(args)], (
-        "A command that doesn't need user data should be called without it."
-    )
+    ((session, command_args), _) = args.func.call_args
+    assert isinstance(session, Session), "Commands should be run with a `Session`."
+    assert session.user_data is user_data, "The session should hold the user data."
+    assert command_args is args, "Commands should be run with the parsed arguments."
 
 
 def test_should_disable_logging():
