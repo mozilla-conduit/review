@@ -12,7 +12,7 @@ from pathlib import Path
 from mozphab import environment
 from mozphab.profiler import profiler
 
-from .bmo import bmo
+from .bmo import BMOAPI
 from .conduit import ConduitAPIError, conduit
 from .logger import logger
 
@@ -135,6 +135,7 @@ class UserData:
             return response
 
         if conduit.repo.bmo_url:
+            bmo = BMOAPI(conduit.repo.bmo_url, conduit.load_api_token())
             bmo_who = bmo.whoami()
             response["is_employee"] = (
                 bmo_who is not None

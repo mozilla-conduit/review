@@ -8,25 +8,25 @@ from unittest import mock
 
 import pytest
 
-from mozphab.bmo import BMOAPIError, bmo
+from mozphab.bmo import BMOAPI, BMOAPIError
 from mozphab.exceptions import Error
 from mozphab.models import Bug
 
 
+@pytest.fixture
+def bmo():
+    return BMOAPI("https://bmo.test", "cli-token")
+
+
 @mock.patch("mozphab.bmo.BMOAPI.req_with_retries")
-@mock.patch("mozphab.bmo.conduit")
-def test_whoami(m_conduit, m_req_with_retries):
+def test_whoami(m_req_with_retries, bmo):
     bmo.whoami()
-    m_req_with_retries.assert_called_once_with(
-        "whoami", headers={"X-PHABRICATOR-TOKEN": mock.ANY}
-    )
-    m_conduit.load_api_token.assert_called_once()
+    assert m_req_with_retries.call_args_list == [
+        mock.call("whoami", headers={"X-PHABRICATOR-TOKEN": "cli-token"})
+    ], "`whoami` should authenticate with the API token."
 
 
-@mock.patch("mozphab.bmo.conduit")
-def test_build_request(m_conduit):
-    m_conduit.repo.bmo_url = "https://bmo.test"
-
+def test_build_request(bmo):
     assert bmo.build_request(method="test_method") == {
         "url": "https://bmo.test/rest/test_method",
         "method": "GET",
@@ -40,19 +40,7 @@ def test_build_request(m_conduit):
     }
 
 
-@mock.patch("mozphab.bmo.conduit")
-def test_build_request_without_bmo_url(m_conduit):
-    m_conduit.repo.bmo_url = None
-
-    with pytest.raises(BMOAPIError) as err:
-        bmo.build_request(method="test_method")
-
-    assert "No Bugzilla URL is configured" in str(err.value), (
-        "A repository without a Bugzilla URL should raise `BMOAPIError`."
-    )
-
-
-def test_sanitised_req():
+def test_sanitised_req(bmo):
     assert bmo.sanitise_req(
         {
             "url": "https://bmo.test/rest/test_method",
@@ -67,10 +55,7 @@ def test_sanitised_req():
 
 
 @mock.patch("urllib.request.urlopen")
-@mock.patch("mozphab.bmo.conduit")
-def test_get(m_conduit, m_urlopen):
-    m_conduit.repo.bmo_url = "https://bmo.test"
-
+def test_get(m_urlopen, bmo):
     # build fake context-manager to mock urlopen
     cm = mock.MagicMock()
     cm.getcode.return_value = 200
@@ -89,7 +74,7 @@ def test_get(m_conduit, m_urlopen):
 
 
 @mock.patch("mozphab.bmo.BMOAPI.get")
-def test_req_with_retries(m_get):
+def test_req_with_retries(m_get, bmo):
     # raises Error after 3 retries
     m_get.side_effect = (BMOAPIError, BMOAPIError, BMOAPIError)
     with pytest.raises(Error):
@@ -107,13 +92,12 @@ def test_req_with_retries(m_get):
 
 
 @mock.patch("mozphab.bmo.BMOAPI.get")
-@mock.patch("mozphab.bmo.conduit")
-def test_bugs(m_conduit, m_get):
+def test_bugs(m_get, bmo):
     m_get.return_value = {"bugs": [{"id": 123, "assigned_to": "me@example.com"}]}
     assert bmo.bugs(["123", "456"]) == [Bug(id="123", assigned_to="me@example.com")]
     m_get.assert_called_once_with(
         "bug?id=123%2C456&include_fields=id%2Cassigned_to%2Ckeywords%2Cmentors",
-        headers={"X-PHABRICATOR-TOKEN": mock.ANY},
+        headers={"X-PHABRICATOR-TOKEN": "cli-token"},
     )
 
     m_get.return_value = {"bugs": []}

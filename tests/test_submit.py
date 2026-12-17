@@ -18,7 +18,7 @@ from callee import Contains
 
 from mozphab import exceptions, helpers, mozphab, repository
 from mozphab.args import parse_args
-from mozphab.bmo import BMOAPIError
+from mozphab.bmo import BMOAPI, BMOAPIError
 from mozphab.commands import submit
 from mozphab.commits import Commit, MergeConflictDiffs
 from mozphab.conduit import ConduitAPI, ConduitAPIError, conduit
@@ -2433,9 +2433,8 @@ def bug(bug_id="2", assigned_to="nobody@mozilla.org", keywords=(), mentors=()):
     )
 
 
-@mock.patch("mozphab.commands.submit.bmo")
-def test_find_unassigned_bugs(m_bmo):
-    bmo_url = "https://bmo.test"
+def test_find_unassigned_bugs():
+    m_bmo = mock.create_autospec(BMOAPI, instance=True)
     m_bmo.whoami.return_value = {"name": "Me@example.com"}
     mine = bug("1", assigned_to="me@example.com")
     unassigned = bug("2")
@@ -2446,7 +2445,7 @@ def test_find_unassigned_bugs(m_bmo):
     m_bmo.bugs.return_value = [taken_gfb, taken, unassigned_gfb, unassigned, mine]
 
     commits = [commit(bug_id=bug_id) for bug_id in ("1", "2", "5", "3", "6", "4", "2")]
-    assert submit.find_unassigned_bugs(commits, contributor(), bmo_url) == [
+    assert submit.find_unassigned_bugs(commits, contributor(), m_bmo) == [
         unassigned,
         taken,
         taken_gfb,
@@ -2461,7 +2460,7 @@ def test_find_unassigned_bugs(m_bmo):
 
     m_bmo.reset_mock()
     for user_data in (contributor(True), contributor(None)):
-        assert not submit.find_unassigned_bugs(commits, user_data, bmo_url)
+        assert not submit.find_unassigned_bugs(commits, user_data, m_bmo)
     m_bmo.whoami.assert_not_called()
 
     assert not submit.find_unassigned_bugs(
@@ -2471,7 +2470,7 @@ def test_find_unassigned_bugs(m_bmo):
             commit(bug_id=None),
         ],
         contributor(),
-        bmo_url,
+        m_bmo,
     ), "Only new revisions with a bug should be checked."
     m_bmo.whoami.assert_not_called()
 
@@ -2480,13 +2479,13 @@ def test_find_unassigned_bugs(m_bmo):
     )
 
     m_bmo.bugs.side_effect = BMOAPIError("nope")
-    assert not submit.find_unassigned_bugs(commits, contributor(), bmo_url), (
+    assert not submit.find_unassigned_bugs(commits, contributor(), m_bmo), (
         "The check should be skipped if the bugs can't be looked up."
     )
 
     m_bmo.bugs.side_effect = None
     m_bmo.whoami.side_effect = BMOAPIError("nope")
-    assert not submit.find_unassigned_bugs(commits, contributor(), bmo_url)
+    assert not submit.find_unassigned_bugs(commits, contributor(), m_bmo)
 
 
 UNASSIGNED_GNB = bug("2", keywords=["good-next-bug"])

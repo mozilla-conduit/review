@@ -181,9 +181,10 @@ def test_set_user_data(m_time, m_save, m_whoami, m_hashlib, user_data):
     assert not user_data.set_user_data(from_file_only=True)
 
 
-@mock.patch("mozphab.user.bmo")
+@mock.patch("mozphab.user.BMOAPI")
 @mock.patch("mozphab.user.conduit")
-def test_whoami(m_conduit, m_bmo, user_data):
+def test_whoami(m_conduit, m_bmo_class, user_data):
+    m_bmo = m_bmo_class.return_value
     # return None if conduit.whoami() raises
     m_conduit.whoami.side_effect = ConduitAPIError
     assert user_data.whoami() is None
@@ -240,9 +241,10 @@ def test_whoami(m_conduit, m_bmo, user_data):
         user_data.whoami()
 
 
-@mock.patch("mozphab.user.bmo")
+@mock.patch("mozphab.user.BMOAPI")
 @mock.patch("mozphab.user.conduit")
-def test_whoami_without_bmo(m_conduit, m_bmo, user_data):
+def test_whoami_without_bmo(m_conduit, m_bmo_class, user_data):
+    m_bmo = m_bmo_class.return_value
     # When there is no bmo_url, bmo.whoami() is not called
     m_conduit.whoami.return_value = {"primaryEmail": "someone@example.com"}
     m_conduit.repo.bmo_url = None

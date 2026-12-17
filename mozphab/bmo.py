@@ -10,7 +10,6 @@ import urllib.error as url_error
 import urllib.parse as url_parse
 import urllib.request as url_request
 
-from .conduit import conduit
 from .environment import USER_AGENT
 from .exceptions import Error
 from .logger import logger
@@ -26,6 +25,11 @@ class BMOAPIError(Error):
 
 
 class BMOAPI:
+    def __init__(self, url: str, api_token: str):
+        """Call the Bugzilla at `url`, authenticated with a Phabricator API token."""
+        self.url = url
+        self.api_token = api_token
+
     def get(self, method: str, headers: dict | None = None) -> dict:
         req_args = self.build_request(method=method, headers=headers)
         logger.debug("%s %s", req_args["url"], self.sanitise_req(req_args))
@@ -48,16 +52,11 @@ class BMOAPI:
             )
         return res
 
-    @staticmethod
-    def build_request(*, method: str, headers: dict | None = None) -> dict:
+    def build_request(self, *, method: str, headers: dict | None = None) -> dict:
         """Return dict with Request args for calling the specified BMO method."""
-        bmo_url = conduit.repo.bmo_url
-        if not bmo_url:
-            raise BMOAPIError("No Bugzilla URL is configured for this repository.")
-
         headers = headers or {}
         return {
-            "url": url_parse.urljoin(bmo_url, "rest/%s" % method),
+            "url": url_parse.urljoin(self.url, "rest/%s" % method),
             "method": "GET",
             "headers": {**headers, "User-Agent": USER_AGENT},
         }
@@ -88,7 +87,7 @@ class BMOAPI:
 
     def whoami(self) -> dict:
         return self.req_with_retries(
-            "whoami", headers={"X-PHABRICATOR-TOKEN": conduit.load_api_token()}
+            "whoami", headers={"X-PHABRICATOR-TOKEN": self.api_token}
         )
 
     def bugs(self, bug_ids: list[str]) -> list[Bug]:
@@ -102,9 +101,6 @@ class BMOAPI:
         )
         res = self.get(
             f"bug?{query}",
-            headers={"X-PHABRICATOR-TOKEN": conduit.load_api_token()},
+            headers={"X-PHABRICATOR-TOKEN": self.api_token},
         )
         return [Bug.from_bmo(bug) for bug in res.get("bugs", [])]
-
-
-bmo = BMOAPI()

@@ -19,7 +19,7 @@ from pathlib import Path
 import urllib3
 
 from mozphab import environment
-from mozphab.bmo import BMOAPIError, bmo
+from mozphab.bmo import BMOAPI, BMOAPIError
 from mozphab.checks import DIFF_CHECKS, OVERRIDE_HINTS, failed_checks
 from mozphab.commits import AiReviewState, Commit, MergeConflictDiffs
 from mozphab.conduit import ConduitAPI, ConduitAPIError, normalise_reviewer
@@ -383,7 +383,7 @@ CONTRIBUTING_URL = (
 
 
 def find_unassigned_bugs(
-    commits: list[Commit], user_data: UserData, bmo_url: str | None
+    commits: list[Commit], user_data: UserData, bmo: BMOAPI | None
 ) -> list[Bug]:
     """Return the bugs of new revisions that a contributor isn't assigned to.
 
@@ -391,7 +391,7 @@ def find_unassigned_bugs(
     can't be looked up, and good first bugs that nobody is assigned to, are
     skipped rather than warned about.
     """
-    if user_data.is_employee is not False or not bmo_url:
+    if user_data.is_employee is not False or not bmo:
         return []
 
     bug_ids = list(
@@ -453,9 +453,9 @@ def confirm_unassigned_bugs(
     Return `False` if the user chose not to submit.
     """
     with wait_message("Checking bug assignees..."):
-        unassigned = find_unassigned_bugs(
-            commits, session.user_data, session.repo.bmo_url
-        )
+        bmo_url = session.repo.bmo_url
+        bmo = BMOAPI(bmo_url, session.conduit.load_api_token()) if bmo_url else None
+        unassigned = find_unassigned_bugs(commits, session.user_data, bmo)
     if not unassigned:
         return True
 
