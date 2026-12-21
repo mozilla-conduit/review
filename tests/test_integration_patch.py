@@ -109,6 +109,7 @@ def test_patch_raw(
     ]
 
 
+@pytest.mark.parametrize("command", ["patch", "apply"])
 @mock.patch("mozphab.conduit.ConduitAPI.get_revisions")
 @mock.patch("mozphab.conduit.ConduitAPI.get_diffs")
 @mock.patch("mozphab.conduit.ConduitAPI.call")
@@ -118,6 +119,7 @@ def test_patch_format_patch(
     m_call_conduit,
     m_get_diffs,
     m_get_revs,
+    command,
     in_process,
     config,
     hg_repo_path,
@@ -136,7 +138,7 @@ def test_patch_format_patch(
 
     m_print.reset_mock()
     m_call_conduit.return_value = PATCH_1_DIFF
-    mozphab.main(["patch", "D1", "--format-patch"], config, is_development=True)
+    mozphab.main([command, "D1", "--format-patch"], config, is_development=True)
     assert m_print.call_args_list == [mock.call(PATCH_1_MBOX + PATCH_1_DIFF)]
 
     mbox = tmp_path / "D1.patch"
@@ -166,7 +168,7 @@ def test_patch_format_patch(
         1: PATCH_1_DIFF,
         2: PATCH_2_DIFF,
     }[args["diffID"]]
-    mozphab.main(["patch", "D2", "--format-patch"], config, is_development=True)
+    mozphab.main([command, "D2", "--format-patch"], config, is_development=True)
     assert m_print.call_args_list == [
         mock.call(PATCH_1_MBOX + PATCH_1_DIFF),
         mock.call(PATCH_2_MBOX + PATCH_2_DIFF),
@@ -177,7 +179,7 @@ def test_patch_format_patch(
 
     m_print.reset_mock()
     m_call_conduit.return_value = PATCH_1_DIFF
-    mozphab.main(["patch", "D1", "--format-patch"], config, is_development=True)
+    mozphab.main([command, "D1", "--format-patch"], config, is_development=True)
     assert m_print.call_args_list == [mock.call(PATCH_1_META + PATCH_1_DIFF)]
 
 

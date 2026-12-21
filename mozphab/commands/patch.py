@@ -931,7 +931,9 @@ def check_revision_id(value: str) -> int:
 
 
 def add_parser(parser, config: Config):
-    patch_parser = parser.add_parser("patch", help="Patch from Phabricator revision.")
+    patch_parser = parser.add_parser(
+        "patch", aliases=["apply"], help="Patch from Phabricator revision."
+    )
     patch_parser.add_argument(
         "revision_id", type=check_revision_id, help="Revision number."
     )
@@ -1026,4 +1028,7 @@ def add_parser(parser, config: Config):
         help="EXPERIMENTAL: Override VCS compatibility check.",
     )
     # `RepositoryOptions` reads `--path` and `--upstream`, which this command lacks.
-    patch_parser.set_defaults(func=patch, needs_repo=True, path=None, upstream=None)
+    # `command` is reset so that `apply` is reported as `patch`.
+    patch_parser.set_defaults(
+        func=patch, command="patch", needs_repo=True, path=None, upstream=None
+    )

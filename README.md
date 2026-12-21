@@ -236,6 +236,7 @@ moz-phab patch revision_id
 ```
 
 To patch a stack ending with the revision `D123` run `moz-phab patch D123`.
+`moz-phab apply` is a synonym of `moz-phab patch`.
 Diffs will be downloaded from Phabricator and applied using the underlying
 VCS (`import` for Mercurial or `apply` for Git). A commit for each revision will
 be created in a new bookmark or topic (Mercurial) or branch (Git).

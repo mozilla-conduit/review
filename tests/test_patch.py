@@ -1285,3 +1285,24 @@ def test_patch_here_accepts_fallback_from_current_unlanded_base(
     )
     repo_mock.rebase_node.assert_called_once_with("landed", "current")
     assert m_apply.call_count == 2
+
+
+@pytest.mark.parametrize("command", ["patch", "apply"])
+def test_apply_is_a_synonym_of_patch(command: str) -> None:
+    args = mozphab.parse_args([command, "D123"], Config(should_access_file=False))
+
+    # `apply` runs `patch`, and reports itself as `patch` so the code that
+    # checks the command name treats both the same.
+    assert args.func is patch.patch
+    assert args.command == "patch"
+    assert args.revision_id == 123
+
+
+@pytest.mark.parametrize("command", ["patch", "apply"])
+@pytest.mark.parametrize("option", ["--raw", "--format-patch"])
+def test_apply_prints_only_the_patches(command: str, option: str) -> None:
+    args = mozphab.parse_args(
+        [command, "D123", option], Config(should_access_file=False)
+    )
+
+    assert mozphab.should_disable_logging(args)
