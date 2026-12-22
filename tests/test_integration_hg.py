@@ -15,6 +15,7 @@ from callee import Contains, Matching, StartsWith
 
 from mozphab import mozphab
 from mozphab.commits import Commit
+from mozphab.conduit import ConduitAPI
 from mozphab.mercurial import Mercurial
 from mozphab.repository import same_changes
 
@@ -1247,7 +1248,7 @@ def test_symlink_file_mode(in_process, hg_repo_path):
     hg_out("add", "X_symlink")
     hg_out("commit", "-m", "add symlink")
 
-    hg = Mercurial(str(hg_repo_path))
+    hg = Mercurial(str(hg_repo_path), conduit=ConduitAPI())
     commit = Commit(node=hg_out("log", "-r", ".", "-T", "{node}").rstrip())
     change = hg.get_diff(commit).changes["X_symlink"]
 
@@ -1454,7 +1455,7 @@ def test_apply_patch(in_process, hg_repo_path):
     hg_out("commit", "-m", "initial commit")
 
     # Construct a `Mercurial` repository object.
-    repo = Mercurial(str(hg_repo_path))
+    repo = Mercurial(str(hg_repo_path), conduit=ConduitAPI())
 
     # Build a git-style diff that modifies the file.
     diff = (
@@ -1493,7 +1494,7 @@ def test_apply_patch(in_process, hg_repo_path):
 
 def test_apply_patch_new_file(in_process, hg_repo_path):
     """Verify `apply_patch` can add a new file."""
-    repo = Mercurial(str(hg_repo_path))
+    repo = Mercurial(str(hg_repo_path), conduit=ConduitAPI())
 
     diff = (
         "diff --git a/newfile.txt b/newfile.txt\n"
@@ -1524,7 +1525,7 @@ def test_apply_patch_without_author_or_date(in_process, hg_repo_path):
     hg_out("add", "hello.txt")
     hg_out("commit", "-m", "initial commit")
 
-    repo = Mercurial(str(hg_repo_path))
+    repo = Mercurial(str(hg_repo_path), conduit=ConduitAPI())
 
     diff = (
         "diff --git a/hello.txt b/hello.txt\n"
@@ -1560,7 +1561,7 @@ def test_apply_patch_diff_in_body_is_not_applied(in_process, hg_repo_path):
     hg_out("add", "hello.txt")
     hg_out("commit", "-m", "initial commit")
 
-    repo = Mercurial(str(hg_repo_path))
+    repo = Mercurial(str(hg_repo_path), conduit=ConduitAPI())
 
     # The real diff only touches `target.txt`.
     real_diff = (
@@ -1677,7 +1678,7 @@ def test_get_patches(hg_repo_path):
     with open(".hg/hgrc", "a") as f:
         f.write("\n[diff]\nunified = 10\nignorews = true\n")
     nodes = [original, *same, *changed]
-    patches = Mercurial(str(hg_repo_path)).get_patches(nodes)
+    patches = Mercurial(str(hg_repo_path), conduit=ConduitAPI()).get_patches(nodes)
     assert len(set(nodes)) == len(nodes)
     for same_node in [original, *same]:
         assert same_changes(patches[same_node], submitted)

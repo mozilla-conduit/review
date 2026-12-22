@@ -1595,6 +1595,3 @@ class ConduitAPI:
             if "disabled" in r.get("roles", [])
         ]
         return disabled + unavailable + [{"name": r} for r in invalid]
-
-
-conduit = ConduitAPI()

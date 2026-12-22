@@ -12,13 +12,12 @@ import pytest
 import urllib3
 from immutabledict import immutabledict
 
-from mozphab import exceptions, mozphab, repository
+from mozphab import exceptions, repository
 from mozphab.commits import Commit
 from mozphab.conduit import (
     CONDUIT_SEARCH_PAGE_SIZE,
     ConduitAPI,
     ConduitAPIError,
-    conduit,
     normalise_reviewer,
 )
 from mozphab.diff import Diff
@@ -50,10 +49,10 @@ class Repo(repository.Repository):
 BETA = PhabricatorRepository(phid="PHID-BETA", short_name="firefox-beta")
 
 
-def test_set_args_from_repo():
+def test_set_args_from_repo(conduit):
     repo = Repo()
-    mozphab.conduit.set_repo(repo)
-    assert mozphab.conduit.repo == repo
+    conduit.set_repo(repo)
+    assert conduit.repo == repo
 
 
 def test_normalise_reviewer_can_preserve_group_marker():
@@ -92,33 +91,33 @@ def test_diff_commit_title(diff, expected):
 
 @pytest.mark.no_mock_token
 @mock.patch("mozphab.conduit.read_json_field")
-def test_load_api_token(m_read):
+def test_load_api_token(m_read, conduit):
     m_read.return_value = False
-    mozphab.conduit.set_repo(Repo())
+    conduit.set_repo(Repo())
     with pytest.raises(ConduitAPIError):
-        mozphab.conduit.load_api_token()
+        conduit.load_api_token()
 
     m_read.return_value = "x"
-    assert mozphab.conduit.load_api_token() == "x"
+    assert conduit.load_api_token() == "x"
 
 
 @pytest.mark.no_mock_token
-def test_load_api_token_from_env(monkeypatch):
+def test_load_api_token_from_env(monkeypatch, conduit):
     monkeypatch.setenv("MOZPHAB_PHABRICATOR_API_TOKEN", "api-token123")
 
-    mozphab.conduit.set_repo(Repo())
-    token = mozphab.conduit.load_api_token()
+    conduit.set_repo(Repo())
+    token = conduit.load_api_token()
 
     assert token == "api-token123", "API token should be loaded from environment."
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.load_api_token")
-def test_build_request(m_load_api_token):
+def test_build_request(m_load_api_token, conduit):
     m_load_api_token.return_value = "saved-token"
-    mozphab.conduit.set_repo(Repo())
+    conduit.set_repo(Repo())
 
     # default token
-    assert mozphab.conduit.build_request(
+    assert conduit.build_request(
         method="method",
         args={"call": "args"},
         token=None,
@@ -137,7 +136,7 @@ def test_build_request(m_load_api_token):
     }
 
     # provided token
-    assert mozphab.conduit.build_request(
+    assert conduit.build_request(
         method="method",
         args={"call": "args"},
         token="my-token",
@@ -156,7 +155,7 @@ def test_build_request(m_load_api_token):
     }
 
     # unicode
-    assert mozphab.conduit.build_request(
+    assert conduit.build_request(
         method="method",
         args={"call": "ćwikła"},
         token=None,
@@ -175,7 +174,7 @@ def test_build_request(m_load_api_token):
     }
 
     # empty dict, empty list
-    assert mozphab.conduit.build_request(
+    assert conduit.build_request(
         method="method",
         args={"empty_dict": {}, "empty_list": []},
         token=None,
@@ -203,9 +202,9 @@ def _mock_pool_response(body: dict, status: int = 200) -> mock.MagicMock:
 
 @mock.patch("mozphab.conduit.ConduitAPI._get_http_pool")
 @mock.patch("mozphab.conduit.ConduitAPI.load_api_token")
-def test_call(m_load_api_token, m_get_pool):
+def test_call(m_load_api_token, m_get_pool, conduit):
     m_load_api_token.return_value = "token"
-    mozphab.conduit.set_repo(Repo())
+    conduit.set_repo(Repo())
 
     pool = mock.MagicMock()
     m_get_pool.return_value = pool
@@ -214,24 +213,26 @@ def test_call(m_load_api_token, m_get_pool):
     pool.request.return_value = _mock_pool_response(
         {"result": "result", "error_code": False}
     )
-    assert mozphab.conduit.call("method", {"call": "args"}) == "result"
+    assert conduit.call("method", {"call": "args"}) == "result"
 
     # error
     pool.request.return_value = _mock_pool_response(
         {"error_info": "aieee", "error_code": 1}
     )
     with pytest.raises(ConduitAPIError) as conduit_error:
-        mozphab.conduit.call("method", {"call": "args"})
+        conduit.call("method", {"call": "args"})
     assert conduit_error.value.args[0].startswith("Phabricator Error: ")
 
 
 @mock.patch("mozphab.conduit.time.sleep")
 @mock.patch("mozphab.conduit.ConduitAPI._get_http_pool")
 @mock.patch("mozphab.conduit.ConduitAPI.load_api_token")
-def test_call_retries_idempotent_methods(m_load_api_token, m_get_pool, m_sleep):
+def test_call_retries_idempotent_methods(
+    m_load_api_token, m_get_pool, m_sleep, conduit
+):
     """Transient connection errors are retried for idempotent methods."""
     m_load_api_token.return_value = "token"
-    mozphab.conduit.set_repo(Repo())
+    conduit.set_repo(Repo())
 
     pool = mock.MagicMock()
     m_get_pool.return_value = pool
@@ -247,7 +248,7 @@ def test_call_retries_idempotent_methods(m_load_api_token, m_get_pool, m_sleep):
         _mock_pool_response({"result": {}, "error_code": False}),
     ]
 
-    assert mozphab.conduit.call("conduit.ping", {}) == {}
+    assert conduit.call("conduit.ping", {}) == {}
     assert pool.request.call_count == 3
     assert m_sleep.call_count == 2
 
@@ -255,10 +256,12 @@ def test_call_retries_idempotent_methods(m_load_api_token, m_get_pool, m_sleep):
 @mock.patch("mozphab.conduit.time.sleep")
 @mock.patch("mozphab.conduit.ConduitAPI._get_http_pool")
 @mock.patch("mozphab.conduit.ConduitAPI.load_api_token")
-def test_call_retries_on_http_error_status(m_load_api_token, m_get_pool, m_sleep):
+def test_call_retries_on_http_error_status(
+    m_load_api_token, m_get_pool, m_sleep, conduit
+):
     """Non-2xx HTTP responses trigger the retry path for idempotent methods."""
     m_load_api_token.return_value = "token"
-    mozphab.conduit.set_repo(Repo())
+    conduit.set_repo(Repo())
 
     pool = mock.MagicMock()
     m_get_pool.return_value = pool
@@ -270,7 +273,7 @@ def test_call_retries_on_http_error_status(m_load_api_token, m_get_pool, m_sleep
         _mock_pool_response({"result": {}, "error_code": False}, status=200),
     ]
 
-    assert mozphab.conduit.call("conduit.ping", {}) == {}
+    assert conduit.call("conduit.ping", {}) == {}
     assert pool.request.call_count == 3
     assert m_sleep.call_count == 2
 
@@ -278,10 +281,12 @@ def test_call_retries_on_http_error_status(m_load_api_token, m_get_pool, m_sleep
 @mock.patch("mozphab.conduit.time.sleep")
 @mock.patch("mozphab.conduit.ConduitAPI._get_http_pool")
 @mock.patch("mozphab.conduit.ConduitAPI.load_api_token")
-def test_call_no_retry_for_mutation_methods(m_load_api_token, m_get_pool, m_sleep):
+def test_call_no_retry_for_mutation_methods(
+    m_load_api_token, m_get_pool, m_sleep, conduit
+):
     """Mutation methods must not be retried (could create duplicates)."""
     m_load_api_token.return_value = "token"
-    mozphab.conduit.set_repo(Repo())
+    conduit.set_repo(Repo())
 
     pool = mock.MagicMock()
     m_get_pool.return_value = pool
@@ -290,30 +295,30 @@ def test_call_no_retry_for_mutation_methods(m_load_api_token, m_get_pool, m_slee
     )
 
     with pytest.raises(urllib3.exceptions.MaxRetryError):
-        mozphab.conduit.call("differential.revision.edit", {})
+        conduit.call("differential.revision.edit", {})
     assert pool.request.call_count == 1
     assert m_sleep.call_count == 0
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.call")
-def test_ping(m_call):
+def test_ping(m_call, conduit):
     m_call.return_value = {}
-    assert mozphab.conduit.ping()
+    assert conduit.ping()
 
     m_call.side_effect = ConduitAPIError
-    assert not mozphab.conduit.ping()
+    assert not conduit.ping()
 
     m_call.side_effect = exceptions.CommandError
-    assert not mozphab.conduit.ping()
+    assert not conduit.ping()
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.call")
 @mock.patch("mozphab.conduit.ConduitAPI.ping")
 @mock.patch("mozphab.conduit.os")
 @mock.patch("builtins.open")
-def test_check(m_open, m_os, m_ping, m_call):
-    mozphab.conduit.set_repo(Repo())
-    check = mozphab.conduit.check
+def test_check(m_open, m_os, m_ping, m_call, conduit):
+    conduit.set_repo(Repo())
+    check = conduit.check
 
     m_os.path.join.return_value = "x"
     m_os.path.isfile.return_value = True
@@ -331,14 +336,13 @@ def test_check(m_open, m_os, m_ping, m_call):
 
 
 @pytest.fixture
-def get_revs():
-    mozphab.conduit.set_repo(repository.Repository("", "", "dummy"))
-    return mozphab.conduit.get_revisions
+def get_revs(conduit):
+    conduit.set_repo(repository.Repository("", "", "dummy", conduit=conduit))
+    return conduit.get_revisions
 
 
 @pytest.fixture
-def m_call(request):
-    request.addfinalizer(mozphab.conduit.cache.reset)
+def m_call():
     with mock.patch("mozphab.conduit.ConduitAPI.call") as xmock:
         yield xmock
 
@@ -489,9 +493,9 @@ def test_get_revisions_search_in_pages(get_revs, m_call, key):
 
 
 @pytest.fixture
-def get_revs_for_author():
-    mozphab.conduit.set_repo(repository.Repository("", "", "dummy"))
-    return mozphab.conduit.get_revisions_for_author
+def get_revs_for_author(conduit):
+    conduit.set_repo(repository.Repository("", "", "dummy", conduit=conduit))
+    return conduit.get_revisions_for_author
 
 
 def test_get_revisions_for_author(get_revs_for_author, m_call):
@@ -526,9 +530,9 @@ def test_get_revisions_for_author_with_status(get_revs_for_author, m_call, statu
 
 
 @pytest.fixture
-def get_diffs():
-    mozphab.conduit.set_repo(repository.Repository("", "", "dummy"))
-    return mozphab.conduit.get_diffs
+def get_diffs(conduit):
+    conduit.set_repo(repository.Repository("", "", "dummy", conduit=conduit))
+    return conduit.get_diffs
 
 
 def test_get_diffs_both_ids_and_phids_fails(get_diffs, m_call):
@@ -658,9 +662,9 @@ def test_get_diffs_partial_cache(get_diffs, m_call):
     )
 
 
-def test_preload_for_validation(m_call):
+def test_preload_for_validation(m_call, conduit):
     """Revisions, their diffs, users and groups are fetched and cached."""
-    mozphab.conduit.set_repo(repository.Repository("", "", "dummy"))
+    conduit.set_repo(repository.Repository("", "", "dummy", conduit=conduit))
 
     def fake_call(method, args):
         if method == "differential.revision.search":
@@ -699,7 +703,7 @@ def test_preload_for_validation(m_call):
     m_call.side_effect = fake_call
 
     commits = [Commit(rev_id=1), Commit(rev_id=None), Commit(rev_id=2)]
-    revisions, diffs = mozphab.conduit.preload_for_validation(
+    revisions, diffs = conduit.preload_for_validation(
         commits, {"bob", "alice"}, {"#team"}
     )
 
@@ -716,16 +720,16 @@ def test_preload_for_validation(m_call):
 
     # The reviewer lookups only exist to warm the cache.
     m_call.reset_mock()
-    mozphab.conduit.get_users(["alice", "bob"])
-    mozphab.conduit.get_groups(["#team"])
+    conduit.get_users(["alice", "bob"])
+    conduit.get_groups(["#team"])
     m_call.assert_not_called()
 
 
-def test_preload_for_validation_nothing_to_load(m_call):
+def test_preload_for_validation_nothing_to_load(m_call, conduit):
     """No API calls are made when there is nothing to look up."""
-    mozphab.conduit.set_repo(repository.Repository("", "", "dummy"))
+    conduit.set_repo(repository.Repository("", "", "dummy", conduit=conduit))
 
-    revisions, diffs = mozphab.conduit.preload_for_validation(
+    revisions, diffs = conduit.preload_for_validation(
         [Commit(rev_id=None)], set(), set()
     )
 
@@ -734,9 +738,9 @@ def test_preload_for_validation_nothing_to_load(m_call):
     m_call.assert_not_called()
 
 
-def test_preload_for_validation_propagates_reviewer_errors(m_call):
+def test_preload_for_validation_propagates_reviewer_errors(m_call, conduit):
     """A failing user lookup is raised, not swallowed by the revision result."""
-    mozphab.conduit.set_repo(repository.Repository("", "", "dummy"))
+    conduit.set_repo(repository.Repository("", "", "dummy", conduit=conduit))
 
     def fake_call(method, args):
         if method == "user.query":
@@ -746,12 +750,12 @@ def test_preload_for_validation_propagates_reviewer_errors(m_call):
     m_call.side_effect = fake_call
 
     with pytest.raises(ConduitAPIError, match="boom"):
-        mozphab.conduit.preload_for_validation([Commit(rev_id=1)], {"alice"}, set())
+        conduit.preload_for_validation([Commit(rev_id=1)], {"alice"}, set())
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.whoami")
-def test_get_pending_reviews(m_whoami, m_call):
-    mozphab.conduit.set_repo(repository.Repository("", "", "dummy"))
+def test_get_pending_reviews(m_whoami, m_call, conduit):
+    conduit.set_repo(repository.Repository("", "", "dummy", conduit=conduit))
     m_whoami.return_value = {"phid": "PHID-USER-me"}
 
     def reviewer(phid, status):
@@ -778,7 +782,7 @@ def test_get_pending_reviews(m_whoami, m_call):
             rev(2, [reviewer("PHID-PROJ-mine", "added")]),
         ]
     }
-    assert mozphab.conduit.get_pending_reviews(include_groups=False) == (1, False)
+    assert conduit.get_pending_reviews(include_groups=False) == (1, False)
     assert m_call.call_args.args == (
         "differential.revision.search",
         {
@@ -796,7 +800,7 @@ def test_get_pending_reviews(m_whoami, m_call):
     revision_search = {"data": []}
 
     # The groups the user belongs to are searched alongside the user.
-    assert mozphab.conduit.get_pending_reviews() == (0, False)
+    assert conduit.get_pending_reviews() == (0, False)
     assert m_call.call_args.args == (
         "differential.revision.search",
         {
@@ -834,14 +838,14 @@ def test_get_pending_reviews(m_whoami, m_call):
             rev(9, [reviewer("PHID-PROJ-mine", "added")], author="PHID-USER-me"),
         ]
     }
-    assert mozphab.conduit.get_pending_reviews() == (4, False)
+    assert conduit.get_pending_reviews() == (4, False)
 
     # A capped result set is flagged as such.
     revision_search = {
         "data": [rev(1, [reviewer("PHID-USER-me", "added")])],
         "cursor": {"after": "1"},
     }
-    assert mozphab.conduit.get_pending_reviews(limit=1) == (1, True)
+    assert conduit.get_pending_reviews(limit=1) == (1, True)
 
     # The user's groups are only looked up once.
     assert [call.args[0] for call in m_call.call_args_list].count("project.search") == 1
@@ -851,7 +855,7 @@ def test_get_pending_reviews(m_whoami, m_call):
 @mock.patch("mozphab.conduit.json")
 @mock.patch("mozphab.conduit.get_arcrc_path")
 @mock.patch("os.chmod")
-def test_save_api_token(m_chmod, m_get_arcrc_path, m_json, m_open, git):
+def test_save_api_token(m_chmod, m_get_arcrc_path, m_json, m_open, git, conduit):
     save_api_token = conduit.save_api_token
 
     @contextmanager
@@ -860,7 +864,7 @@ def test_save_api_token(m_chmod, m_get_arcrc_path, m_json, m_open, git):
 
     m_get_arcrc_path.return_value = ".arcrc"
     git.api_url = "http://test/api/"
-    mozphab.conduit.set_repo(git)
+    conduit.set_repo(git)
     m_open.side_effect = PermissionError
     with pytest.raises(PermissionError):
         save_api_token("abc")
@@ -918,8 +922,8 @@ def test_parse_git_diff_invalid_header():
     )
 
 
-@mock.patch("mozphab.repository.conduit.call")
-def test_diff_property(m_call, git, hg):
+@mock.patch("mozphab.conduit.ConduitAPI.call")
+def test_diff_property(m_call, git, hg, conduit):
     git.get_public_node = lambda x: x
     git.cached_phab_vcs = "git"
     conduit.set_repo(git)
@@ -933,7 +937,7 @@ def test_diff_property(m_call, git, hg):
         parent="def",
         wip=False,
     )
-    mozphab.conduit.set_diff_property("1", commit, "message", "public-def")
+    conduit.set_diff_property("1", commit, "message", "public-def")
     m_call.assert_called_once_with(
         "differential.setdiffproperty",
         {
@@ -959,7 +963,7 @@ def test_diff_property(m_call, git, hg):
     m_call.reset_mock()
     git.cached_phab_vcs = "hg"
     git.cinnabar_installed = True
-    mozphab.conduit.set_diff_property("1", commit, "message", "public-def")
+    conduit.set_diff_property("1", commit, "message", "public-def")
     m_call.assert_called_once_with(
         "differential.setdiffproperty",
         {
@@ -985,8 +989,8 @@ def test_diff_property(m_call, git, hg):
 
     m_call.reset_mock()
     hg.cached_phab_vcs = "hg"
-    mozphab.conduit.set_repo(hg)
-    mozphab.conduit.set_diff_property("1", commit, "message", "public-def")
+    conduit.set_repo(hg)
+    conduit.set_diff_property("1", commit, "message", "public-def")
     m_call.assert_called_once_with(
         "differential.setdiffproperty",
         {
@@ -1011,7 +1015,7 @@ def test_diff_property(m_call, git, hg):
     )
 
     m_call.reset_mock()
-    mozphab.conduit.set_diff_property("1", commit, "message", None)
+    conduit.set_diff_property("1", commit, "message", None)
     m_call.assert_called_once_with(
         "differential.setdiffproperty",
         {
@@ -1035,8 +1039,8 @@ def test_diff_property(m_call, git, hg):
     )
 
 
-@mock.patch("mozphab.repository.conduit.call")
-def test_get_projects(m_call):
+@mock.patch("mozphab.conduit.ConduitAPI.call")
+def test_get_projects(m_call, conduit):
     expected_projects = [
         {
             "id": 1,
@@ -1061,15 +1065,15 @@ def test_get_projects(m_call):
             "cursor": {"limit": 100, "after": None, "before": None, "order": None},
         },
     )
-    projects = mozphab.conduit.get_projects(["a", "b"])
+    projects = conduit.get_projects(["a", "b"])
     m_call.assert_called_once_with(
         "project.search", {"constraints": {"slugs": ["a", "b"]}}
     )
     assert projects == expected_projects
 
 
-@mock.patch("mozphab.repository.conduit.get_projects")
-def test_get_project_phid(m_get_projects):
+@mock.patch("mozphab.conduit.ConduitAPI.get_projects")
+def test_get_project_phid(m_get_projects, conduit):
     m_get_projects.side_effect = (
         [
             {
@@ -1095,20 +1099,20 @@ def test_get_project_phid(m_get_projects):
             }
         ],
     )
-    phid = mozphab.conduit.get_project_phid("release-managers")
+    phid = conduit.get_project_phid("release-managers")
     m_get_projects.assert_called_once_with(["release-managers"])
     assert phid == "PHID-PROJ-1"
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.submit_diff")
 @mock.patch("mozphab.conduit.ConduitAPI.upload_files_from_diff")
-def test_create_diff(m_upload, m_submit_diff, git):
-    mozphab.conduit.set_repo(git)
+def test_create_diff(m_upload, m_submit_diff, git, conduit):
+    conduit.set_repo(git)
     diff = Diff()
     commit = Commit(name="abc-name")
     m_submit_diff.return_value = {"phid": "PHID-DIFF-1", "diffid": "1"}
 
-    assert mozphab.conduit.create_diff(diff, commit, uplift_repository=BETA) is diff
+    assert conduit.create_diff(diff, commit, uplift_repository=BETA) is diff
     m_upload.assert_called_once_with(diff)
     m_submit_diff.assert_called_once_with(diff, commit, uplift_repository=BETA)
     assert diff.phid == "PHID-DIFF-1"
@@ -1116,12 +1120,12 @@ def test_create_diff(m_upload, m_submit_diff, git):
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.create_diff")
-def test_create_diffs(m_create_diff, git):
+def test_create_diffs(m_create_diff, git, conduit):
     """Every diff in the batch is created, whichever order they finish in."""
-    mozphab.conduit.set_repo(git)
+    conduit.set_repo(git)
     commit_diffs = [(Commit(name=f"commit-{i}"), Diff()) for i in range(8)]
 
-    mozphab.conduit.create_diffs(commit_diffs)
+    conduit.create_diffs(commit_diffs)
 
     assert sorted(call.args[1].name for call in m_create_diff.call_args_list) == sorted(
         commit.name for commit, _ in commit_diffs
@@ -1129,9 +1133,9 @@ def test_create_diffs(m_create_diff, git):
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.create_diff")
-def test_create_diffs_names_failing_commit(m_create_diff, git):
+def test_create_diffs_names_failing_commit(m_create_diff, git, conduit):
     """A worker failure is reported against the commit that caused it."""
-    mozphab.conduit.set_repo(git)
+    conduit.set_repo(git)
     commit_diffs = [(Commit(name=f"commit-{i}"), Diff()) for i in range(3)]
 
     def create_diff(diff, commit, uplift_repository=None):
@@ -1142,13 +1146,13 @@ def test_create_diffs_names_failing_commit(m_create_diff, git):
     m_create_diff.side_effect = create_diff
 
     with pytest.raises(exceptions.Error) as e:
-        mozphab.conduit.create_diffs(commit_diffs)
+        conduit.create_diffs(commit_diffs)
 
     assert str(e.value) == "commit-1: Phabricator Error: no soup for you"
 
 
-@mock.patch("mozphab.repository.conduit.call")
-def test_create_raw_diff(m_call):
+@mock.patch("mozphab.conduit.ConduitAPI.call")
+def test_create_raw_diff(m_call, conduit):
     """`create_raw_diff` sends the raw text and returns the new diff's ID and PHID."""
     m_call.return_value = {
         "id": 12,
@@ -1156,7 +1160,7 @@ def test_create_raw_diff(m_call):
         "uri": "http://example.test/differential/diff/12/",
     }
 
-    raw_diff = mozphab.conduit.create_raw_diff("<<<<<<< HEAD", "PHID-REPO-1")
+    raw_diff = conduit.create_raw_diff("<<<<<<< HEAD", "PHID-REPO-1")
 
     m_call.assert_called_once_with(
         "differential.createrawdiff",
@@ -1167,9 +1171,9 @@ def test_create_raw_diff(m_call):
     )
 
 
-@mock.patch("mozphab.repository.conduit.call")
-def test_submit_diff(m_call, git):
-    mozphab.conduit.set_repo(git)
+@mock.patch("mozphab.conduit.ConduitAPI.call")
+def test_submit_diff(m_call, git, conduit):
+    conduit.set_repo(git)
     diff = Diff()
     commit = Commit(
         name="abc-name",
@@ -1189,7 +1193,7 @@ def test_submit_diff(m_call, git):
         # differential.creatediff
         {},
     ]
-    mozphab.conduit.submit_diff(diff, commit)
+    conduit.submit_diff(diff, commit)
     m_call.assert_any_call(
         "differential.creatediff",
         {
@@ -1208,10 +1212,10 @@ def test_submit_diff(m_call, git):
     )
 
 
-@mock.patch("mozphab.repository.conduit.call")
-def test_submit_diff_uplift(m_call, git):
+@mock.patch("mozphab.conduit.ConduitAPI.call")
+def test_submit_diff_uplift(m_call, git, conduit):
     """Test that uplift command adds 'uplift' to creationMethod."""
-    mozphab.conduit.set_repo(git)
+    conduit.set_repo(git)
     diff = Diff()
     commit = Commit(
         name="abc-name",
@@ -1231,7 +1235,7 @@ def test_submit_diff_uplift(m_call, git):
         # differential.creatediff
         {},
     ]
-    mozphab.conduit.submit_diff(diff, commit, uplift_repository=BETA)
+    conduit.submit_diff(diff, commit, uplift_repository=BETA)
     m_call.assert_any_call(
         "differential.creatediff",
         {
@@ -1250,11 +1254,11 @@ def test_submit_diff_uplift(m_call, git):
     )
 
 
-@mock.patch("mozphab.repository.conduit.call")
-def test_submit_diff_lando(m_call, git, monkeypatch):
+@mock.patch("mozphab.conduit.ConduitAPI.call")
+def test_submit_diff_lando(m_call, git, monkeypatch, conduit):
     """Test that `MOZPHAB_PHABRICATOR_API_TOKEN` adds `lando` to `creationMethod`."""
     monkeypatch.setenv("MOZPHAB_PHABRICATOR_API_TOKEN", "some-token")
-    mozphab.conduit.set_repo(git)
+    conduit.set_repo(git)
     diff = Diff()
     commit = Commit(
         name="abc-name",
@@ -1274,7 +1278,7 @@ def test_submit_diff_lando(m_call, git, monkeypatch):
         # differential.creatediff
         {},
     ]
-    mozphab.conduit.submit_diff(diff, commit)
+    conduit.submit_diff(diff, commit)
     m_call.assert_any_call(
         "differential.creatediff",
         {
@@ -1293,11 +1297,11 @@ def test_submit_diff_lando(m_call, git, monkeypatch):
     )
 
 
-@mock.patch("mozphab.repository.conduit.call")
-def test_submit_diff_uplift_and_lando(m_call, git, monkeypatch):
+@mock.patch("mozphab.conduit.ConduitAPI.call")
+def test_submit_diff_uplift_and_lando(m_call, git, monkeypatch, conduit):
     """Test that the uplift command and `lando` env var are in `creationMethod`."""
     monkeypatch.setenv("MOZPHAB_PHABRICATOR_API_TOKEN", "some-token")
-    mozphab.conduit.set_repo(git)
+    conduit.set_repo(git)
     diff = Diff()
     commit = Commit(
         name="abc-name",
@@ -1317,7 +1321,7 @@ def test_submit_diff_uplift_and_lando(m_call, git, monkeypatch):
         # differential.creatediff
         {},
     ]
-    mozphab.conduit.submit_diff(diff, commit, uplift_repository=BETA)
+    conduit.submit_diff(diff, commit, uplift_repository=BETA)
     m_call.assert_any_call(
         "differential.creatediff",
         {
@@ -1337,8 +1341,10 @@ def test_submit_diff_uplift_and_lando(m_call, git, monkeypatch):
 
 
 @mock.patch("mozphab.git.Git.get_public_node")
-@mock.patch("mozphab.repository.conduit.call")
-def test_submit_diff_cinnabar_uplift_lando(m_call, m_get_public_node, git, monkeypatch):
+@mock.patch("mozphab.conduit.ConduitAPI.call")
+def test_submit_diff_cinnabar_uplift_lando(
+    m_call, m_get_public_node, git, monkeypatch, conduit
+):
     """Test that cinnabar, uplift and lando appear in `creationMethod` in order."""
     git.cinnabar_installed = True
     # Make cinnabar required by setting phab_vcs different from local vcs
@@ -1346,7 +1352,7 @@ def test_submit_diff_cinnabar_uplift_lando(m_call, m_get_public_node, git, monke
     monkeypatch.setenv("MOZPHAB_PHABRICATOR_API_TOKEN", "some-token")
     # Mock get_public_node to just return the node as-is
     m_get_public_node.side_effect = lambda x: x
-    mozphab.conduit.set_repo(git)
+    conduit.set_repo(git)
     diff = Diff()
     commit = Commit(
         name="abc-name",
@@ -1366,7 +1372,7 @@ def test_submit_diff_cinnabar_uplift_lando(m_call, m_get_public_node, git, monke
         # differential.creatediff
         {},
     ]
-    mozphab.conduit.submit_diff(diff, commit, uplift_repository=BETA)
+    conduit.submit_diff(diff, commit, uplift_repository=BETA)
     m_call.assert_any_call(
         "differential.creatediff",
         {
@@ -1386,8 +1392,8 @@ def test_submit_diff_cinnabar_uplift_lando(m_call, m_get_public_node, git, monke
     )
 
 
-@mock.patch("mozphab.repository.conduit.call")
-def test_create_revision(m_call):
+@mock.patch("mozphab.conduit.ConduitAPI.call")
+def test_create_revision(m_call, conduit):
     commit = Commit(
         name="abc-name",
         author_name="Author Name",
@@ -1400,7 +1406,7 @@ def test_create_revision(m_call):
         parent="def",
         wip=False,
     )
-    mozphab.conduit.create_revision(commit, "PHID-DIFF-7")
+    conduit.create_revision(commit, "PHID-DIFF-7")
     m_call.assert_called_once_with(
         "differential.revision.edit",
         {
@@ -1414,10 +1420,12 @@ def test_create_revision(m_call):
     )
 
 
-@mock.patch("mozphab.repository.conduit.get_groups")
-@mock.patch("mozphab.repository.conduit.get_users")
-@mock.patch("mozphab.repository.conduit.call")
-def test_update_revision_adds_new_commit_reviewers(m_call, m_get_users, m_get_groups):
+@mock.patch("mozphab.conduit.ConduitAPI.get_groups")
+@mock.patch("mozphab.conduit.ConduitAPI.get_users")
+@mock.patch("mozphab.conduit.ConduitAPI.call")
+def test_update_revision_adds_new_commit_reviewers(
+    m_call, m_get_users, m_get_groups, conduit
+):
     commit = Commit(
         title_preview="Title Preview",
         body="Additional summary.",
@@ -1450,7 +1458,7 @@ def test_update_revision_adds_new_commit_reviewers(m_call, m_get_users, m_get_gr
     ]
     m_get_groups.side_effect = lambda groups: []
 
-    mozphab.conduit.update_revision(commit, "PHID-DIFF-7")
+    conduit.update_revision(commit, "PHID-DIFF-7")
 
     m_call.assert_has_calls(
         [
@@ -1521,8 +1529,8 @@ def test_update_revision_adds_new_commit_reviewers(m_call, m_get_users, m_get_gr
         "unresolved",
     ],
 )
-@mock.patch("mozphab.repository.conduit.get_groups")
-@mock.patch("mozphab.repository.conduit.get_users")
+@mock.patch("mozphab.conduit.ConduitAPI.get_groups")
+@mock.patch("mozphab.conduit.ConduitAPI.get_users")
 def test_commit_reviewer_additions(
     m_get_users,
     m_get_groups,
@@ -1531,6 +1539,7 @@ def test_commit_reviewer_additions(
     current_reviewer,
     expected_validation,
     expected_additions,
+    conduit,
 ):
     user_phids = {"alice": "PHID-USER-2", "bob": "PHID-USER-3"}
     m_get_users.side_effect = lambda reviewers: [
@@ -1543,7 +1552,7 @@ def test_commit_reviewer_additions(
     revision = search_revision(rev=456, reviewers=remote_reviewers)
     diff = RemoteDiff.from_conduit(search_diff(message=previous_title))
 
-    additions = mozphab.conduit.commit_reviewer_additions(commit, revision, diff)
+    additions = conduit.commit_reviewer_additions(commit, revision, diff)
     assert additions.reviewer_names_to_add == {
         "granted": [],
         "request": expected_validation,
@@ -1559,8 +1568,8 @@ def test_commit_reviewer_additions(
     ],
     ids=["first-requested-while-wip", "removal-preserved-across-wip"],
 )
-@mock.patch("mozphab.repository.conduit.get_groups")
-@mock.patch("mozphab.repository.conduit.get_users")
+@mock.patch("mozphab.conduit.ConduitAPI.get_groups")
+@mock.patch("mozphab.conduit.ConduitAPI.get_users")
 def test_commit_reviewer_additions_from_wip(
     m_get_users,
     m_get_groups,
@@ -1568,6 +1577,7 @@ def test_commit_reviewer_additions_from_wip(
     history_has_ready_diff,
     expected_names,
     expected_values,
+    conduit,
 ):
     m_get_users.side_effect = lambda reviewers: [
         {"phid": "PHID-USER-2", "userName": reviewer.rstrip("!")}
@@ -1592,7 +1602,7 @@ def test_commit_reviewer_additions_from_wip(
         )
     m_call.return_value = {"data": history, "cursor": {"after": None}}
 
-    additions = mozphab.conduit.commit_reviewer_additions(
+    additions = conduit.commit_reviewer_additions(
         commit, revision, RemoteDiff.from_conduit(wip_diff)
     )
     assert additions.reviewer_names_to_add == {
@@ -1602,9 +1612,11 @@ def test_commit_reviewer_additions_from_wip(
     assert additions.transaction_values_to_add == expected_values
 
 
-@mock.patch("mozphab.repository.conduit.get_groups")
-@mock.patch("mozphab.repository.conduit.get_users")
-def test_commit_reviewer_additions_resolves_blocking_group(m_get_users, m_get_groups):
+@mock.patch("mozphab.conduit.ConduitAPI.get_groups")
+@mock.patch("mozphab.conduit.ConduitAPI.get_users")
+def test_commit_reviewer_additions_resolves_blocking_group(
+    m_get_users, m_get_groups, conduit
+):
     m_get_users.return_value = []
     m_get_groups.return_value = [
         {"phid": "PHID-PROJ-1", "name": "reviewers"},
@@ -1613,7 +1625,7 @@ def test_commit_reviewer_additions_resolves_blocking_group(m_get_users, m_get_gr
     revision = search_revision(rev=456, reviewers=[])
     diff = RemoteDiff.from_conduit(search_diff(message="Title"))
 
-    additions = mozphab.conduit.commit_reviewer_additions(commit, revision, diff)
+    additions = conduit.commit_reviewer_additions(commit, revision, diff)
 
     assert additions.reviewer_names_to_add == {
         "request": ["#reviewers!"],
@@ -1624,7 +1636,7 @@ def test_commit_reviewer_additions_resolves_blocking_group(m_get_users, m_get_gr
     ]
 
 
-def test_previous_commit_reviewers_pages_wip_history(m_call):
+def test_previous_commit_reviewers_pages_wip_history(m_call, conduit):
     revision = search_revision(rev=456)
     wip_diff = search_diff(
         diff=3,
@@ -1641,10 +1653,10 @@ def test_previous_commit_reviewers_pages_wip_history(m_call):
         {"data": [ready_diff], "cursor": {"after": None}},
     ]
 
-    assert mozphab.conduit.previous_commit_reviewer_names(
+    assert conduit.previous_commit_reviewer_names(
         revision, RemoteDiff.from_conduit(wip_diff)
     ) == {"alice"}
-    assert mozphab.conduit.previous_commit_reviewer_names(
+    assert conduit.previous_commit_reviewer_names(
         revision, RemoteDiff.from_conduit(wip_diff)
     ) == {"alice"}
     m_call.assert_has_calls(
@@ -1675,6 +1687,7 @@ def test_previous_commit_reviewers_pages_wip_history(m_call):
 
 def test_previous_commit_reviewers_uses_revision_title_for_incomplete_wip_diff(
     m_call,
+    conduit,
 ):
     revision = Revision.from_conduit(
         search_rev(rev=456, title="WIP: Title Preview r?bob")
@@ -1690,12 +1703,12 @@ def test_previous_commit_reviewers_uses_revision_title_for_incomplete_wip_diff(
         "cursor": {"after": None},
     }
 
-    assert mozphab.conduit.previous_commit_reviewer_names(
+    assert conduit.previous_commit_reviewer_names(
         revision, RemoteDiff.from_conduit(incomplete_wip_diff)
     ) == {"alice"}
 
 
-def test_previous_commit_reviewers_skips_incomplete_history(m_call):
+def test_previous_commit_reviewers_skips_incomplete_history(m_call, conduit):
     revision = search_revision(rev=456)
     wip_diff = search_diff(
         diff=3,
@@ -1713,7 +1726,7 @@ def test_previous_commit_reviewers_skips_incomplete_history(m_call):
         "cursor": {"after": None},
     }
 
-    assert mozphab.conduit.previous_commit_reviewer_names(
+    assert conduit.previous_commit_reviewer_names(
         revision, RemoteDiff.from_conduit(wip_diff)
     ) == {"alice"}
 
@@ -1723,8 +1736,8 @@ class TestEditRevision:
     def _get_revisions(status):
         return [Revision(id=1, phid="PHID-DREV-1", status=status)]
 
-    @mock.patch("mozphab.repository.conduit.call")
-    def test_new_wip(self, m_call):
+    @mock.patch("mozphab.conduit.ConduitAPI.call")
+    def test_new_wip(self, m_call, conduit):
         conduit.edit_revision(wip=True)
         m_call.assert_called_once_with(
             "differential.revision.edit",
@@ -1735,8 +1748,8 @@ class TestEditRevision:
             },
         )
 
-    @mock.patch("mozphab.repository.conduit.call")
-    def test_new_no_wip(self, m_call):
+    @mock.patch("mozphab.conduit.ConduitAPI.call")
+    def test_new_no_wip(self, m_call, conduit):
         conduit.edit_revision(wip=False)
         m_call.assert_called_once_with(
             "differential.revision.edit",
@@ -1745,9 +1758,9 @@ class TestEditRevision:
             },
         )
 
-    @mock.patch("mozphab.repository.conduit.get_revisions")
-    @mock.patch("mozphab.repository.conduit.call")
-    def test_update_wip_changes_planned(self, m_call, m_get_revisions):
+    @mock.patch("mozphab.conduit.ConduitAPI.get_revisions")
+    @mock.patch("mozphab.conduit.ConduitAPI.call")
+    def test_update_wip_changes_planned(self, m_call, m_get_revisions, conduit):
         # wip + changes-planned -> plan-changes
         m_get_revisions.return_value = self._get_revisions("changes-planned")
         conduit.edit_revision(rev_id=1, wip=True)
@@ -1770,9 +1783,9 @@ class TestEditRevision:
             },
         )
 
-    @mock.patch("mozphab.repository.conduit.get_revisions")
-    @mock.patch("mozphab.repository.conduit.call")
-    def test_update_wip_needs_review(self, m_call, m_get_revisions):
+    @mock.patch("mozphab.conduit.ConduitAPI.get_revisions")
+    @mock.patch("mozphab.conduit.ConduitAPI.call")
+    def test_update_wip_needs_review(self, m_call, m_get_revisions, conduit):
         # wip + needs-review -> plan-changes
         m_get_revisions.return_value = self._get_revisions("needs-review")
         conduit.edit_revision(rev_id=1, wip=True)
@@ -1786,9 +1799,9 @@ class TestEditRevision:
             },
         )
 
-    @mock.patch("mozphab.repository.conduit.get_revisions")
-    @mock.patch("mozphab.repository.conduit.call")
-    def test_update_wip_accepted(self, m_call, m_get_revisions):
+    @mock.patch("mozphab.conduit.ConduitAPI.get_revisions")
+    @mock.patch("mozphab.conduit.ConduitAPI.call")
+    def test_update_wip_accepted(self, m_call, m_get_revisions, conduit):
         # wip + accepted -> plan-changes
         m_get_revisions.return_value = self._get_revisions("accepted")
         conduit.edit_revision(rev_id=1, wip=True)
@@ -1802,9 +1815,9 @@ class TestEditRevision:
             },
         )
 
-    @mock.patch("mozphab.repository.conduit.get_revisions")
-    @mock.patch("mozphab.repository.conduit.call")
-    def test_update_no_wip_changes_planned(self, m_call, m_get_revisions):
+    @mock.patch("mozphab.conduit.ConduitAPI.get_revisions")
+    @mock.patch("mozphab.conduit.ConduitAPI.call")
+    def test_update_no_wip_changes_planned(self, m_call, m_get_revisions, conduit):
         # no-wip + changes-planned -> request-review
         m_get_revisions.return_value = self._get_revisions("changes-planned")
         conduit.edit_revision(rev_id=1, wip=False)
@@ -1818,9 +1831,9 @@ class TestEditRevision:
             },
         )
 
-    @mock.patch("mozphab.repository.conduit.get_revisions")
-    @mock.patch("mozphab.repository.conduit.call")
-    def test_update_no_wip_needs_review(self, m_call, m_get_revisions):
+    @mock.patch("mozphab.conduit.ConduitAPI.get_revisions")
+    @mock.patch("mozphab.conduit.ConduitAPI.call")
+    def test_update_no_wip_needs_review(self, m_call, m_get_revisions, conduit):
         # no-wip + needs-review -> no-op
         m_get_revisions.return_value = self._get_revisions("needs-review")
         conduit.edit_revision(rev_id=1, wip=False)
@@ -1832,9 +1845,9 @@ class TestEditRevision:
             },
         )
 
-    @mock.patch("mozphab.repository.conduit.get_revisions")
-    @mock.patch("mozphab.repository.conduit.call")
-    def test_update_no_wip_accepted(self, m_call, m_get_revisions):
+    @mock.patch("mozphab.conduit.ConduitAPI.get_revisions")
+    @mock.patch("mozphab.conduit.ConduitAPI.call")
+    def test_update_no_wip_accepted(self, m_call, m_get_revisions, conduit):
         # no-wip + accepted -> no-op
         m_get_revisions.return_value = self._get_revisions("accepted")
         conduit.edit_revision(rev_id=1, wip=False)
@@ -1846,9 +1859,9 @@ class TestEditRevision:
             },
         )
 
-    @mock.patch("mozphab.repository.conduit.get_revisions")
-    @mock.patch("mozphab.repository.conduit.call")
-    def test_edit_revision_sets_parent(self, m_call, m_get_revisions):
+    @mock.patch("mozphab.conduit.ConduitAPI.get_revisions")
+    @mock.patch("mozphab.conduit.ConduitAPI.call")
+    def test_edit_revision_sets_parent(self, m_call, m_get_revisions, conduit):
         m_get_revisions.return_value = self._get_revisions("accepted")
         conduit.edit_revision(rev_id=1, wip=False, parent_rev_phid="PHID-DREV-123")
         m_call.assert_called_once_with(
@@ -1861,7 +1874,7 @@ class TestEditRevision:
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.call")
-def test_request_ai_review(m_call):
+def test_request_ai_review(m_call, conduit):
     m_call.return_value = {}
     conduit.request_ai_review(rev_id=123)
     m_call.assert_called_once_with(

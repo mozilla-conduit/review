@@ -106,28 +106,28 @@ def test_set_user_data(m_time, m_save, m_whoami, m_hashlib, user_data):
             "last_check": 2,
         }
     )
-    assert not user_data.set_user_data()
+    assert not user_data.set_user_data(mock.Mock())
     m_whoami.assert_not_called()
 
     # return None if `from_file_only` == True and one of the info is not not saved
     user_data.is_employee = None
-    assert not user_data.set_user_data(from_file_only=True)
+    assert not user_data.set_user_data(mock.Mock(), from_file_only=True)
     user_data.is_employee = True
     user_data.user_code = None
-    assert not user_data.set_user_data(from_file_only=True)
+    assert not user_data.set_user_data(mock.Mock(), from_file_only=True)
     user_data.user_code = "user_code00000000000000000000000"
     user_data.installation_id = None
-    assert not user_data.set_user_data(from_file_only=True)
+    assert not user_data.set_user_data(mock.Mock(), from_file_only=True)
     user_data.installation_id = "installation11111111111111111111"
 
     # return None if whoami() failed
     user_data.is_employee = None
     m_whoami.return_value = None
-    assert not user_data.set_user_data()
+    assert not user_data.set_user_data(mock.Mock())
 
     user_data.is_employee = None
     m_whoami.return_value = {"email": None}
-    assert not user_data.set_user_data(), (
+    assert not user_data.set_user_data(mock.Mock()), (
         "Status should not be updated without a valid email."
     )
 
@@ -139,7 +139,7 @@ def test_set_user_data(m_time, m_save, m_whoami, m_hashlib, user_data):
     hexdigest.hexdigest.return_value = hashed_email
     m_hashlib.md5.return_value = hexdigest
     m_time.time.return_value = 123
-    assert user_data.set_user_data()
+    assert user_data.set_user_data(mock.Mock())
     assert user_data.to_dict() == {
         "user_code": user_code,
         "is_employee": False,
@@ -153,7 +153,7 @@ def test_set_user_data(m_time, m_save, m_whoami, m_hashlib, user_data):
     m_whoami.side_effect = ({"email": "someemail", "is_employee": True},)
     m_save.return_value = True
     user_data.installation_id = None
-    assert user_data.set_user_data()
+    assert user_data.set_user_data(mock.Mock())
     user_data_dict = user_data.to_dict()
     assert user_data_dict["is_employee"] is True, (
         "`whoami` showing user is employee should be reflected in user data."
@@ -178,26 +178,29 @@ def test_set_user_data(m_time, m_save, m_whoami, m_hashlib, user_data):
     )
 
     # No file, read_from_file_only
-    assert not user_data.set_user_data(from_file_only=True)
+    assert not user_data.set_user_data(mock.Mock(), from_file_only=True)
 
 
 @mock.patch("mozphab.user.BMOAPI")
-@mock.patch("mozphab.user.conduit")
-def test_whoami(m_conduit, m_bmo_class, user_data):
+def test_whoami(m_bmo_class, user_data):
+    m_conduit = mock.Mock()
     m_bmo = m_bmo_class.return_value
     # return None if conduit.whoami() raises
     m_conduit.whoami.side_effect = ConduitAPIError
-    assert user_data.whoami() is None
+    assert user_data.whoami(m_conduit) is None
 
     # An employee based on @mozilla.com email
     m_conduit.whoami.side_effect = None
     m_conduit.whoami.return_value = {"primaryEmail": "someemail@mozilla.com"}
-    assert user_data.whoami() == {"email": "someemail@mozilla.com", "is_employee": True}
+    assert user_data.whoami(m_conduit) == {
+        "email": "someemail@mozilla.com",
+        "is_employee": True,
+    }
 
     # An employee based on @getpocket.com email
     m_conduit.whoami.side_effect = None
     m_conduit.whoami.return_value = {"primaryEmail": "someemail@getpocket.com"}
-    assert user_data.whoami() == {
+    assert user_data.whoami(m_conduit) == {
         "email": "someemail@getpocket.com",
         "is_employee": True,
     }
@@ -205,7 +208,7 @@ def test_whoami(m_conduit, m_bmo_class, user_data):
     # An employee based on @mozillafoundation.com email
     m_conduit.whoami.side_effect = None
     m_conduit.whoami.return_value = {"primaryEmail": "someemail@mozillafoundation.org"}
-    assert user_data.whoami() == {
+    assert user_data.whoami(m_conduit) == {
         "email": "someemail@mozillafoundation.org",
         "is_employee": True,
     }
@@ -213,23 +216,32 @@ def test_whoami(m_conduit, m_bmo_class, user_data):
     # Not employee as BMO.whoami failed
     m_conduit.whoami.return_value = {"primaryEmail": "someone@example.com"}
     m_bmo.whoami.return_value = None
-    assert user_data.whoami() == {"email": "someone@example.com", "is_employee": False}
+    assert user_data.whoami(m_conduit) == {
+        "email": "someone@example.com",
+        "is_employee": False,
+    }
     m_bmo.whoami.assert_called_once()
 
     # Not employee as not in mozilla-employee-confidential group
     m_conduit.whoami.return_value = {"primaryEmail": "someone@example.com"}
     m_bmo.whoami.return_value = {"name": "nvm@example.com", "groups": ["some-group"]}
-    assert user_data.whoami() == {"email": "someone@example.com", "is_employee": False}
+    assert user_data.whoami(m_conduit) == {
+        "email": "someone@example.com",
+        "is_employee": False,
+    }
 
     # An employee as in mozilla-employee-confidential group
     m_bmo.whoami.return_value = {
         "name": "someemail",
         "groups": ["mozilla-employee-confidential"],
     }
-    assert user_data.whoami() == {"email": "someone@example.com", "is_employee": True}
+    assert user_data.whoami(m_conduit) == {
+        "email": "someone@example.com",
+        "is_employee": True,
+    }
 
     m_conduit.whoami.return_value = {"primaryEmail": None}
-    assert user_data.whoami() == {
+    assert user_data.whoami(m_conduit) == {
         "email": None,
         "is_employee": False,
     }, "When `primaryEmail` is empty, `is_employee` is False and doesn't fail."
@@ -238,18 +250,21 @@ def test_whoami(m_conduit, m_bmo_class, user_data):
     m_conduit.whoami.return_value = {"primaryEmail": "someone@example.com"}
     m_bmo.whoami.side_effect = Error
     with pytest.raises(Error):
-        user_data.whoami()
+        user_data.whoami(m_conduit)
 
 
 @mock.patch("mozphab.user.BMOAPI")
-@mock.patch("mozphab.user.conduit")
-def test_whoami_without_bmo(m_conduit, m_bmo_class, user_data):
+def test_whoami_without_bmo(m_bmo_class, user_data):
+    m_conduit = mock.Mock()
     m_bmo = m_bmo_class.return_value
     # When there is no bmo_url, bmo.whoami() is not called
     m_conduit.whoami.return_value = {"primaryEmail": "someone@example.com"}
     m_conduit.repo.bmo_url = None
     m_bmo.whoami.return_value = None
-    assert user_data.whoami() == {"email": "someone@example.com", "is_employee": False}
+    assert user_data.whoami(m_conduit) == {
+        "email": "someone@example.com",
+        "is_employee": False,
+    }
     m_bmo.whoami.assert_not_called()
 
 
@@ -322,7 +337,7 @@ def test_new_telemetry_ids_are_valid(m_whoami, user_data):
         "Sanity check `installation_id` starts as `None`."
     )
 
-    user_data.set_user_data()
+    user_data.set_user_data(mock.Mock())
 
     installation_id = user_data.installation_id
     assert installation_id, "`set_user_data` should set `installation_id`."

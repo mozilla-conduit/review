@@ -344,6 +344,7 @@ def test_reorg_calling_stack_transactions(
     git,
     stacks,
     expected,
+    conduit,
 ):
     *args, kwargs = expected
 
@@ -359,9 +360,9 @@ def test_reorg_calling_stack_transactions(
 
     phabstack, commits, rev_ids = stacks
     m_convert_stackgraph_to_linear.return_value = phabstack
-    mozphab.conduit.set_repo(git)
-    mozphab.conduit.repo.commit_stack = mock.Mock()
-    mozphab.conduit.repo.commit_stack.return_value = commits
+    conduit.set_repo(git)
+    conduit.repo.commit_stack = mock.Mock()
+    conduit.repo.commit_stack.return_value = commits
     m_id2phid.return_value = rev_ids
     reorganise.reorganise(repo_session(git), Args())
     m_trans.assert_called_once_with(*args, **kwargs)
@@ -414,7 +415,7 @@ def test_force_hint(m_logger, error, hinted):
 
 @mock.patch("mozphab.conduit.ConduitAPI.check")
 @mock.patch("mozphab.commands.reorganise.augment_commits_from_body")
-def test_commits_invalid(_augment, _check, git):
+def test_commits_invalid(_augment, _check, git, conduit):
     class Args(argparse.Namespace):
         force = False
         no_abandon_unconnected = False
@@ -425,15 +426,15 @@ def test_commits_invalid(_augment, _check, git):
         start_rev = "start"
         end_rev = "."
 
-    mozphab.conduit.set_repo(git)
-    mozphab.conduit.repo.commit_stack = mock.Mock()
-    mozphab.conduit.repo.commit_stack.return_value = []
+    conduit.set_repo(git)
+    conduit.repo.commit_stack = mock.Mock()
+    conduit.repo.commit_stack.return_value = []
     with pytest.raises(exceptions.Error) as e:
         reorganise.reorganise(repo_session(git), Args())
 
     assert str(e.value) == "Failed to find any commits to reorganise."
 
-    mozphab.conduit.repo.commit_stack.return_value = [Commit(rev_id=None, name="A")]
+    conduit.repo.commit_stack.return_value = [Commit(rev_id=None, name="A")]
     with pytest.raises(exceptions.Error) as e:
         reorganise.reorganise(repo_session(git), Args())
 
@@ -705,6 +706,7 @@ def test_reorg_force_mode(
     git,
     stacks,
     expected_args,
+    conduit,
 ):
     """Test that force mode calls `force_stack_transactions`."""
     phabstack, commits, rev_ids, force_mode = stacks
@@ -720,9 +722,9 @@ def test_reorg_force_mode(
         end_rev = "."
 
     m_convert_stackgraph_to_linear.return_value = phabstack
-    mozphab.conduit.set_repo(git)
-    mozphab.conduit.repo.commit_stack = mock.Mock()
-    mozphab.conduit.repo.commit_stack.return_value = commits
+    conduit.set_repo(git)
+    conduit.repo.commit_stack = mock.Mock()
+    conduit.repo.commit_stack.return_value = commits
     m_id2phid.return_value = rev_ids
 
     # Mock return values for transactions
@@ -743,7 +745,9 @@ def test_reorg_force_mode(
 
 @mock.patch("mozphab.conduit.ConduitAPI.check")
 @mock.patch("mozphab.commands.reorganise.augment_commits_from_body")
-def test_force_mode_requires_all_local_revisions_on_phabricator(_augment, _check, git):
+def test_force_mode_requires_all_local_revisions_on_phabricator(
+    _augment, _check, git, conduit
+):
     """Test that force mode requires all local revisions to exist on Phabricator."""
 
     class Args(argparse.Namespace):
@@ -756,9 +760,9 @@ def test_force_mode_requires_all_local_revisions_on_phabricator(_augment, _check
         start_rev = "start"
         end_rev = "."
 
-    mozphab.conduit.set_repo(git)
-    mozphab.conduit.repo.commit_stack = mock.Mock()
-    mozphab.conduit.repo.commit_stack.return_value = [Commit(rev_id=None, name="A")]
+    conduit.set_repo(git)
+    conduit.repo.commit_stack = mock.Mock()
+    conduit.repo.commit_stack.return_value = [Commit(rev_id=None, name="A")]
 
     with pytest.raises(exceptions.Error) as e:
         reorganise.reorganise(repo_session(git), Args())
@@ -849,6 +853,7 @@ def test_apply_transactions_error_names_revision(
     transactions,
     side_effect,
     expected,
+    conduit,
 ):
     """A failing transaction reports which revision it belongs to."""
 
@@ -872,9 +877,9 @@ def test_apply_transactions_error_names_revision(
         )
     ]
     m_id2phid.return_value = ["PHID-A"]
-    mozphab.conduit.set_repo(git)
-    mozphab.conduit.repo.commit_stack = mock.Mock()
-    mozphab.conduit.repo.commit_stack.return_value = [Commit(rev_id=314841, name="A")]
+    conduit.set_repo(git)
+    conduit.repo.commit_stack = mock.Mock()
+    conduit.repo.commit_stack.return_value = [Commit(rev_id=314841, name="A")]
     m_stack_trans.return_value = transactions
     m_apply_transactions.side_effect = side_effect
 
@@ -925,6 +930,7 @@ def test_swap_edits_old_parent_first(
     git,
     force,
     expected_calls,
+    conduit,
 ):
     """Turning A -> B into B -> A unlinks A before linking B to it."""
     args = argparse.Namespace(
@@ -947,8 +953,8 @@ def test_swap_edits_old_parent_first(
         ),
     ]
     m_id2phid.return_value = ["PHID-B", "PHID-A"]
-    mozphab.conduit.set_repo(git)
-    mozphab.conduit.repo.commit_stack = mock.Mock(
+    conduit.set_repo(git)
+    conduit.repo.commit_stack = mock.Mock(
         return_value=[Commit(rev_id=2, name="B"), Commit(rev_id=1, name="A")]
     )
 
@@ -1013,6 +1019,7 @@ def test_force_mode_tolerates_nonlinear_stackgraph(
     m_force_trans,
     git,
     caplog: pytest.LogCaptureFixture,
+    conduit,
 ):
     """convert_stackgraph_to_linear raising Error must not abort --force.
 
@@ -1045,8 +1052,8 @@ def test_force_mode_tolerates_nonlinear_stackgraph(
     )
     m_force_trans.return_value = {"A": [Transaction(TransactionType.CHILDREN_SET, ())]}
 
-    mozphab.conduit.set_repo(git)
-    mozphab.conduit.repo.commit_stack = mock.Mock(return_value=commits)
+    conduit.set_repo(git)
+    conduit.repo.commit_stack = mock.Mock(return_value=commits)
 
     with mock.patch("mozphab.conduit.ConduitAPI.get_revisions") as m_get_revs:
         # First call: preload the local stack. Revisions carry a
@@ -1090,6 +1097,7 @@ def test_non_force_mode_rejects_nonlinear_stackgraph(
     m_convert_stackgraph_to_linear,
     git,
     caplog: pytest.LogCaptureFixture,
+    conduit,
 ):
     """Without --force, a nonlinear stackGraph must still surface as an error."""
 
@@ -1109,10 +1117,8 @@ def test_non_force_mode_rejects_nonlinear_stackgraph(
         "Revision D99 has multiple children."
     )
 
-    mozphab.conduit.set_repo(git)
-    mozphab.conduit.repo.commit_stack = mock.Mock(
-        return_value=[Commit(rev_id=1, name="c1")]
-    )
+    conduit.set_repo(git)
+    conduit.repo.commit_stack = mock.Mock(return_value=[Commit(rev_id=1, name="c1")])
 
     with (
         mock.patch("mozphab.conduit.ConduitAPI.get_revisions") as m_get_revs,

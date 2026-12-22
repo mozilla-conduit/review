@@ -12,6 +12,7 @@ import pytest
 
 from mozphab import environment
 from mozphab.commits import Commit
+from mozphab.conduit import ConduitAPI
 from mozphab.diff import Diff
 from mozphab.exceptions import Error
 from mozphab.git import DiffTreeChange, Git, RawRecord, split_diff_tree
@@ -520,7 +521,7 @@ def test_get_diffs_git(git_repo_path):
     git_out("update-index", "--chmod=+x", "mode")
     commits.append(git_commit_all("Change files"))
 
-    git = Git(str(git_repo_path))
+    git = Git(str(git_repo_path), conduit=ConduitAPI())
     with mock.patch.object(
         git, "git_out_binary", wraps=git.git_out_binary
     ) as m_git_out:
@@ -571,7 +572,12 @@ def test_get_diffs_git_large_file(git_repo_path, monkeypatch):
 
     # Lower the limit rather than commit a file over the real one.
     monkeypatch.setattr(environment, "MAX_CONTEXT_SIZE", 10)
-    hunks = Git(str(git_repo_path)).get_diffs([commit])[0].changes["file"].hunks
+    hunks = (
+        Git(str(git_repo_path), conduit=ConduitAPI())
+        .get_diffs([commit])[0]
+        .changes["file"]
+        .hunks
+    )
 
     assert [hunk.old_len for hunk in hunks] == [201], (
         "A file over MAX_CONTEXT_SIZE should be diffed with 100 lines of context."
@@ -636,4 +642,4 @@ def test_split_diff_tree_unexpected_node():
 
 def test_read_blobs_missing(git_repo_path):
     with pytest.raises(Error, match="Failed to read the blob"):
-        Git(str(git_repo_path)).read_blobs(["1" * 40])
+        Git(str(git_repo_path), conduit=ConduitAPI()).read_blobs(["1" * 40])

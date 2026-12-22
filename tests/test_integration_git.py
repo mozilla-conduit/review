@@ -18,6 +18,7 @@ import pytest
 from callee import Contains, Matching
 
 from mozphab import exceptions, mozphab
+from mozphab.conduit import ConduitAPI
 from mozphab.git import Git
 from mozphab.repository import same_changes
 
@@ -1958,7 +1959,7 @@ def test_get_patches(git_repo_path: pathlib.Path):
     git_out("config", "diff.noprefix", "true")
     git_out("config", "diff.suppressBlankEmpty", "true")
     nodes = [original, *same, *changed]
-    patches = Git(str(git_repo_path)).get_patches(nodes)
+    patches = Git(str(git_repo_path), conduit=ConduitAPI()).get_patches(nodes)
     assert len(set(nodes)) == len(nodes)
     for node in [original, *same]:
         assert same_changes(patches[node], submitted)
@@ -1987,7 +1988,9 @@ def test_get_patches_repeated_context(git_repo_path: pathlib.Path):
     # The context of the change matches both blocks, so changing the first one
     # instead changes what the raw diff would apply.
     moved = commit(0)
-    patches = Git(str(git_repo_path)).get_patches([original, moved])
+    patches = Git(str(git_repo_path), conduit=ConduitAPI()).get_patches(
+        [original, moved]
+    )
     assert same_changes(patches[original], submitted)
     assert not same_changes(patches[moved], submitted)
 
@@ -2021,6 +2024,6 @@ def test_get_patches_copy(git_repo_path: pathlib.Path):
     git_out("cherry-pick", old_b)
     new_b = git_out("rev-parse", "HEAD").strip()
 
-    patches = Git(str(git_repo_path)).get_patches([old_b, new_b])
+    patches = Git(str(git_repo_path), conduit=ConduitAPI()).get_patches([old_b, new_b])
     assert same_changes(patches[old_b], submitted)
     assert not same_changes(patches[new_b], submitted)

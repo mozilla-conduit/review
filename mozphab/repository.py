@@ -13,7 +13,7 @@ from mozphab import environment
 from mozphab.profiler import profiler
 
 from .commits import Commit
-from .conduit import conduit
+from .conduit import ConduitAPI
 from .config import Config
 from .diff import Diff
 from .exceptions import Error
@@ -331,8 +331,12 @@ class Repository(object):
         dot_path: str,
         phab_url: str | None = None,
         options: RepositoryOptions = DEFAULT_REPOSITORY_OPTIONS,
+        *,
+        conduit: ConduitAPI,
     ):
         self.options = options
+        # Looks up the repository on Phabricator.
+        self.conduit = conduit
         self._phid = None
         self.cached_phab_repo = None
         self.cached_phab_vcs: str | None = None
@@ -650,7 +654,7 @@ class Repository(object):
                 )
 
             with wait_message("Reading repository data"):
-                self.cached_phab_repo = conduit.get_repository_by_callsign(
+                self.cached_phab_repo = self.conduit.get_repository_by_callsign(
                     self.call_sign
                 )
 

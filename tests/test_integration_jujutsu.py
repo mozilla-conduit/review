@@ -8,6 +8,7 @@ from unittest import mock
 
 import pytest
 
+from mozphab.conduit import ConduitAPI
 from mozphab.exceptions import StackSelectionError
 from mozphab.jujutsu import Jujutsu
 from mozphab.repository import RepositoryOptions, StackSelection
@@ -24,7 +25,7 @@ def jj_stack(path) -> tuple[Jujutsu, list]:
         write_text(path / f"{name}.txt", f"{name}\n")
         jj_out("commit", "--message", f"Bug 1 - {name}\n\nThe {name} body.")
 
-    repo = Jujutsu(str(path))
+    repo = Jujutsu(str(path), conduit=ConduitAPI())
     repo.select_stack(StackSelection())
     return repo, (repo.commit_stack() or [])[-3:]
 
@@ -200,7 +201,7 @@ def test_commit_stack_tree_hashes(jj_colocated_repo_path):
     write_text(jj_colocated_repo_path / "second.txt", "second\n")
     jj_out("commit", "--message", "Second commit")
 
-    repo = Jujutsu(str(jj_colocated_repo_path))
+    repo = Jujutsu(str(jj_colocated_repo_path), conduit=ConduitAPI())
     git_repo = repo.git_repo
     repo.select_stack(StackSelection())
     with mock.patch.object(git_repo, "git_out", wraps=git_repo.git_out) as m_git_out:
@@ -229,7 +230,7 @@ def test_apply_patch_tracks_new_files(in_process, jj_colocated_repo_path):
     jj_out("file", "track", "oldfile.txt", ".gitignore")
     jj_out("commit", "--message", "add file to rename and .gitignore")
 
-    repo = Jujutsu(str(jj_colocated_repo_path))
+    repo = Jujutsu(str(jj_colocated_repo_path), conduit=ConduitAPI())
     diff = (
         "diff --git a/newfile.txt b/newfile.txt\n"
         "new file mode 100644\n"
@@ -264,7 +265,7 @@ def test_wrapped_git_repo_uses_the_options(jj_colocated_repo_path):
     """The Git repo `Jujutsu` wraps finds published commits on `--upstream`."""
     options = RepositoryOptions(upstream=("upstream",))
 
-    repo = Jujutsu(str(jj_colocated_repo_path), options=options)
+    repo = Jujutsu(str(jj_colocated_repo_path), options=options, conduit=ConduitAPI())
 
     assert repo.git_repo.get_base_remotes() == ["upstream"], (
         "The wrapped Git repo should use the `--upstream` remotes."

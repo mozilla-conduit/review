@@ -8,11 +8,13 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
 from mozphab import mozphab
 from mozphab.commits import Commit
+from mozphab.conduit import ConduitAPI
 from mozphab.config import Config
 from mozphab.git import Git
 from mozphab.jujutsu import Jujutsu
@@ -47,7 +49,7 @@ def test_phabricator_target_from_environment(monkeypatch, tmp_path):
     monkeypatch.setenv("MOZPHAB_REPOSITORY_CALLSIGN", "FFTESTAUTOLANDDEV")
     monkeypatch.setenv("MOZPHAB_BUGZILLA_URL", "https://bugzilla-dev.allizom.org/")
 
-    repo = Repository(str(tmp_path), str(tmp_path / ".git"))
+    repo = Repository(str(tmp_path), str(tmp_path / ".git"), conduit=ConduitAPI())
 
     assert repo.phab_url == "https://phabricator-dev.allizom.org"
     assert repo.api_url == "https://phabricator-dev.allizom.org/api/"
@@ -68,11 +70,32 @@ def test_phabricator_target_from_arcconfig_without_environment(monkeypatch, tmp_
     monkeypatch.delenv("MOZPHAB_REPOSITORY_CALLSIGN", raising=False)
     monkeypatch.delenv("MOZPHAB_BUGZILLA_URL", raising=False)
 
-    repo = Repository(str(tmp_path), str(tmp_path / ".git"))
+    repo = Repository(str(tmp_path), str(tmp_path / ".git"), conduit=ConduitAPI())
 
     assert repo.phab_url == "https://phabricator.services.mozilla.com"
     assert repo.call_sign == "FIREFOXAUTOLAND"
     assert repo.bmo_url == "https://bugzilla.mozilla.org"
+
+
+def test_phab_repo_is_looked_up_with_the_conduit(tmp_path):
+    (tmp_path / ".arcconfig").write_text(
+        json.dumps(
+            {
+                "phabricator.uri": "https://phabricator.services.mozilla.com/",
+                "repository.callsign": "FIREFOXAUTOLAND",
+            }
+        )
+    )
+    conduit = mock.create_autospec(ConduitAPI, instance=True)
+    conduit.get_repository_by_callsign.return_value = {"phid": "PHID-REPO-1"}
+    repo = Repository(str(tmp_path), str(tmp_path / ".git"), conduit=conduit)
+
+    assert repo.phab_repo == {"phid": "PHID-REPO-1"}, (
+        "The repository should be looked up with the conduit it was given."
+    )
+    assert conduit.get_repository_by_callsign.call_args_list == [
+        mock.call("FIREFOXAUTOLAND")
+    ], "The repository should be looked up by its callsign."
 
 
 def test_is_mozilla_phabricator():
@@ -195,7 +218,7 @@ def vcs_repo(request) -> VcsRepo:
     if request.param == "git":
         path = request.getfixturevalue("git_repo_path")
         return VcsRepo(
-            Git(str(path)),
+            Git(str(path), conduit=ConduitAPI()),
             lambda files, message: git_commit_files(path, files, message),
             git_named_refs,
             lambda node: git_out("checkout", "--quiet", node),
@@ -204,7 +227,7 @@ def vcs_repo(request) -> VcsRepo:
     if request.param == "hg":
         path = request.getfixturevalue("hg_repo_path")
         return VcsRepo(
-            Mercurial(str(path)),
+            Mercurial(str(path), conduit=ConduitAPI()),
             lambda files, message: hg_commit_files(path, files, message),
             hg_named_refs,
             lambda node: hg_out("update", "--rev", node),
@@ -215,7 +238,7 @@ def vcs_repo(request) -> VcsRepo:
     jj_out("config", "set", "--repo", "user.name", "Developer")
     jj_out("config", "set", "--repo", "user.email", "developer@mozilla.com")
     return VcsRepo(
-        Jujutsu(str(path)),
+        Jujutsu(str(path), conduit=ConduitAPI()),
         lambda files, message: jj_commit_files(path, files, message),
         jj_named_refs,
         lambda node: jj_out("new", node),

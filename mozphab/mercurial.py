@@ -29,6 +29,7 @@ from packaging.version import Version
 from mozphab import environment
 
 from .commits import Commit
+from .conduit import ConduitAPI
 from .diff import Diff
 from .exceptions import CommandError, Error, NotFoundError
 from .helpers import (
@@ -94,14 +95,18 @@ class FileChange:
 
 class Mercurial(Repository):
     def __init__(
-        self, path: str, options: RepositoryOptions = DEFAULT_REPOSITORY_OPTIONS
+        self,
+        path: str,
+        options: RepositoryOptions = DEFAULT_REPOSITORY_OPTIONS,
+        *,
+        conduit: ConduitAPI,
     ):
         dot_path = os.path.join(path, ".hg")
         if not os.path.isdir(dot_path):
             raise ValueError("%s: not a hg repository" % path)
         logger.debug("found hg repo in %s", path)
 
-        super().__init__(path, dot_path, options=options)
+        super().__init__(path, dot_path, options=options, conduit=conduit)
         self.vcs = Vcs.HG
         self._hg_binary = options.hg_command[0]
         # Set by `select_stack` once the commit range is known.

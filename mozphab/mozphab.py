@@ -24,7 +24,7 @@ from mozphab.profiler import profiler
 
 from .args import parse_args
 from .commands.list import OutputFormat
-from .conduit import ConduitAPIError, conduit
+from .conduit import ConduitAPI, ConduitAPIError
 from .config import Config, load_config
 from .detect_repository import open_repository
 from .exceptions import Error
@@ -67,7 +67,7 @@ def assert_api_token_is_present(session: RepoSession, args: argparse.Namespace):
         return
 
     try:
-        conduit.load_api_token()
+        session.conduit.load_api_token()
     except ConduitAPIError:
         logger.info("No API token detected, running `install-certificate`...")
         install = parse_args(["install-certificate"], session.config)
@@ -146,11 +146,14 @@ def main(argv: list[str], config: Config, *, is_development: bool):
                         " Please report a bug if this behaviour persists."
                     )
 
+        conduit = ConduitAPI()
         session = Session(config=config, user_data=user_data, conduit=conduit)
         repo = None
         if args.needs_repo:
             with wait_message("Starting up.."):
-                repo = open_repository(RepositoryOptions.from_args(args, config))
+                repo = open_repository(
+                    RepositoryOptions.from_args(args, config), conduit
+                )
 
             conduit.set_repo(repo)
             session = RepoSession(

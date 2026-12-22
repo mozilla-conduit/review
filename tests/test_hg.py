@@ -11,6 +11,7 @@ from packaging.version import Version
 
 from mozphab import diff, environment, exceptions
 from mozphab.commits import Commit
+from mozphab.conduit import ConduitAPI
 from mozphab.diff import Diff
 from mozphab.mercurial import Mercurial
 from mozphab.models import PhabricatorRepository
@@ -665,7 +666,7 @@ def test_repository_cached(m_which, m_is_dir, m_os_chdir, m_phab_url, m_open, *p
     m_which.return_value = True
     m_open.return_value = MyRepo()
 
-    hg = Mercurial("x", options=RepositoryOptions(safe_mode=True))
+    hg = Mercurial("x", options=RepositoryOptions(safe_mode=True), conduit=ConduitAPI())
 
     hg.cached_repository = None
     hg.configure()

@@ -24,17 +24,16 @@ from glean import testing
 os.environ["MOZPHAB_NO_USER_CONFIG"] = "1"
 
 from mozphab import (
-    conduit,
-    environment,
-    mozphab,
-    repository,
-    user,
-)
-from mozphab import (
     conduit as conduit_module,
 )
 from mozphab import (
     config as config_module,
+)
+from mozphab import (
+    environment,
+    mozphab,
+    repository,
+    user,
 )
 from mozphab.git import Git
 from mozphab.logger import logger
@@ -54,7 +53,7 @@ def make_session(
     return Session(
         config=config or config_module.Config(should_access_file=False),
         user_data=user_data or user.UserData(),
-        conduit=conduit_module.conduit,
+        conduit=conduit_module.ConduitAPI(),
     )
 
 
@@ -64,11 +63,22 @@ def repo_session(
     conduit: conduit_module.ConduitAPI | None = None,
     config: config_module.Config | None = None,
 ) -> RepoSession:
-    """Return the `RepoSession` `main` runs a command against `repo` with."""
+    """Return the `RepoSession` `main` runs a command against `repo` with.
+
+    Like `main`, the session uses the repository's conduit unless given one.
+    Mocked repositories don't have a real conduit, so they get a new one.
+    """
+    if conduit is None:
+        repo_conduit = getattr(repo, "conduit", None)
+        conduit = (
+            repo_conduit
+            if isinstance(repo_conduit, conduit_module.ConduitAPI)
+            else conduit_module.ConduitAPI()
+        )
     return RepoSession(
         config=config or config_module.Config(should_access_file=False),
         user_data=user_data or user.UserData(),
-        conduit=conduit or conduit_module.conduit,
+        conduit=conduit,
         repo=repo,
     )
 
@@ -193,20 +203,10 @@ def init_sha(in_process, git_repo_path, git_sha):
     return git_sha()
 
 
-@pytest.fixture(autouse=True)
-def reset_cache():
-    conduit.conduit.cache.reset()
-
-
-@pytest.fixture(autouse=True)
-def reset_conduit_repo():
-    """Clear the repo held by the module-level `conduit` singleton.
-
-    Without this a test can pass only because an earlier test in the same
-    process called `set_repo`. Under `pytest-xdist` that earlier test may run in
-    a different worker, turning the dependency into an intermittent failure.
-    """
-    conduit.conduit.repo = None
+@pytest.fixture
+def conduit():
+    """Return a `ConduitAPI` with no repository, as `main` builds it."""
+    return conduit_module.ConduitAPI()
 
 
 @pytest.fixture()
@@ -234,6 +234,7 @@ def git(
     m_git_get_current_head,
     m_git_git_out,
     repo_phab_url,
+    conduit,
 ):
     m_read_json_field.return_value = "TEST"
     m_os_path.join = os.path.join
@@ -242,7 +243,7 @@ def git(
     m_os_path.isfile.return_value = False
     m_git_git_out.side_effect = ("git version 2.25.0",)
     m_git_get_current_head.return_value = "branch"
-    git = Git("x")
+    git = Git("x", conduit=conduit)
     git.cached_phab_vcs = "git"
     git.cached_phab_repo = {
         "fields": {
@@ -270,6 +271,7 @@ def hg(
     m_os_chdir,
     safe_environ,
     repo_phab_url,
+    conduit,
 ):
     m_read_json_field.return_value = "TEST"
     m_os_path.join = os.path.join
@@ -278,7 +280,7 @@ def hg(
     m_os_path.isfile.return_value = False
     m_repository.version = 4, 7, 1, "bleh"
     m_os_chdir.return_value = True
-    hg = Mercurial("x")
+    hg = Mercurial("x", conduit=conduit)
     hg.use_evolve = True
     hg.has_mq = False
     hg.cached_phab_vcs = "hg"
@@ -461,7 +463,9 @@ def in_process(monkeypatch, safe_environ, request, user_data):
     # Pretend the review queue is empty, so the post-submit reminder doesn't add
     # a conduit call to the sequences the tests below expect.
     monkeypatch.setattr(
-        conduit.ConduitAPI, "get_pending_reviews", mock.Mock(return_value=(0, False))
+        conduit_module.ConduitAPI,
+        "get_pending_reviews",
+        mock.Mock(return_value=(0, False)),
     )
 
     collected_user_info = {
@@ -482,7 +486,7 @@ def in_process(monkeypatch, safe_environ, request, user_data):
         return [{"userName": "alice"}]
 
     call_conduit = getattr(request.module, "call_conduit", call_conduit_static)
-    monkeypatch.setattr(conduit.ConduitAPI, "call", call_conduit)
+    monkeypatch.setattr(conduit_module.ConduitAPI, "call", call_conduit)
 
     def read_json_field_local(self, *args):
         if args[0][0] == "phabricator.uri":

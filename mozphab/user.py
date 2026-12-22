@@ -13,7 +13,7 @@ from mozphab import environment
 from mozphab.profiler import profiler
 
 from .bmo import BMOAPI
-from .conduit import ConduitAPIError, conduit
+from .conduit import ConduitAPI, ConduitAPIError
 from .logger import logger
 
 USER_INFO_FILE = Path(environment.MOZBUILD_PATH) / "user_info.json"
@@ -107,7 +107,7 @@ class UserData:
         ):
             json.dump(user_info, f, sort_keys=True, indent=2)
 
-    def whoami(self) -> dict | None:
+    def whoami(self, conduit: ConduitAPI) -> dict | None:
         """Returns a dict with email and employee status."""
         # Check user in Phabricator.
         try:
@@ -145,7 +145,7 @@ class UserData:
             response["is_employee"] = False
         return response
 
-    def set_user_data(self, from_file_only: bool = False) -> bool:
+    def set_user_data(self, conduit: ConduitAPI, from_file_only: bool = False) -> bool:
         """Sets user data if needed.
 
         Returns a bool value indicating if status is updated.
@@ -161,7 +161,7 @@ class UserData:
         if from_file_only:
             return False
 
-        whoami = self.whoami()
+        whoami = self.whoami(conduit)
         if whoami is None or not whoami["email"]:
             # `user.whoami` failed.
             return False

@@ -12,7 +12,6 @@ import pytest
 
 from mozphab import exceptions, helpers, mozphab
 from mozphab.commands import patch
-from mozphab.conduit import conduit
 from mozphab.config import Config
 from mozphab.models import RemoteDiff, Revision, RevisionStatus
 from mozphab.repository import PatchAttempt, PatchRefs, Repository
@@ -141,7 +140,7 @@ def test_check_revision_id():
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.get_diffs")
-def test_get_diff_by_id(m_get_diffs):
+def test_get_diff_by_id(m_get_diffs, conduit):
     m_get_diffs.return_value = {"DIFFPHID-1": RemoteDiff(id=1, phid="DIFFPHID-1")}
     assert patch.get_diff_by_id(conduit, 1) == RemoteDiff(id=1, phid="DIFFPHID-1"), (
         "The requested diff should be returned."
@@ -485,11 +484,12 @@ def test_patch(
     m_git_is_worktree_clean,
     m_call_conduit,
     git,
+    conduit,
 ):
     # The diff's base is treated as public by default, so `resolve_base_node`
     # uses it directly without needing to fetch or fall back.
     m_git_is_public.return_value = True
-    mozphab.conduit.set_repo(git)
+    conduit.set_repo(git)
     m_config = mock.Mock()
 
     class Args(argparse.Namespace):
@@ -1121,7 +1121,7 @@ def test_ask_include_children_non_linear(m_prompt, answer, expected):
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.get_revisions")
-def test_fetch_revision_stack(m_get_revisions):
+def test_fetch_revision_stack(m_get_revisions, conduit):
     stack_graph = {"PHID-1": [], "PHID-2": ["PHID-1"], "PHID-3": ["PHID-2"]}
     target = with_stack_graph(REV_2, stack_graph)
 

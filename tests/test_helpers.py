@@ -14,17 +14,16 @@ from unittest import mock
 import pytest
 
 from mozphab import (
-    conduit,
     detect_repository,
     environment,
     exceptions,
     helpers,
-    mozphab,
     simplecache,
     subprocess_wrapper,
 )
 from mozphab.commands import submit
 from mozphab.commits import Commit
+from mozphab.conduit import ConduitAPI
 from mozphab.jujutsu import Jujutsu
 from mozphab.repository import RepositoryOptions
 from mozphab.subprocess_wrapper import check_output_text
@@ -166,7 +165,7 @@ class Helpers(unittest.TestCase):
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.call")
-def test_valid_reviewers_in_phabricator_returns_no_errors(call_conduit):
+def test_valid_reviewers_in_phabricator_returns_no_errors(call_conduit, conduit):
     # See https://phabricator.services.mozilla.com/api/user.search
     call_conduit.side_effect = (
         # user.query
@@ -186,11 +185,11 @@ def test_valid_reviewers_in_phabricator_returns_no_errors(call_conduit):
         "granted": [],
         "request": ["alice", "#user-group", "#alias1", "#alias2"],
     }
-    assert conduit.conduit.check_for_invalid_reviewers(reviewers) == []
+    assert conduit.check_for_invalid_reviewers(reviewers) == []
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.call")
-def test_disabled_reviewers(call_conduit):
+def test_disabled_reviewers(call_conduit, conduit):
     reviewers = {"granted": [], "request": ["alice", "goober"]}
     call_conduit.side_effect = (
         # user.query
@@ -202,11 +201,11 @@ def test_disabled_reviewers(call_conduit):
         {"data": [], "maps": {"slugMap": {}}},
     )
     expected_errors = [{"name": "goober", "disabled": True}]
-    assert conduit.conduit.check_for_invalid_reviewers(reviewers) == expected_errors
+    assert conduit.check_for_invalid_reviewers(reviewers) == expected_errors
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.call")
-def test_non_existent_reviewers_or_groups_generates_error_list(call_conduit):
+def test_non_existent_reviewers_or_groups_generates_error_list(call_conduit, conduit):
     ts = 1543622400
     ts_str = datetime.datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M")
     reviewers = {
@@ -244,13 +243,13 @@ def test_non_existent_reviewers_or_groups_generates_error_list(call_conduit):
         {"name": "goozer"},
     ]
 
-    errors = conduit.conduit.check_for_invalid_reviewers(reviewers)
+    errors = conduit.check_for_invalid_reviewers(reviewers)
     errors.sort(key=lambda k: k["name"])
     assert errors == expected_errors
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.call")
-def test_reviewer_case_sensitivity(call_conduit):
+def test_reviewer_case_sensitivity(call_conduit, conduit):
     reviewers = {"granted": [], "request": ["Alice", "#uSeR-gRoUp"]}
     call_conduit.side_effect = (
         # See https://phabricator.services.mozilla.com/conduit/method/user.query/
@@ -261,17 +260,15 @@ def test_reviewer_case_sensitivity(call_conduit):
             "maps": {"slugMap": {}},
         },
     )
-    assert conduit.conduit.check_for_invalid_reviewers(reviewers) == []
+    assert conduit.check_for_invalid_reviewers(reviewers) == []
 
 
-def test_get_users_no_users():
-    conduit = mozphab.conduit
+def test_get_users_no_users(conduit):
     assert conduit.get_users([]) == []
 
 
 @mock.patch("mozphab.conduit.ConduitAPI.call")
-def test_get_users_with_user(m_conduit):
-    conduit = mozphab.conduit
+def test_get_users_with_user(m_conduit, conduit):
 
     user = {"userName": "alice", "phid": "PHID-USER-1"}
     m_conduit.return_value = [user]
@@ -382,7 +379,7 @@ def test_jj_broken_config_surfaces_error(monkeypatch, jj_colocated_repo_path, tm
     path = str(jj_colocated_repo_path)
 
     with pytest.raises(exceptions.Error) as excinfo:
-        Jujutsu(path)
+        Jujutsu(path, conduit=ConduitAPI())
     assert "your `jj` config may be broken" in str(excinfo.value), (
         "A broken `jj` config should surface the failing `jj` command."
     )
@@ -392,7 +389,7 @@ def test_jj_broken_config_surfaces_error(monkeypatch, jj_colocated_repo_path, tm
 
     # `probe_repo` should propagate the `Error` rather than swallow it.
     with pytest.raises(exceptions.Error):
-        detect_repository.probe_repo(path)
+        detect_repository.probe_repo(path, ConduitAPI())
 
 
 def test_jj_without_git_backend(tmp_path):
@@ -407,14 +404,14 @@ def test_jj_without_git_backend(tmp_path):
 
     with mock.patch("mozphab.jujutsu.check_output_text", side_effect=jj_output):
         with pytest.raises(exceptions.Error, match="Git backend is not being used"):
-            Jujutsu(str(tmp_path))
+            Jujutsu(str(tmp_path), conduit=ConduitAPI())
 
 
 def test_jj_backend_not_looked_up(jj_colocated_repo_path):
     with mock.patch(
         "mozphab.jujutsu.check_output_text", wraps=check_output_text
     ) as m_check_output_text:
-        Jujutsu(str(jj_colocated_repo_path))
+        Jujutsu(str(jj_colocated_repo_path), conduit=ConduitAPI())
 
     assert ["jj", "util", "backend", "name"] not in [
         call.args[0] for call in m_check_output_text.call_args_list
@@ -427,7 +424,7 @@ def test_jj_invalid_email_error(monkeypatch, jj_colocated_repo_path, tmp_path):
     config.write_text('[user]\nemail = "not-an-email"\nname = "moz-phab tests"\n')
     monkeypatch.setenv("JJ_CONFIG", str(config))
 
-    repo = Jujutsu(str(jj_colocated_repo_path))
+    repo = Jujutsu(str(jj_colocated_repo_path), conduit=ConduitAPI())
 
     with pytest.raises(exceptions.Error) as excinfo:
         repo.before_submit()
@@ -446,23 +443,24 @@ def test_fail_find_repo():
 @mock.patch("mozphab.detect_repository.Git")
 @mock.patch("mozphab.detect_repository.Jujutsu")
 def test_probe_repo(m_jj, m_git, m_hg):
+    conduit = ConduitAPI()
     m_hg.return_value = "HG"
 
-    assert detect_repository.probe_repo("path") == "HG"
+    assert detect_repository.probe_repo("path", conduit) == "HG"
 
     m_hg.side_effect = ValueError
 
     m_jj.return_value = "JJ"
-    assert detect_repository.probe_repo("path") == "JJ"
+    assert detect_repository.probe_repo("path", conduit) == "JJ"
 
     m_git.return_value = "GIT"
-    assert detect_repository.probe_repo("path", avoid_jj=True) == "GIT"
+    assert detect_repository.probe_repo("path", conduit, avoid_jj=True) == "GIT"
 
     m_jj.side_effect = ValueError
-    assert detect_repository.probe_repo("path") == "GIT"
+    assert detect_repository.probe_repo("path", conduit) == "GIT"
 
     m_git.side_effect = ValueError
-    assert detect_repository.probe_repo("path") is None
+    assert detect_repository.probe_repo("path", conduit) is None
 
 
 @mock.patch("mozphab.detect_repository.probe_repo")
@@ -475,13 +473,14 @@ def test_open_repository(m_probe):
 
     m_probe.side_effect = probe_repo
     options = RepositoryOptions(path="some path")
+    conduit = ConduitAPI()
 
     with pytest.raises(exceptions.Error):
-        detect_repository.open_repository(options)
+        detect_repository.open_repository(options, conduit)
 
     repo = mock.MagicMock()
-    assert repo == detect_repository.open_repository(options)
-    m_probe.assert_called_with("some path", avoid_jj=False, options=options)
+    assert repo == detect_repository.open_repository(options, conduit)
+    m_probe.assert_called_with("some path", conduit, avoid_jj=False, options=options)
     repo.configure.assert_called_once_with()
 
 

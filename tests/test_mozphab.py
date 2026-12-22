@@ -8,6 +8,7 @@ from unittest import mock
 import pytest
 
 from mozphab import mozphab
+from mozphab.conduit import ConduitAPI
 from mozphab.config import Config
 from mozphab.session import Session
 
@@ -26,6 +27,9 @@ def test_command_is_given_a_session(m_parse_args, user_data):
     ((session, command_args), _) = args.func.call_args
     assert isinstance(session, Session), "Commands should be run with a `Session`."
     assert session.config is config, "The session should hold the config."
+    assert isinstance(session.conduit, ConduitAPI), (
+        "The session should hold the conduit `main` built."
+    )
     assert session.user_data is user_data, "The session should hold the user data."
     assert command_args is args, "Commands should be run with the parsed arguments."
 

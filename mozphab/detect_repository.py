@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 
+from .conduit import ConduitAPI
 from .exceptions import Error
 from .git import Git
 from .jujutsu import Jujutsu
@@ -28,12 +29,13 @@ def find_repo_root(path: str, avoid_jj: bool = False) -> str | None:
 
 def probe_repo(
     path: str,
+    conduit: ConduitAPI,
     avoid_jj: bool = False,
     options: RepositoryOptions = DEFAULT_REPOSITORY_OPTIONS,
 ) -> Repository | None:
     """Attempt to find a repository at `path`."""
     try:
-        return Mercurial(path, options=options)
+        return Mercurial(path, options=options, conduit=conduit)
     except ValueError:
         pass
 
@@ -41,20 +43,23 @@ def probe_repo(
     # directory first.
     if not avoid_jj:
         try:
-            return Jujutsu(path, options=options)
+            return Jujutsu(path, options=options, conduit=conduit)
         except ValueError:
             pass
 
     try:
-        return Git(path, options=options)
+        return Git(path, options=options, conduit=conduit)
     except ValueError:
         pass
 
     return None
 
 
-def open_repository(options: RepositoryOptions) -> Repository:
-    """Return the configured repository at `options.path`, or above the cwd."""
+def open_repository(options: RepositoryOptions, conduit: ConduitAPI) -> Repository:
+    """Return the configured repository at `options.path`, or above the cwd.
+
+    The repository looks itself up on Phabricator with `conduit`.
+    """
 
     repo = None
 
@@ -68,7 +73,7 @@ def open_repository(options: RepositoryOptions) -> Repository:
 
     # This allows users to override the below sanity checks.
     if options.path:
-        repo = probe_repo(options.path, avoid_jj=avoid_jj_vcs, options=options)
+        repo = probe_repo(options.path, conduit, avoid_jj=avoid_jj_vcs, options=options)
         if not repo:
             raise Error("%s: Not a repository: %s" % (options.path, vcses_searched()))
 
@@ -76,7 +81,7 @@ def open_repository(options: RepositoryOptions) -> Repository:
         # Walk parents to find repository root.
         path = find_repo_root(os.getcwd(), avoid_jj_vcs)
         if path:
-            repo = probe_repo(path, avoid_jj_vcs, options=options)
+            repo = probe_repo(path, conduit, avoid_jj_vcs, options=options)
         if not repo:
             raise Error(
                 "Not a repository (or any of the parent directories): %s"

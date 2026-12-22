@@ -15,6 +15,7 @@ from packaging.version import Version
 from mozphab import environment
 
 from .commits import Commit
+from .conduit import ConduitAPI
 from .diff import Diff
 from .exceptions import CommandError, Error, StackSelectionError
 from .git import Git
@@ -104,7 +105,11 @@ class Jujutsu(Repository):
     # ----
 
     def __init__(
-        self, path: str, options: RepositoryOptions = DEFAULT_REPOSITORY_OPTIONS
+        self,
+        path: str,
+        options: RepositoryOptions = DEFAULT_REPOSITORY_OPTIONS,
+        *,
+        conduit: ConduitAPI,
     ):
         dot_path = os.path.join(path, ".jj")
         if not os.path.exists(dot_path):
@@ -162,7 +167,9 @@ class Jujutsu(Repository):
             bare_path = None if is_colocated else str(self.git_path)
             # The wrapped `Git` isn't configured, so `--safe-mode` doesn't isolate
             # its `git` calls from the user's Git configuration.
-            self.git_repo = Git(path, bare_path=bare_path, options=options)
+            self.git_repo = Git(
+                path, bare_path=bare_path, options=options, conduit=conduit
+            )
             logger.debug("Git repo initialized")
         except Exception as exc:
             raise Error(
@@ -171,7 +178,7 @@ class Jujutsu(Repository):
             ) from exc
 
         # Populate common fields expected from a `Repository`
-        super().__init__(path, dot_path, options=options)
+        super().__init__(path, dot_path, options=options, conduit=conduit)
 
         self.vcs = Vcs.JJ
 

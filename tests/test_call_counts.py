@@ -39,7 +39,7 @@ import pytest
 from mozphab.commands import patch as patch_cmd
 from mozphab.commands import submit
 from mozphab.commits import Commit
-from mozphab.conduit import ConduitAPI, conduit
+from mozphab.conduit import ConduitAPI
 from mozphab.config import Config
 from mozphab.vcs import Vcs
 
@@ -372,14 +372,15 @@ def make_fake_call(state: FakeState, calls: Counter) -> Callable[..., Any]:
 @pytest.fixture
 def call_harness(
     monkeypatch: pytest.MonkeyPatch,
+    conduit,
 ) -> Iterator[tuple[FakeState, Counter, mock.MagicMock]]:
     """Yield `(state, calls, repo)` with `ConduitAPI.call` mocked.
 
-    The repo is wired up as `conduit.repo` so `submit_diff` and
-    `set_diff_property` can read `phab_url` / `phab_vcs` / `path` /
-    `get_public_node` without further patching. `ConduitAPI.check` is
-    also short-circuited because its real implementation touches the
-    filesystem for a cache file.
+    The repo and the `conduit` fixture are wired up to each other, as `main`
+    does, so `submit_diff` and `set_diff_property` can read `phab_url` /
+    `phab_vcs` / `path` / `get_public_node` without further patching.
+    `ConduitAPI.check` is also short-circuited because its real implementation
+    touches the filesystem for a cache file.
     """
     state = FakeState()
     calls: Counter = Counter()
@@ -388,15 +389,9 @@ def call_harness(
     monkeypatch.setattr(ConduitAPI, "call", make_fake_call(state, calls))
     monkeypatch.setattr(ConduitAPI, "check", lambda self: True)
 
+    repo.conduit = conduit
     conduit.set_repo(repo)
-    conduit.cache.reset()
-    try:
-        yield state, calls, repo
-    finally:
-        conduit.cache.reset()
-        # The autouse `reset_conduit_repo` fixture clears the repo for the next
-        # test, so there is nothing to restore here.
-        conduit.repo = None
+    yield state, calls, repo
 
 
 # Expected ConduitAPI.call shape for `submit_stack` of an N-commit stack of

@@ -17,6 +17,7 @@ from functools import lru_cache
 from mozphab import environment
 
 from .commits import Commit
+from .conduit import ConduitAPI
 from .diff import Diff
 from .exceptions import CommandError, Error, NotFoundError
 from .gitcommand import GitCommand
@@ -167,6 +168,8 @@ class Git(Repository):
         path: str,
         bare_path: str | None = None,
         options: RepositoryOptions = DEFAULT_REPOSITORY_OPTIONS,
+        *,
+        conduit: ConduitAPI,
     ):
         dot_path = bare_path or os.path.join(path, ".git")
         if not os.path.exists(dot_path):
@@ -181,7 +184,7 @@ class Git(Repository):
             # We're working from a worktree. Let's find the dot_path directory.
             dot_path = self.git_out_text(["rev-parse", "--git-common-dir"], path=path)
 
-        super().__init__(path, dot_path, options=options)
+        super().__init__(path, dot_path, options=options, conduit=conduit)
 
         self.vcs = Vcs.GIT
         m = re.search(r"\d+\.\d+\.\d+", self.git.output_text(["--version"]))

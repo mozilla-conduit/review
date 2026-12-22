@@ -21,7 +21,7 @@ from mozphab.args import parse_args
 from mozphab.bmo import BMOAPI, BMOAPIError
 from mozphab.commands import submit
 from mozphab.commits import Commit, MergeConflictDiffs
-from mozphab.conduit import ConduitAPI, ConduitAPIError, conduit
+from mozphab.conduit import ConduitAPI, ConduitAPIError
 from mozphab.config import Config
 from mozphab.diff import Diff
 from mozphab.exceptions import CommandError
@@ -87,9 +87,12 @@ BETA = PhabricatorRepository(
 
 
 def validate(
-    commits: list[Commit], options: submit.SubmitOptions
+    commits: list[Commit],
+    options: submit.SubmitOptions,
+    conduit: ConduitAPI | None = None,
 ) -> submit.StackValidation:
     """Validate `commits`, loading their remote state as `submit_stack` does."""
+    conduit = conduit or ConduitAPI()
     remote = submit.load_remote_state(conduit, commits, options)
     return submit.validate_commit_stack(conduit, commits, options, remote)
 
@@ -658,7 +661,7 @@ class Commits(unittest.TestCase):
 
     @mock.patch("mozphab.conduit.ConduitAPI.get_pending_reviews")
     def test_show_review_queue_reminder(self, m_get_pending_reviews):
-        repo = repository.Repository("", "", "http://phab")
+        repo = repository.Repository("", "", "http://phab", conduit=ConduitAPI())
         m_get_pending_reviews.return_value = (3, False)
 
         def reminder_text(
@@ -748,7 +751,7 @@ class Commits(unittest.TestCase):
     @mock.patch("mozphab.commands.submit.time.time")
     @mock.patch("mozphab.conduit.ConduitAPI.get_pending_reviews")
     def test_review_queue_reminder_frequency(self, m_get_pending_reviews, m_time):
-        repo = repository.Repository("", "", "http://phab")
+        repo = repository.Repository("", "", "http://phab", conduit=ConduitAPI())
         m_get_pending_reviews.return_value = (3, False)
         commits = [commit(rev_id=1)]
         now = 1000000
@@ -828,6 +831,10 @@ class Commits(unittest.TestCase):
         m_get_users,
         m_get_groups,
     ):
+
+        # Shared by each validation, so the reviewers it caches carry over.
+        conduit = ConduitAPI()
+
         def _users(reviewers):
             phids = {
                 "alice": "PHID-USER-2",
@@ -868,23 +875,27 @@ class Commits(unittest.TestCase):
         m_get_diffs.return_value = {"PHID-DIFF-1": search_remote_diff()}
         m_check_reviewers.return_value = []
 
-        validation = validate([], submit.SubmitOptions())
+        validation = validate([], submit.SubmitOptions(), conduit)
         assert (validation.warnings, validation.errors) == ({}, {})
 
         validation = validate(
-            [_commit(bug_orig="2", bug="1", granted=["alice"])], submit.SubmitOptions()
+            [_commit(bug_orig="2", bug="1", granted=["alice"])],
+            submit.SubmitOptions(),
+            conduit,
         )
         assert list(validation.warnings.values()) == [["Bug ID changed from 2 to 1"]]
 
         # Submit with missing bug ID.
         validation = validate(
-            [_commit(bug="", request=["bob"])], submit.SubmitOptions(force=True)
+            [_commit(bug="", request=["bob"])],
+            submit.SubmitOptions(force=True),
+            conduit,
         )
         assert list(validation.warnings.values()) == [["Missing bug ID"]]
 
         # Submit with existing revision reviewers.
         m_get_revisions.return_value = [search_revision(reviewers=["PHID-USER-2"])]
-        validation = validate([_commit(rev=1)], submit.SubmitOptions())
+        validation = validate([_commit(rev=1)], submit.SubmitOptions(), conduit)
         assert (validation.warnings, validation.errors) == ({}, {})
 
         # Do not update not changed commits
@@ -903,6 +914,7 @@ class Commits(unittest.TestCase):
                 _commit(node="bbb000bbb000", title="B", rev=2, granted=["alice"]),
             ],
             submit.SubmitOptions(),
+            conduit,
         )
         assert validation.warnings == {
             "aaa000aaa000": [Contains("revision will change from 1 to 2")]
@@ -917,7 +929,9 @@ class Commits(unittest.TestCase):
             )
         }
         changed_reviewers_commit = _commit(node="aaa000aaa000", rev=1, granted=["bob"])
-        validation = validate([changed_reviewers_commit], submit.SubmitOptions())
+        validation = validate(
+            [changed_reviewers_commit], submit.SubmitOptions(), conduit
+        )
         assert (validation.warnings, validation.errors) == ({}, {})
         assert changed_reviewers_commit.name not in validation.unchanged
 
@@ -925,7 +939,9 @@ class Commits(unittest.TestCase):
         # Phabricator should not be re-added on a reviewer-only resubmit.
         m_get_revisions.return_value = [search_revision(reviewers=[])]
         removed_reviewer_commit = _commit(node="aaa000aaa000", rev=1, granted=["alice"])
-        validation = validate([removed_reviewer_commit], submit.SubmitOptions())
+        validation = validate(
+            [removed_reviewer_commit], submit.SubmitOptions(), conduit
+        )
         assert validation.errors == {}
         assert validation.warnings == {
             "aaa000aaa000": [Contains("revision has not changed")]
@@ -954,7 +970,9 @@ class Commits(unittest.TestCase):
         resigned_reviewer_commit = _commit(
             node="aaa000aaa000", rev=1, granted=["alice"]
         )
-        validation = validate([resigned_reviewer_commit], submit.SubmitOptions())
+        validation = validate(
+            [resigned_reviewer_commit], submit.SubmitOptions(), conduit
+        )
         assert validation.errors == {}
         assert validation.warnings == {
             "aaa000aaa000": [Contains("revision has not changed")]
@@ -971,16 +989,16 @@ class Commits(unittest.TestCase):
             )
         }
         wip_reviewer_commit = _commit(node="aaa000aaa000", rev=1, granted=["alice"])
-        with mock.patch.object(
-            mozphab.conduit, "latest_non_wip_diff", return_value=None
-        ):
-            validation = validate([wip_reviewer_commit], submit.SubmitOptions())
+        with mock.patch.object(conduit, "latest_non_wip_diff", return_value=None):
+            validation = validate(
+                [wip_reviewer_commit], submit.SubmitOptions(), conduit
+            )
         assert (validation.warnings, validation.errors) == ({}, {})
         assert wip_reviewer_commit.name not in validation.unchanged
 
         m_whoami.return_value = {"phid": "PHID-USER-2"}
         validation = validate(
-            [_commit(rev=1, granted=["alice"])], submit.SubmitOptions()
+            [_commit(rev=1, granted=["alice"])], submit.SubmitOptions(), conduit
         )
         assert list(validation.warnings.values()) == [[Contains("Commandeer")]]
 
@@ -994,6 +1012,7 @@ class Commits(unittest.TestCase):
         validation = validate(
             [_commit(node="aaa000aaa000", rev=1, granted=["alice"])],
             submit.SubmitOptions(),
+            conduit,
         )
         assert validation.warnings == {
             "aaa000aaa000": [Contains("revision has not changed")]
@@ -1004,6 +1023,7 @@ class Commits(unittest.TestCase):
         validation = validate(
             [_commit(node="aaa000aaa000", rev=1, granted=["alice"])],
             submit.SubmitOptions(),
+            conduit,
         )
         assert validation.warnings == {
             "aaa000aaa000": [Contains('"Changes Planned" status will change')]
@@ -1014,18 +1034,21 @@ class Commits(unittest.TestCase):
         validation = validate(
             [_commit(node="aaa000aaa000", rev=1, granted=["alice"], wip=True)],
             submit.SubmitOptions(wip=True),
+            conduit,
         )
         assert validation.warnings == {
             "aaa000aaa000": [Contains('status will change to "Changes Planned"')]
         }
 
         # Submit a new patch with reviewers.
-        validation = validate([_commit(request=["alice"])], submit.SubmitOptions())
+        validation = validate(
+            [_commit(request=["alice"])], submit.SubmitOptions(), conduit
+        )
         assert (validation.warnings, validation.errors) == ({}, {})
 
         # Submit a new patch without reviewers.
         validation = validate(
-            [_commit(rev=None, request=[], wip=True)], submit.SubmitOptions()
+            [_commit(rev=None, request=[], wip=True)], submit.SubmitOptions(), conduit
         )
         assert list(validation.warnings.values()) == [
             [Contains('submitted as "Changes Planned"')]
@@ -1035,6 +1058,7 @@ class Commits(unittest.TestCase):
         validation = validate(
             [_commit(rev=None, request=["alice"], wip=True)],
             submit.SubmitOptions(wip=True),
+            conduit,
         )
         assert (validation.warnings, validation.errors) == ({}, {})
 
@@ -1042,6 +1066,7 @@ class Commits(unittest.TestCase):
         validation = validate(
             [_commit(title="WIP: A", request=["alice"], wip=True)],
             submit.SubmitOptions(),
+            conduit,
         )
         assert list(validation.warnings.values()) == [
             [Contains('submitted as "Changes Planned"')]
@@ -1050,7 +1075,7 @@ class Commits(unittest.TestCase):
         # Submitting a stack of two commits with one revision already on Phabricator
         # should find the existing revision's PHID.
         commits = [_commit(title="submitted", rev=1), _commit(title="new", rev=None)]
-        validation = validate(commits, submit.SubmitOptions())
+        validation = validate(commits, submit.SubmitOptions(), conduit)
         assert validation.revision_phids == {commits[0].name: "PHID-DREV-1"}, (
             "Only the already submitted commit should have a revision PHID."
         )
@@ -1059,6 +1084,7 @@ class Commits(unittest.TestCase):
         validation = validate(
             [_commit(rev=None, granted=[], request=[])],
             submit.SubmitOptions(uplift=submit.UpliftSettings(repository=BETA)),
+            conduit,
         )
         assert (validation.warnings, validation.errors) == ({}, {})
 
@@ -1077,6 +1103,7 @@ class Commits(unittest.TestCase):
         m_get_users,
         m_get_groups,
     ):
+        conduit = ConduitAPI()
         m_get_users.return_value = []
         m_get_groups.return_value = []
         m_check_reviewers.return_value = []
@@ -1396,6 +1423,7 @@ class TestUpdateCommitSummary(unittest.TestCase):
         # }' | arc call-conduit --conduit-uri \
         #       https://phabricator.services.mozilla.com/ \
         #       --conduit-token <conduit-token> differential.revision.edit
+        conduit = ConduitAPI()
         m_get_users.side_effect = (
             [
                 {"phid": "PHID-USER-1"},
@@ -1414,7 +1442,7 @@ class TestUpdateCommitSummary(unittest.TestCase):
                 ("PHID-USER-1", "blocking(PHID-USER-2)", "blocking(PHID-USER-3)"),
             )
         ]
-        mozphab.conduit.set_initial_revision_reviewers(t, c)
+        conduit.set_initial_revision_reviewers(t, c)
 
         assert m_get_users.call_args_list == [
             mock.call(["alice", "bob!", "frankie!"]),
@@ -2066,7 +2094,15 @@ if __name__ == "__main__":
 @mock.patch("mozphab.conduit.ConduitAPI.get_diffs")
 @mock.patch("mozphab.conduit.ConduitAPI.whoami")
 def test_validate_commit_stack_warns_on_others_diff(
-    m_whoami, m_get_diffs, m_get_revisions, diff_author, local, node, recorded, warns
+    m_whoami,
+    m_get_diffs,
+    m_get_revisions,
+    diff_author,
+    local,
+    node,
+    recorded,
+    warns,
+    conduit,
 ):
     m_whoami.return_value = {"phid": "PHID-USER-1"}
     m_get_revisions.return_value = [search_revision()]
@@ -2083,8 +2119,8 @@ def test_validate_commit_stack_warns_on_others_diff(
         m_repo.check_node.side_effect = exceptions.NotFoundError()
     local_commit = commit(bug_id="1", node=node, title="A", rev_id=1)
 
-    with mock.patch.object(conduit, "_repo", m_repo):
-        validation = validate([local_commit], submit.SubmitOptions())
+    conduit.set_repo(m_repo)
+    validation = validate([local_commit], submit.SubmitOptions(), conduit)
 
     assert (
         Contains("Someone else uploaded the latest diff")

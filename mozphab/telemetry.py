@@ -176,7 +176,7 @@ def update_user_data(session: Session):
     will have an option to enable data collection.
     """
     user_data, config = session.user_data, session.config
-    is_employee_changed = user_data.set_user_data()
+    is_employee_changed = user_data.set_user_data(session.conduit)
     if not is_employee_changed:
         return
 

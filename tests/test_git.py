@@ -11,7 +11,7 @@ from unittest import mock
 import pytest
 from callee import Contains
 
-from mozphab import environment, exceptions, mozphab
+from mozphab import environment, exceptions
 from mozphab.commits import Commit
 from mozphab.models import PhabricatorRepository
 from mozphab.repository import (
@@ -443,9 +443,9 @@ def test_commit(m_git, git):
 @mock.patch("mozphab.git.Git._hg_to_git")
 @mock.patch("mozphab.git.Git.is_node")
 @mock.patch("mozphab.git.Git.phab_vcs")
-def test_check_node(m_phab_vcs, m_git_is_node, m_hg2git, git):
+def test_check_node(m_phab_vcs, m_git_is_node, m_hg2git, git, conduit):
     node = "aabbcc"
-    mozphab.conduit.set_repo(git)
+    conduit.set_repo(git)
     assert node == git.check_node(node)
 
     git.cached_phab_vcs = "hg"
