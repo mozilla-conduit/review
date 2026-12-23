@@ -39,6 +39,8 @@ INSTALL_CERT_MSG = (
     "Please run the following command to configure moz-phab:\n\n"
     "   moz-phab install-certificate\n "
 )
+# The Phabricator used when there is no repository to read its URL from.
+MOZILLA_PHABRICATOR_URL = "https://phabricator.services.mozilla.com"
 MAX_TEXT_SIZE = 10 * 1024 * 1024
 MAX_CONTEXT_SIZE = 4 * 1024 * 1024
 

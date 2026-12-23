@@ -149,12 +149,22 @@ def main(argv: list[str], config: Config, *, is_development: bool):
         conduit = ConduitAPI()
         session = Session(config=config, user_data=user_data, conduit=conduit)
         repo = None
-        if args.needs_repo:
-            with wait_message("Starting up.."):
-                repo = open_repository(
-                    RepositoryOptions.from_args(args, config), conduit
-                )
+        # A command that only prefers a repository, such as `uplift --list-trains`,
+        # uses the one it is run in, for its Phabricator URL, and works without.
+        repo_optional = getattr(args, "repo_optional", False)
+        if args.needs_repo or repo_optional:
+            try:
+                with wait_message("Starting up.."):
+                    repo = open_repository(
+                        RepositoryOptions.from_args(args, config), conduit
+                    )
+            except Error as err:
+                if not repo_optional:
+                    raise
 
+                logger.debug("Continuing without a repository: %s", err)
+
+        if repo is not None:
             conduit.set_repo(repo)
             session = RepoSession(
                 config=config, user_data=user_data, conduit=conduit, repo=repo

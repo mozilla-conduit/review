@@ -18,6 +18,7 @@ from .config import Config
 from .diff import Diff
 from .exceptions import Error
 from .helpers import (
+    conduit_api_url,
     get_arcrc_path,
     read_json_field,
 )
@@ -634,14 +635,7 @@ class Repository(object):
 
     def _api_url(self) -> str:
         """Return the base URL for Conduit API calls."""
-        url = urllib.parse.urljoin(self.phab_url, "api/")
-
-        if not (
-            urllib.parse.urlparse(url).scheme == "https" or environment.HTTP_ALLOWED
-        ):
-            raise Error("Only https connections are allowed.")
-
-        return url
+        return conduit_api_url(self.phab_url)
 
     @property
     def phab_repo(self) -> dict:

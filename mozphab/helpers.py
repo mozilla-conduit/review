@@ -11,6 +11,7 @@ import re
 import stat
 import sys
 import tempfile
+import urllib.parse
 from collections.abc import Callable
 from contextlib import contextmanager
 from email.utils import formatdate
@@ -22,6 +23,7 @@ from mozphab import environment
 from mozphab.profiler import Category, MarkerType, profiler
 
 from .commits import Commit
+from .exceptions import Error
 from .logger import logger
 
 # If a commit body matches **all** of these, reject it.  This is to avoid the
@@ -127,6 +129,16 @@ def parse_config(config_list: list[str], filter_func: Callable | None = None) ->
             result[name] = value
 
     return result
+
+
+def conduit_api_url(phab_url: str) -> str:
+    """Return the base URL of the Conduit API of the Phabricator at `phab_url`."""
+    url = urllib.parse.urljoin(phab_url, "api/")
+
+    if not (urllib.parse.urlparse(url).scheme == "https" or environment.HTTP_ALLOWED):
+        raise Error("Only https connections are allowed.")
+
+    return url
 
 
 def read_json_field(files: list[str], field_path: list[str]) -> str | None:

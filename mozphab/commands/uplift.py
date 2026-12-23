@@ -27,7 +27,7 @@ from mozphab.logger import (
 )
 from mozphab.models import PhabricatorRepository, revision_monogram
 from mozphab.profiler import profiler
-from mozphab.session import RepoSession
+from mozphab.session import RepoSession, Session
 from mozphab.spinner import (
     wait_message,
 )
@@ -47,7 +47,6 @@ UPLIFT_REPOSITORY_TAG_SLUG = "uplift"
 class UpliftOptions:
     """The `uplift` flags and config knobs, besides those it shares with `submit`."""
 
-    list_trains: bool = False
     train: str | None = None
     no_rebase: bool = False
     assessment_id: int | None = None
@@ -58,7 +57,6 @@ class UpliftOptions:
     def from_args(cls, args: argparse.Namespace, config: Config) -> UpliftOptions:
         """Build the options from the parsed command line and the user's config."""
         return cls(
-            list_trains=args.list_trains,
             train=args.train,
             no_rebase=args.no_rebase,
             assessment_id=args.assessment_id,
@@ -201,9 +199,6 @@ def merge_conflict_output(commits: list[Commit]) -> dict | None:
 def uplift(session: RepoSession, args: argparse.Namespace):
     options = UpliftOptions.from_args(args, session.config)
 
-    if options.list_trains:
-        return list_trains(session.conduit)
-
     if not options.train:
         raise Error("Missing `--train` argument!")
 
@@ -269,6 +264,33 @@ def uplift(session: RepoSession, args: argparse.Namespace):
             json.dump(data, f)
 
 
+def list_trains_command(session: Session, args: argparse.Namespace):
+    """List the uplift trains, which works with or without a repository."""
+    list_trains(session.conduit)
+
+
+class ListTrainsAction(argparse.Action):
+    """Make `uplift` only list the trains, which needs no commits.
+
+    A repository is used when there is one, for the Phabricator it is configured
+    with, but is not required.
+    """
+
+    def __init__(self, option_strings, dest, **kwargs):
+        super().__init__(
+            option_strings,
+            dest=argparse.SUPPRESS,
+            nargs=0,
+            default=argparse.SUPPRESS,
+            **kwargs,
+        )
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        namespace.func = list_trains_command
+        namespace.needs_repo = False
+        namespace.repo_optional = True
+
+
 def add_parser(parser, config: Config):
     uplift_parser = parser.add_parser(
         "uplift",
@@ -298,7 +320,7 @@ def add_parser(parser, config: Config):
     uplift_parser.add_argument(
         "--list-trains",
         help="List all possible values for `--train`.",
-        action="store_true",
+        action=ListTrainsAction,
     )
     uplift_parser.add_argument(
         "--no-rebase",

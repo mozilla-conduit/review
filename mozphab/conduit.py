@@ -24,13 +24,14 @@ import urllib3
 
 from .commits import WIP_RE, Commit
 from .diff import Diff, UploadType
-from .environment import INSTALL_CERT_MSG, USER_AGENT
+from .environment import INSTALL_CERT_MSG, MOZILLA_PHABRICATOR_URL, USER_AGENT
 from .exceptions import (
     CommandError,
     Error,
     NotFoundError,
 )
 from .helpers import (
+    conduit_api_url,
     get_arcrc_path,
     parse_reviewers,
     read_json_field,
@@ -177,6 +178,16 @@ class ConduitAPI:
     def set_repo(self, repo: Repository | None):
         self.repo = repo
 
+    @property
+    def api_url(self) -> str:
+        """Return the base URL of the API, which is Mozilla's without a repository."""
+        if self._repo is not None:
+            return self._repo.api_url
+
+        return conduit_api_url(
+            os.getenv("MOZPHAB_PHABRICATOR_URL") or MOZILLA_PHABRICATOR_URL
+        )
+
     def _get_http_pool(self) -> urllib3.PoolManager:
         if self._http_pool is None:
             self._http_pool = urllib3.PoolManager(
@@ -204,9 +215,7 @@ class ConduitAPI:
         if "api_token" in self.cache:
             return str(self.cache.get("api_token"))
 
-        token = read_json_field(
-            [get_arcrc_path()], ["hosts", self.repo.api_url, "token"]
-        )
+        token = read_json_field([get_arcrc_path()], ["hosts", self.api_url, "token"])
         if not token:
             raise ConduitAPIError(INSTALL_CERT_MSG)
         self.cache.set("api_token", token)
@@ -226,8 +235,8 @@ class ConduitAPI:
             created = True
 
         rc.setdefault("hosts", {})
-        rc["hosts"].setdefault(self.repo.api_url, {})
-        rc["hosts"][self.repo.api_url]["token"] = token
+        rc["hosts"].setdefault(self.api_url, {})
+        rc["hosts"][self.api_url]["token"] = token
 
         with (
             profiler.file_io("write", filename),
@@ -332,7 +341,7 @@ class ConduitAPI:
     ) -> dict[str, Any]:
         """Return dict with Request args for calling the specified conduit method."""
         return {
-            "url": url_parse.urljoin(self.repo.api_url, method),
+            "url": url_parse.urljoin(self.api_url, method),
             "method": "POST",
             "headers": {"User-Agent": USER_AGENT},
             "data": url_parse.urlencode(
