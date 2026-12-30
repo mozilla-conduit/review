@@ -188,15 +188,47 @@ The simplest invocation is
 moz-phab [start_rev] [end_rev]
 ```
 
-If no positional arguments (`start_rev`/`end_rev`) are given, the
-range of commits is automatically determined, starting with the first
-non-public, non-obsolete changeset (for Mercurial) or first unpublished commit
-(for Git) and ending with the currently checked-out changeset. If at least one
-argument is given `moz-phab` is following the underlying VCS's `log` behavior.
-The first argument is interpreted differently in Mercurial (as inclusive) and
-Git (exclusive). If only one argument is given the end of range is again
-interpreted as the currently checked-out changeset.  If both arguments are
-given - the second one is interpreted as inclusive.
+Running `moz-phab` without a command runs `submit`, so these arguments and the
+options listed by `moz-phab submit -h` apply to both `moz-phab` and
+`moz-phab submit`.
+
+If no positional arguments (`start_rev`/`end_rev`) are given, the range of
+commits is automatically determined:
+
+- Git: from the first unpublished commit to the currently checked-out commit.
+- Jujutsu: the mutable changes of the current stack, ending at `@`, or at `@-` if
+  `@` has no description.
+- Mercurial: from the first non-public, non-obsolete changeset to the currently
+  checked-out changeset.
+
+The first argument is interpreted differently depending on the VCS:
+
+| VCS       | `start_rev`                | Example                              |
+|-----------|----------------------------|--------------------------------------|
+| Git       | exclusive, it is the base  | `moz-phab origin/autoland my-branch` |
+| Jujutsu   | inclusive, it is submitted | `moz-phab first_rev last_rev`        |
+| Mercurial | inclusive, it is submitted | `moz-phab first_rev last_rev`        |
+
+For example, to submit `A`, `B` and `C`:
+
+```text
+o  C  my-branch         <- end_rev, submitted
+|
+o  B                    <- submitted
+|
+o  A                    <- submitted
+|
+o  X  origin/autoland   <- not submitted
+
+Git:                     moz-phab X C   (start_rev is the base)
+Jujutsu and Mercurial:   moz-phab A C   (start_rev is the first commit submitted)
+```
+
+If only one argument is given, the range ends at the same place as when no
+argument is given. If both arguments are given, the second one is inclusive.
+
+With `--single`, only `start_rev` is submitted, including with Git:
+`moz-phab submit --single C` submits `C`.
 
 Bug IDs and reviewers are parsed out of commit messages by default.
 You can set a reviewer as blocking by appending an exclamation mark to
@@ -339,11 +371,16 @@ To see which trains can be submitted for an uplift request:
 moz-phab uplift --list-trains
 ```
 
-`moz-phab uplift` uses the same syntax as `moz-phab submit`. To submit an uplift
-request against mozilla-beta:
+`moz-phab uplift` uses the same syntax as `moz-phab submit` to select commits
+(see [Submitting commits to Phabricator](#submitting-commits-to-phabricator)).
+To submit an uplift request against mozilla-beta:
 
 ```shell
-moz-phab uplift start_rev end_rev --train beta
+# Git: submit the commits after origin/autoland
+moz-phab uplift origin/autoland my-branch --train beta
+
+# Jujutsu and Mercurial: submit first_rev through last_rev
+moz-phab uplift first_rev last_rev --train beta
 ```
 
 When you submit an uplift within a unified repo (i.e., `mozilla-unified` or `gecko-dev`),
