@@ -6,7 +6,9 @@ from __future__ import annotations
 import signal
 import sys
 import threading
+from collections.abc import Generator
 from contextlib import contextmanager
+from types import FrameType
 from typing import NoReturn
 
 from mozphab import environment
@@ -21,7 +23,7 @@ def clear_terminal_line() -> None:
         sys.stdout.flush()
 
 
-def signal_sigint(self, *args) -> NoReturn:
+def signal_sigint(signum: int, frame: FrameType | None) -> NoReturn:
     print("\nCancelled")
     raise KeyboardInterrupt()
 
@@ -61,7 +63,7 @@ class Spinner(threading.Thread):
 
 
 @contextmanager
-def wait_message(message: str):
+def wait_message(message: str) -> Generator[None]:
     with profiler.phase(message):
         if not environment.SHOW_SPINNER:
             yield

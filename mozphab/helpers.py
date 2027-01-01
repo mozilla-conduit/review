@@ -12,7 +12,7 @@ import stat
 import sys
 import tempfile
 import urllib.parse
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from email.utils import formatdate
 from itertools import zip_longest
@@ -166,7 +166,9 @@ def read_json_field(files: list[str], field_path: list[str]) -> str | None:
 
 
 @contextmanager
-def temporary_file(content: str, encoding: str = "utf-8", newline: str | None = "\n"):
+def temporary_file(
+    content: str, encoding: str = "utf-8", newline: str | None = "\n"
+) -> Generator[str]:
     f = tempfile.NamedTemporaryFile(
         delete=False, mode="w+", encoding=encoding, newline=newline
     )
@@ -180,7 +182,7 @@ def temporary_file(content: str, encoding: str = "utf-8", newline: str | None = 
 
 
 @contextmanager
-def temporary_binary_file(content: bytes):
+def temporary_binary_file(content: bytes) -> Generator[str]:
     f = tempfile.NamedTemporaryFile(delete=False, mode="wb+")
     try:
         f.write(content)
@@ -279,7 +281,7 @@ def parse_api_error(api_response: str) -> str | None:
         return response["errorMessage"]
 
 
-def prompt(question: str, options: list[str] | None = None):
+def prompt(question: str, options: list[str] | None = None) -> str:
     # Don't record the answer, which can be an API token.
     with profiler.marker(
         "User input",
@@ -290,7 +292,7 @@ def prompt(question: str, options: list[str] | None = None):
         return _prompt(question, options)
 
 
-def _prompt(question: str, options: list[str] | None = None):
+def _prompt(question: str, options: list[str] | None = None) -> str:
     if environment.HAS_ANSI:
         question = "\033[33m%s\033[0m" % question
     prompt_str = question
@@ -435,7 +437,7 @@ def replace_reviewers(commit_description: str, reviewers: dict) -> str:
         # later.
         d = {"first": True}
 
-        def replace_first_reviewer(matchobj):
+        def replace_first_reviewer(matchobj: re.Match[str]) -> str:
             if R_SPECIFIER_RE.match(matchobj.group(2)):
                 if d["first"]:
                     d["first"] = False

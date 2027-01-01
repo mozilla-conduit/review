@@ -17,6 +17,7 @@ import json
 import os
 import threading
 import time
+from collections.abc import Generator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from enum import Enum, IntEnum
@@ -180,7 +181,9 @@ class Profiler:
         self.markers.append(Marker(name, category, start_time, end_time, data))
 
     @contextmanager
-    def marker(self, name: str, category: Category, marker_type: MarkerType, **data):
+    def marker(
+        self, name: str, category: Category, marker_type: MarkerType, **data: Any
+    ) -> Generator[dict[str, Any]]:
         """Record a marker spanning the body of the `with` statement.
 
         Yields the marker data dict, which can be updated before the marker ends.
@@ -193,7 +196,7 @@ class Profiler:
             self._append(name, category, start_time, self._now(), data)
 
     def add_instant_marker(
-        self, name: str, category: Category, marker_type: MarkerType, **data
+        self, name: str, category: Category, marker_type: MarkerType, **data: Any
     ) -> None:
         """Record a marker without duration."""
         data["type"] = marker_type
@@ -218,7 +221,9 @@ class Profiler:
         )
 
     @contextmanager
-    def network_marker(self, uri: str, method: str = "GET"):
+    def network_marker(
+        self, uri: str, method: str = "GET"
+    ) -> Generator[dict[str, Any]]:
         """Record a network marker spanning the body of the `with` statement.
 
         Yields the marker data dict, where `responseStatus`, `count` (the size of
@@ -351,7 +356,7 @@ def _build_meta(start_wall: float, duration: float) -> dict[str, Any]:
         fields: list[tuple[str, str, str]],
         label: str | None = None,
         timeline: bool = False,
-    ):
+    ) -> dict[str, Any]:
         """Build a marker schema, `label` defaulting to `chart_label`."""
         fields = [*fields, ("thread", "Thread", "string")]
         return {
@@ -600,7 +605,7 @@ def _add_samples(thread: dict[str, Any], segments: list[Segment]) -> None:
     frame_indexes: dict[Frame, int] = {}
     stack_indexes: dict[tuple[int | None, int], int] = {}
 
-    def add_row(table: dict[str, Any], **row):
+    def add_row(table: dict[str, Any], **row: Any) -> int:
         for key, value in row.items():
             table[key].append(value)
         table["length"] += 1
