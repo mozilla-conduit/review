@@ -10,6 +10,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from shlex import quote
 from typing import (
+    IO,
     Any,
 )
 
@@ -80,7 +81,7 @@ def profiler_marker(command: list[str]) -> Generator[dict]:
         marker_data["exitCode"] = 0
 
 
-def check_call(command: list[str], **kwargs) -> None:
+def check_call(command: list[str], **kwargs: Any) -> None:
     # wrapper around subprocess.check_call with debug output
     debug_log_command(command)
     kwargs["encoding"] = "UTF-8"
@@ -95,7 +96,7 @@ def check_call(command: list[str], **kwargs) -> None:
 
 def check_call_by_line(
     command: list[str], cwd: str | None = None, never_log: bool = False
-):
+) -> Generator[str]:
     # similar to check_call, yields for line-by-line processing
     debug_log_command(command)
 
@@ -133,10 +134,10 @@ def command_output(
     cwd: str | None = None,
     strip: bool = True,
     never_log: bool = False,
-    stdin=None,
-    stderr=None,
+    stdin: int | IO[Any] | None = None,
+    stderr: int | IO[Any] | None = None,
     env: dict | None = None,
-    search_error=None,
+    search_error: list[dict[str, str]] | None = None,
     expect_binary: bool = False,
     input: bytes | None = None,
 ) -> Any:
@@ -191,16 +192,18 @@ def command_output(
     return output
 
 
-def check_output_binary(command: list[str], **kwargs) -> bytes:
+def check_output_binary(command: list[str], **kwargs: Any) -> bytes:
     """Run `command` and return its raw output. See `command_output`."""
     return command_output(command, expect_binary=True, **kwargs)
 
 
-def check_output_text(command: list[str], **kwargs) -> str:
+def check_output_text(command: list[str], **kwargs: Any) -> str:
     """Run `command` and return its output as a single string. See `command_output`."""
     return command_output(command, **kwargs)
 
 
-def check_output(command: list[str], keep_ends: bool = False, **kwargs) -> list[str]:
+def check_output(
+    command: list[str], keep_ends: bool = False, **kwargs: Any
+) -> list[str]:
     """Run `command` and return its output split into lines. See `command_output`."""
     return check_output_text(command, **kwargs).splitlines(keep_ends)

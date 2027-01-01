@@ -36,7 +36,7 @@ class GitCommand:
         self.cinnabar_installed = None
         self.email = ""
 
-    def call(self, git_args: list[str], **kwargs) -> None:
+    def call(self, git_args: list[str], **kwargs: Any) -> None:
         unicode_args = [
             "-c",
             "i18n.logOutputEncoding=UTF-8",
@@ -46,7 +46,7 @@ class GitCommand:
         check_call(self.command + unicode_args + git_args, env=self.env, **kwargs)
 
     def command_output(
-        self, git_args: list[str], extra_env: dict | None = None, **kwargs
+        self, git_args: list[str], extra_env: dict | None = None, **kwargs: Any
     ) -> Any:
         """Run git command and return its output.
 
@@ -65,7 +65,7 @@ class GitCommand:
         return command_output(self.command + unicode_args + git_args, env=env, **kwargs)
 
     def output_binary(
-        self, git_args: list[str], extra_env: dict | None = None, **kwargs
+        self, git_args: list[str], extra_env: dict | None = None, **kwargs: Any
     ) -> bytes:
         """Run git command and return its raw output."""
         return self.command_output(
@@ -73,7 +73,7 @@ class GitCommand:
         )
 
     def output_text(
-        self, git_args: list[str], extra_env: dict | None = None, **kwargs
+        self, git_args: list[str], extra_env: dict | None = None, **kwargs: Any
     ) -> str:
         """Run git command and return its output as a single string."""
         return self.command_output(git_args, extra_env=extra_env, **kwargs)
@@ -83,7 +83,7 @@ class GitCommand:
         git_args: list[str],
         extra_env: dict | None = None,
         keep_ends: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> list[str]:
         """Run git command and return its output split into lines."""
         return self.output_text(git_args, extra_env=extra_env, **kwargs).splitlines(
