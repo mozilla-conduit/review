@@ -38,7 +38,7 @@ def init_sentry() -> None:
     )
 
 
-def report_to_sentry(e) -> None:
+def report_to_sentry(e: Exception) -> None:
     if (
         # As we don't capture stdout/stderr, failures when running hg/git are not
         # actionable.  Some cases of CommandError never need reporting (eg. failure

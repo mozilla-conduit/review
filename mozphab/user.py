@@ -8,6 +8,7 @@ import json
 import time
 import uuid
 from pathlib import Path
+from typing import Any
 
 from mozphab import environment
 from mozphab.profiler import profiler
@@ -97,7 +98,7 @@ class UserData:
             user_info = json.load(f)
             self.update_from_dict(user_info)
 
-    def save_user_info(self, **kwargs) -> None:
+    def save_user_info(self, **kwargs: Any) -> None:
         """Save any fields provided as kwargs into the user_info file."""
         self.update_from_dict(kwargs)
         user_info = self.to_dict()

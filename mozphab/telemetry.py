@@ -3,8 +3,10 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 from __future__ import annotations
 
+import argparse
 import logging
 import platform
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +19,7 @@ from .bmo import BMOAPIError
 from .environment import MOZPHAB_VERSION
 from .helpers import prompt
 from .logger import logger
+from .repository import Repository
 from .session import Session
 from .user import UserData
 
@@ -46,8 +49,8 @@ class ProfiledGleanObject:
             return value
         return ProfiledGleanObject(value, f"{self._name}.{attr}")
 
-    def _profiled_method(self, operation: str, method: Any):
-        def profiled(*args, **kwargs):
+    def _profiled_method(self, operation: str, method: Any) -> Callable[..., Any]:
+        def profiled(*args: Any, **kwargs: Any) -> Any:
             data = {"metric": self._name, "operation": operation}
             if args:
                 data["value"] = ", ".join(str(arg) for arg in args)[:1000]
@@ -95,19 +98,19 @@ class Telemetry:
             )
 
     @property
-    def environment(self):
+    def environment(self) -> ProfiledGleanObject:
         return self._metrics.environment
 
     @property
-    def usage(self):
+    def usage(self) -> ProfiledGleanObject:
         return self._metrics.usage
 
     @property
-    def user(self):
+    def user(self) -> ProfiledGleanObject:
         return self._metrics.user
 
     @property
-    def submission(self):
+    def submission(self) -> ProfiledGleanObject:
         return self._metrics.submission
 
     def set_os(self) -> None:
@@ -133,7 +136,7 @@ class Telemetry:
     def set_python(self) -> None:
         self.environment.python_version.set(platform.python_version())
 
-    def set_vcs(self, repo) -> None:
+    def set_vcs(self, repo: Repository) -> None:
         self.environment.vcs.name.set(repo.vcs.value)
         self.environment.vcs.version.set(repo.vcs_version)
 
@@ -143,7 +146,7 @@ class Telemetry:
             self._pings.usage.submit()
         logger.debug("Telemetry submit called.")
 
-    def set_metrics(self, args, user_data: UserData) -> None:
+    def set_metrics(self, args: argparse.Namespace, user_data: UserData) -> None:
         """Sets metrics common to all commands."""
         self.usage.command.set(args.command)
         self.set_os()
@@ -209,7 +212,7 @@ def update_user_data(session: Session) -> None:
     config.write()
 
 
-def configure_telemetry(args, session: Session) -> None:
+def configure_telemetry(args: argparse.Namespace, session: Session) -> None:
     if args.command == "install-certificate":
         # Collecting data without a certificate is not possible.
         _Globals.telemetry = TelemetryDisabled()
@@ -243,7 +246,7 @@ def configure_telemetry(args, session: Session) -> None:
     telemetry().set_metrics(args, user_data)
 
 
-def telemetry():
+def telemetry() -> Telemetry:
     return _Globals.telemetry
 
 
