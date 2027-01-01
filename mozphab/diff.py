@@ -239,7 +239,7 @@ class Diff:
         self.phid = ""
         self.id = ""
 
-    def change_for(self, path: str):
+    def change_for(self, path: str) -> Change:
         if path not in self.changes:
             self.changes[path] = self.Change(path)
         return self.changes[path]

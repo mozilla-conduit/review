@@ -65,7 +65,7 @@ def open_repository(options: RepositoryOptions, conduit: ConduitAPI) -> Reposito
 
     avoid_jj_vcs = options.avoid_jj
 
-    def vcses_searched():
+    def vcses_searched() -> str:
         jj = [] if avoid_jj_vcs else [".jj"]
         vcses_searched = [".hg"] + jj + [".git"]
         vcses_searched = " / ".join(vcses_searched)

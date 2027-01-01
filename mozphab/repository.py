@@ -86,7 +86,7 @@ class StackSelection:
     end_rev: str = environment.DEFAULT_END_REV
     single: bool = False
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.single and self.end_rev != environment.DEFAULT_END_REV:
             raise Error("Option --single can be used with only one identifier.")
 
@@ -321,6 +321,9 @@ class Repository(object):
     # The local VCS, set by each backend.
     vcs: Vcs
 
+    # The version of the local VCS, set by each backend.
+    vcs_version: str
+
     # Whether `submit` amends the commits together with `amend_commits` once every
     # revision is edited, rather than each of them with `amend_commit` as it goes.
     # Only for a backend whose `Commit.node` values don't change when amending.
@@ -377,7 +380,7 @@ class Repository(object):
     def after_submit(self) -> None:
         """Executed after the submit commit."""
 
-    def _get_setting(self, key: str):
+    def _get_setting(self, key: str) -> str | None:
         """Read settings from `.arcconfig`."""
         value = read_json_field(self._arcconfig_files, [key])
         return value
@@ -431,7 +434,7 @@ class Repository(object):
         Honours `options.safe_mode`, which ignores most of the configuration.
         """
 
-    def select_stack(self, selection: StackSelection):
+    def select_stack(self, selection: StackSelection) -> None:
         """Select the commits `commit_stack` and the other stack methods work on."""
         raise NotImplementedError()
 
@@ -660,7 +663,7 @@ class Repository(object):
         return PhabricatorRepository.from_conduit(self.phab_repo)
 
     @property
-    def phid(self):
+    def phid(self) -> str:
         """PHID of the repository.
 
         This value does not change over time.
