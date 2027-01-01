@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 from mozphab.config import Config
@@ -72,7 +73,7 @@ class ProfileRequestHandler(BaseHTTPRequestHandler):
         self.wfile.write(data)
         server.served = True
 
-    def log_message(self, format, *args) -> None:
+    def log_message(self, format: str, *args: Any) -> None:
         logger.debug(format, *args)
 
 
@@ -130,7 +131,7 @@ def open_profile(session: Session, args: argparse.Namespace) -> None:
         server.server_close()
 
 
-def add_parser(parser, config: Config) -> None:
+def add_parser(parser: argparse._SubParsersAction, config: Config) -> None:
     profile_parser = parser.add_parser(
         "profile",
         help="Open the profile of a previous run in the Firefox Profiler.",

@@ -930,7 +930,7 @@ def check_revision_id(value: str) -> int:
     )
 
 
-def add_parser(parser, config: Config) -> None:
+def add_parser(parser: argparse._SubParsersAction, config: Config) -> None:
     patch_parser = parser.add_parser(
         "patch", aliases=["apply"], help="Patch from Phabricator revision."
     )

@@ -190,7 +190,7 @@ def list_revisions(session: RepoSession, args: argparse.Namespace) -> None:
     logger.info(f"Total: {len(revisions)} revision(s)")
 
 
-def add_parser(parser, config: Config) -> None:
+def add_parser(parser: argparse._SubParsersAction, config: Config) -> None:
     """Add the list command parser."""
     list_parser = parser.add_parser(
         "list",

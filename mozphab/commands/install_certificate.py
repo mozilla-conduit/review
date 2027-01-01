@@ -46,7 +46,7 @@ def install_certificate(session: RepoSession, args: argparse.Namespace) -> None:
     session.repo.validate_email()
 
 
-def add_parser(parser, config: Config) -> None:
+def add_parser(parser: argparse._SubParsersAction, config: Config) -> None:
     cert_parser = parser.add_parser(
         "install-certificate", help="Configure your Phabricator API Token."
     )

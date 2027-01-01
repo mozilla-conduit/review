@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import logging
+import re
 import shlex
 import textwrap
 import threading
@@ -202,7 +203,7 @@ class SubmitOptions:
 def morph_blocking_reviewers(commits: list[Commit]) -> None:
     """Automatically fix common typo by replacing r!user with r=user!"""
 
-    def morph_reviewer(matchobj):
+    def morph_reviewer(matchobj: re.Match[str]) -> str:
         if matchobj.group(1) == "r!":
             nick = matchobj.group(2)
 
@@ -236,10 +237,10 @@ def amend_revision_url(body: str, new_url: str) -> str:
 
 def log_commit_stack_with_messages(
     commits: list[Commit],
-    messages=None,
-    initial_indent="",
-    subsequent_indent="",
-    level=logging.WARNING,
+    messages: dict[str, list[str]] | None = None,
+    initial_indent: str = "",
+    subsequent_indent: str = "",
+    level: int = logging.WARNING,
 ) -> None:
     """Log the commit stack in a human readable form."""
     messages = messages or {}
@@ -1838,7 +1839,7 @@ def run_submit(session: RepoSession, options: SubmitOptions) -> list[Commit]:
         raise e
 
 
-def add_parser(parser, config: Config) -> None:
+def add_parser(parser: argparse._SubParsersAction, config: Config) -> None:
     submit_parser = parser.add_parser(
         "submit",
         aliases=["upload"],
@@ -1852,7 +1853,7 @@ def add_parser(parser, config: Config) -> None:
     submit_parser.set_defaults(func=submit, needs_repo=True)
 
 
-def add_submit_arguments(parser, config: Config) -> None:
+def add_submit_arguments(parser: argparse.ArgumentParser, config: Config) -> None:
     """Add `moz-phab submit` command line arguments to a parser."""
     parser.add_argument(
         "--path", "-p", help="Set path to repository (default: detected)."

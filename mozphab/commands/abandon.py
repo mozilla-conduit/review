@@ -118,7 +118,7 @@ def abandon(session: RepoSession, args: argparse.Namespace) -> None:
     abandon_revisions(session.conduit, AbandonOptions.from_args(args))
 
 
-def add_parser(parser, config: Config) -> None:
+def add_parser(parser: argparse._SubParsersAction, config: Config) -> None:
     """Add the abandon command parser."""
     abandon_parser = parser.add_parser(
         "abandon", help="Abandon revisions in Phabricator."

@@ -43,7 +43,7 @@ def doctor(session: RepoSession, args: argparse.Namespace) -> None:
     logger.info("No critical issues detected with moz-phab installation.")
 
 
-def add_parser(parser, config: Config) -> None:
+def add_parser(parser: argparse._SubParsersAction, config: Config) -> None:
     doctor_parser = parser.add_parser(
         "doctor", help="Ensure your moz-phab installation is valid."
     )

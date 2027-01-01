@@ -8,8 +8,10 @@ import json
 import urllib.error as url_error
 import urllib.request as url_request
 import webbrowser
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from mozphab.commits import Commit
 from mozphab.conduit import (
@@ -122,7 +124,7 @@ def build_assessment_linking_url(
 
 def link_assessment(
     lando_url: str, revision_id: int, assessment_id: int, api_token: str
-):
+) -> dict[str, Any]:
     """Link an uplift revision to an existing assessment via the Lando API."""
     api_url = f"{lando_url.rstrip('/')}/api/uplift/assessments/link"
     payload = json.dumps(
@@ -276,7 +278,7 @@ class ListTrainsAction(argparse.Action):
     with, but is not required.
     """
 
-    def __init__(self, option_strings, dest, **kwargs) -> None:
+    def __init__(self, option_strings: Sequence[str], dest: str, **kwargs: Any) -> None:
         super().__init__(
             option_strings,
             dest=argparse.SUPPRESS,
@@ -285,13 +287,19 @@ class ListTrainsAction(argparse.Action):
             **kwargs,
         )
 
-    def __call__(self, parser, namespace, values, option_string=None):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: str | Sequence[Any] | None,
+        option_string: str | None = None,
+    ) -> None:
         namespace.func = list_trains_command
         namespace.needs_repo = False
         namespace.repo_optional = True
 
 
-def add_parser(parser, config: Config) -> None:
+def add_parser(parser: argparse._SubParsersAction, config: Config) -> None:
     uplift_parser = parser.add_parser(
         "uplift",
         help="Submit uplift request commit(s) to Phabricator.",

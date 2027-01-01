@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from collections import OrderedDict
 from collections.abc import Container, Mapping, Sequence
@@ -81,7 +82,7 @@ def linkify_bugs_in_text(
     if not hyperlinks_enabled or not bmo_url:
         return text
 
-    def replace_bug(match):
+    def replace_bug(match: re.Match[str]) -> str:
         bug_number = match.group(1)
         bugzilla_url = f"{bmo_url}/show_bug.cgi?id={bug_number}"
         return create_hyperlink(f"Bug {bug_number}", bugzilla_url)
@@ -804,7 +805,7 @@ def reorganise(session: RepoSession, args: argparse.Namespace) -> None:
         raise e
 
 
-def add_parser(parser, config: Config) -> None:
+def add_parser(parser: argparse._SubParsersAction, config: Config) -> None:
     reorg_parser = parser.add_parser("reorg", help="Reorganise commits in Phabricator.")
     reorg_parser.add_argument(
         "--yes",

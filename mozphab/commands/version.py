@@ -19,6 +19,6 @@ def log_current_version(session: Session, args: argparse.Namespace) -> None:
     logger.info(f"{MOZPHAB_NAME} {MOZPHAB_VERSION} (Python {py_version}, {system})")
 
 
-def add_parser(parser, config: Config) -> None:
+def add_parser(parser: argparse._SubParsersAction, config: Config) -> None:
     ver_parser = parser.add_parser("version", help="Get version number.")
     ver_parser.set_defaults(func=log_current_version, needs_repo=False)

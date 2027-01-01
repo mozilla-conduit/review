@@ -43,6 +43,6 @@ def self_update(session: Session, args: argparse.Namespace) -> None:
     logger.info(f"Upgraded to version {new_version}")
 
 
-def add_parser(parser, config: Config) -> None:
+def add_parser(parser: argparse._SubParsersAction, config: Config) -> None:
     update_parser = parser.add_parser("self-update", help="Update review script.")
     update_parser.set_defaults(func=self_update, needs_repo=False)
