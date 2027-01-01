@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, fields
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from packaging.version import Version
 
@@ -726,7 +727,7 @@ class Jujutsu(Repository):
         )
 
     def __cli_log(
-        self, *, revset: str, template: str, use_reversed: bool = False, **kwargs
+        self, *, revset: str, template: str, use_reversed: bool = False, **kwargs: Any
     ) -> list[str]:
         """Return the `jj log` output as lines."""
         return self.__check_output(
@@ -737,7 +738,7 @@ class Jujutsu(Repository):
         )
 
     def cli_log_text(
-        self, *, revset: str, template: str, use_reversed: bool = False, **kwargs
+        self, *, revset: str, template: str, use_reversed: bool = False, **kwargs: Any
     ) -> str:
         """Return the `jj log` output as a single string."""
         return self.__check_output_text(
@@ -831,10 +832,10 @@ class Jujutsu(Repository):
             raise Error(f"internal error: {name} was not `true` or `false`")
         return s == "true"
 
-    def __check_output(self, command: list[str], **kwargs) -> list[str]:
+    def __check_output(self, command: list[str], **kwargs: Any) -> list[str]:
         """Run `command` and return its output as lines."""
         return check_output(command, stderr=subprocess.PIPE, **kwargs)
 
-    def __check_output_text(self, command: list[str], **kwargs) -> str:
+    def __check_output_text(self, command: list[str], **kwargs: Any) -> str:
         """Run `command` and return its output as a single string."""
         return check_output_text(command, stderr=subprocess.PIPE, **kwargs)

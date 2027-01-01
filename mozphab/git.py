@@ -13,6 +13,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache
+from typing import Any
 
 from mozphab import environment
 
@@ -332,12 +333,12 @@ class Git(Repository):
         """Quick check for repository at specified path."""
         return os.path.exists(os.path.join(path, ".git"))
 
-    def git_call(self, command: list[str], **kwargs) -> None:
+    def git_call(self, command: list[str], **kwargs: Any) -> None:
         """Call git from the repository path."""
         self.git.call(command, cwd=self.path, **kwargs)
 
     def git_out_binary(
-        self, command: list[str], path: str | None = None, **kwargs
+        self, command: list[str], path: str | None = None, **kwargs: Any
     ) -> bytes:
         """Call git from the repository path and return its raw output."""
         return self.git.output_binary(command, cwd=path or self.path, **kwargs)
@@ -347,7 +348,7 @@ class Git(Repository):
         command: list[str],
         path: str | None = None,
         extra_env: dict | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> str:
         """Call git from the repository path and return its output as one string."""
         return self.git.output_text(
@@ -359,7 +360,7 @@ class Git(Repository):
         command: list[str],
         path: str | None = None,
         extra_env: dict | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> list[str]:
         """Call git from the repository path and return its output as lines."""
         return self.git.output(

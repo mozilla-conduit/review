@@ -210,7 +210,7 @@ class Mercurial(Repository):
         status = self._status()
         return not status["T"]
 
-    def hg(self, command: list[str], **kwargs) -> None:
+    def hg(self, command: list[str], **kwargs: Any) -> None:
         """Run `hg`, printing its output."""
         self.hg_run(command, capture=False, **kwargs)
 
@@ -228,7 +228,7 @@ class Mercurial(Repository):
         return.
         """
 
-        def error_handler(exit_code, stdout, stderr) -> NoReturn:
+        def error_handler(exit_code: int, stdout: bytes, stderr: bytes) -> NoReturn:
             if not capture:
                 clear_terminal_line()
                 if stderr:
@@ -273,15 +273,15 @@ class Mercurial(Repository):
         print(out, end="")
         return None
 
-    def hg_out_binary(self, command: list[str], **kwargs) -> bytes:
+    def hg_out_binary(self, command: list[str], **kwargs: Any) -> bytes:
         """Run `hg` and return its raw output."""
         return self.hg_run(command, expect_binary=True, **kwargs)
 
-    def hg_out_text(self, command: list[str], **kwargs) -> str:
+    def hg_out_text(self, command: list[str], **kwargs: Any) -> str:
         """Run `hg` and return its output as a single string."""
         return self.hg_run(command, **kwargs)
 
-    def hg_out(self, command: list[str], **kwargs) -> list[str]:
+    def hg_out(self, command: list[str], **kwargs: Any) -> list[str]:
         """Run `hg` and return its output split into lines."""
         return self.hg_out_text(command, **kwargs).splitlines()
 
@@ -1058,7 +1058,7 @@ class Mercurial(Repository):
             for line in self.hg_out(["status", "--change", commit.node, "--copies"])
         ]
 
-        def _to_mode_dict(mode_list):
+        def _to_mode_dict(mode_list: list[str]) -> dict[str, str]:
             mode_dict = {}
             for line in mode_list:
                 flag, mode_path = line.split(":", 1)
