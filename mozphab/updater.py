@@ -73,7 +73,7 @@ def parse_latest_prerelease_version(simple_json: dict) -> str:
     return str(max(Version(version) for version in versions))
 
 
-def log_windows_update_message():
+def log_windows_update_message() -> None:
     """Log a message telling users to update `moz-phab` to the latest version."""
     logger.warning(
         "Please run `pip install --upgrade MozPhab` to ugprade to the latest version."
@@ -180,7 +180,7 @@ def is_uv_tool_install() -> bool:
     return find_uv_receipt() is not None
 
 
-def self_upgrade(get_pre_releases: bool):
+def self_upgrade(get_pre_releases: bool) -> None:
     """Upgrade ourselves, dispatching to the installer that owns this install."""
     if is_uv_tool_install():
         uv_upgrade(get_pre_releases)
@@ -188,7 +188,7 @@ def self_upgrade(get_pre_releases: bool):
         pip_upgrade(get_pre_releases)
 
 
-def uv_upgrade(get_pre_releases: bool):
+def uv_upgrade(get_pre_releases: bool) -> None:
     """Upgrade ourselves with `uv tool upgrade`."""
     command = ["uv", "tool", "upgrade", environment.MOZPHAB_NAME]
 
@@ -224,7 +224,7 @@ def uv_upgrade(get_pre_releases: bool):
         )
 
 
-def pip_upgrade(get_pre_releases: bool):
+def pip_upgrade(get_pre_releases: bool) -> None:
     """Upgrade ourselves with pip."""
 
     # Run pip using the current python executable to accommodate for virtualenvs

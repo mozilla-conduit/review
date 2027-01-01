@@ -9,7 +9,7 @@ from .helpers import temporary_binary_file
 from .logger import logger
 
 
-def apply_patch(diff: str, cwd: str, git_command: tuple[str, ...]):
+def apply_patch(diff: str, cwd: str, git_command: tuple[str, ...]) -> None:
     """Apply a patch provided in the `diff`, running Git with `git_command`."""
     try:
         git = GitCommand(cwd, git_command)

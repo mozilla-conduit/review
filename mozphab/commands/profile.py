@@ -48,7 +48,7 @@ class ProfileOptions:
 class ProfileServer(HTTPServer):
     """Serve a single profile to the Firefox Profiler, then stop."""
 
-    def __init__(self, path: Path, origin: str):
+    def __init__(self, path: Path, origin: str) -> None:
         super().__init__(("127.0.0.1", 0), ProfileRequestHandler)
         self.profile_path = path
         self.origin = origin
@@ -56,7 +56,7 @@ class ProfileServer(HTTPServer):
 
 
 class ProfileRequestHandler(BaseHTTPRequestHandler):
-    def do_GET(self):
+    def do_GET(self) -> None:
         server = self.server
         assert isinstance(server, ProfileServer)
         if self.path != "/" + quote(server.profile_path.name):
@@ -72,11 +72,11 @@ class ProfileRequestHandler(BaseHTTPRequestHandler):
         self.wfile.write(data)
         server.served = True
 
-    def log_message(self, format, *args):
+    def log_message(self, format, *args) -> None:
         logger.debug(format, *args)
 
 
-def print_profiles():
+def print_profiles() -> None:
     profiles = list_profiles()
     if not profiles:
         logger.info("No profile found in %s", profiles_dir())
@@ -87,7 +87,7 @@ def print_profiles():
         logger.info("%s  %s", modified.strftime("%Y-%m-%d %H:%M:%S"), path)
 
 
-def open_profile(session: Session, args: argparse.Namespace):
+def open_profile(session: Session, args: argparse.Namespace) -> None:
     options = ProfileOptions.from_args(args, session.config)
 
     # Don't let this run replace one of the profiles it lists or opens.
@@ -130,7 +130,7 @@ def open_profile(session: Session, args: argparse.Namespace):
         server.server_close()
 
 
-def add_parser(parser, config: Config):
+def add_parser(parser, config: Config) -> None:
     profile_parser = parser.add_parser(
         "profile",
         help="Open the profile of a previous run in the Firefox Profiler.",

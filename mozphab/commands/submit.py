@@ -199,7 +199,7 @@ class SubmitOptions:
         )
 
 
-def morph_blocking_reviewers(commits: list[Commit]):
+def morph_blocking_reviewers(commits: list[Commit]) -> None:
     """Automatically fix common typo by replacing r!user with r=user!"""
 
     def morph_reviewer(matchobj):
@@ -240,7 +240,7 @@ def log_commit_stack_with_messages(
     initial_indent="",
     subsequent_indent="",
     level=logging.WARNING,
-):
+) -> None:
     """Log the commit stack in a human readable form."""
     messages = messages or {}
 
@@ -269,7 +269,7 @@ def log_commit_stack_with_messages(
             )
 
 
-def show_commit_stack(commits: list[Commit], phab_url: str):
+def show_commit_stack(commits: list[Commit], phab_url: str) -> None:
     """Show the commits that were submitted and their URLs."""
     submitted_commits = []
     urls = {}
@@ -319,7 +319,7 @@ def start_review_queue_check(
 
     pending_reviews: concurrent.futures.Future = concurrent.futures.Future()
 
-    def count_reviews():
+    def count_reviews() -> None:
         try:
             pending_reviews.set_result(
                 conduit.get_pending_reviews(
@@ -336,7 +336,7 @@ def start_review_queue_check(
 
 def show_review_queue_reminder(
     session: RepoSession, pending_reviews: concurrent.futures.Future | None
-):
+) -> None:
     """Remind the user of the reviews waiting on them.
 
     `pending_reviews` is the count `start_review_queue_check` started, if a
@@ -882,7 +882,9 @@ def plan_reorg_advice(
     )
 
 
-def log_reorg_advice(repo: Repository, commits: list[Commit], advice: ReorgAdvice):
+def log_reorg_advice(
+    repo: Repository, commits: list[Commit], advice: ReorgAdvice
+) -> None:
     """Suggest the `moz-phab reorg` command that fixes the stale dependencies."""
     # Without a range, `reorg` would work on the stack ending at the working copy,
     # which may not be the stack that was submitted.
@@ -1000,7 +1002,7 @@ def remove_duplicates(reviewers: list[str]) -> list[str]:
 
 def update_commits_from_options(
     commits: list[Commit], options: SubmitOptions, remote: RemoteState
-):
+) -> None:
     """Modify commit description based on the options and configuration.
 
     Args:
@@ -1106,7 +1108,7 @@ def update_commits_from_options(
 
 def update_commits_for_uplift(
     commits: list[Commit], train_repository: PhabricatorRepository, remote: RemoteState
-):
+) -> None:
     """Prepares a set of commits for uplifting to the `train_repository` train."""
     for commit in commits:
         # Clear all reviewers from the revision.
@@ -1190,7 +1192,7 @@ def local_uplift_if_possible(
 
 def upload_merge_conflict(
     conduit: ConduitAPI, commits: list[Commit], options: SubmitOptions
-):
+) -> None:
     """Upload the merge conflict `uplift` was given, if any, to its commit's revision.
 
     Phabricator orders a revision's diffs by ID, so this must run before
@@ -1282,7 +1284,7 @@ def create_new_revision(
     return rev
 
 
-def check_override_hints(commit: Commit, diff: Diff, can_prompt: bool):
+def check_override_hints(commit: Commit, diff: Diff, can_prompt: bool) -> None:
     """Warn about changes Lando needs an override hint in the title to land.
 
     When `can_prompt`, offer to add the hint to the commit title instead.
@@ -1397,7 +1399,9 @@ def _prepare_diffs(
     return diffs
 
 
-def amend_or_log_urls(repo: Repository, amended: list[Commit], commits: list[Commit]):
+def amend_or_log_urls(
+    repo: Repository, amended: list[Commit], commits: list[Commit]
+) -> None:
     """Amend the `amended` commits of the stack together.
 
     The URL of each revision is logged if that fails.
@@ -1455,7 +1459,7 @@ def submit_revision(
     first_public_parent: str | None,
     avoid_local_changes: bool,
     deferred_amends: list[Commit],
-):
+) -> None:
     """Create or update the revision of a commit, then add its URL to the commit.
 
     The commit is added to `deferred_amends` rather than amended, with a VCS
@@ -1834,7 +1838,7 @@ def run_submit(session: RepoSession, options: SubmitOptions) -> list[Commit]:
         raise e
 
 
-def add_parser(parser, config: Config):
+def add_parser(parser, config: Config) -> None:
     submit_parser = parser.add_parser(
         "submit",
         aliases=["upload"],
@@ -1848,7 +1852,7 @@ def add_parser(parser, config: Config):
     submit_parser.set_defaults(func=submit, needs_repo=True)
 
 
-def add_submit_arguments(parser, config: Config):
+def add_submit_arguments(parser, config: Config) -> None:
     """Add `moz-phab submit` command line arguments to a parser."""
     parser.add_argument(
         "--path", "-p", help="Set path to repository (default: detected)."

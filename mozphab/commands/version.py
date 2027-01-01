@@ -12,13 +12,13 @@ from mozphab.logger import logger
 from mozphab.session import Session
 
 
-def log_current_version(session: Session, args: argparse.Namespace):
+def log_current_version(session: Session, args: argparse.Namespace) -> None:
     py_version = platform.python_version()
     system = platform.system()
 
     logger.info(f"{MOZPHAB_NAME} {MOZPHAB_VERSION} (Python {py_version}, {system})")
 
 
-def add_parser(parser, config: Config):
+def add_parser(parser, config: Config) -> None:
     ver_parser = parser.add_parser("version", help="Get version number.")
     ver_parser.set_defaults(func=log_current_version, needs_repo=False)

@@ -27,7 +27,7 @@ class CommandError(Exception):
     status: int
     stderr: str
 
-    def __init__(self, msg: str = "", status: int = 1, stderr: str = ""):
+    def __init__(self, msg: str = "", status: int = 1, stderr: str = "") -> None:
         self.status = status
         self.stderr = stderr
         super().__init__(msg)

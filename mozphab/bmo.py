@@ -20,12 +20,12 @@ from .profiler import profiler
 class BMOAPIError(Error):
     """Raised when the Bugzilla API returns an error response."""
 
-    def __init__(self, msg: str | None = None):
+    def __init__(self, msg: str | None = None) -> None:
         super().__init__(f"Bugzilla Error: {msg if msg else 'Unknown Error'}")
 
 
 class BMOAPI:
-    def __init__(self, url: str, api_token: str):
+    def __init__(self, url: str, api_token: str) -> None:
         """Call the Bugzilla at `url`, authenticated with a Phabricator API token."""
         self.url = url
         self.api_token = api_token

@@ -132,10 +132,10 @@ def list_profiles() -> list[Path]:
 class Profiler:
     """Record the markers of a run, and save them as a profile."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.start()
 
-    def start(self):
+    def start(self) -> None:
         """Start a new recording, dropping any previously recorded marker."""
         self.start_wall = time.time()
         self.start_time = time.perf_counter()
@@ -144,12 +144,12 @@ class Profiler:
         self.network_ids = itertools.count(1)
         self.enabled = True
 
-    def disable(self):
+    def disable(self) -> None:
         """Stop recording markers, and don't save the profile of this run."""
         self.enabled = False
         self.markers.clear()
 
-    def set_track_name(self, name: str):
+    def set_track_name(self, name: str) -> None:
         """Name the track after the command being run."""
         self.track_name = name
 
@@ -163,7 +163,7 @@ class Profiler:
         start_time: float,
         end_time: float | None,
         data: dict[str, Any],
-    ):
+    ) -> None:
         """Add a marker to the recording.
 
         Markers of all threads are shown on a single track, so that they can be
@@ -194,7 +194,7 @@ class Profiler:
 
     def add_instant_marker(
         self, name: str, category: Category, marker_type: MarkerType, **data
-    ):
+    ) -> None:
         """Record a marker without duration."""
         data["type"] = marker_type
         self._append(name, category, self._now(), None, data)
@@ -203,7 +203,7 @@ class Profiler:
         """Record a phase marker, the only kind shown in the timeline."""
         return self.marker("Phase", Category.PHASE, MarkerType.PHASE, phase=name)
 
-    def add_startup_phase(self):
+    def add_startup_phase(self) -> None:
         """Record a phase from the start of the recording until now.
 
         The recording starts when this module is imported, so this phase covers
@@ -589,7 +589,7 @@ def build_segments(
     return segments
 
 
-def _add_samples(thread: dict[str, Any], segments: list[Segment]):
+def _add_samples(thread: dict[str, Any], segments: list[Segment]) -> None:
     """Add samples coloring the timeline by what moz-phab was waiting for.
 
     Each segment gets a sample at its start, weighted by its duration for the

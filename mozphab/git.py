@@ -170,7 +170,7 @@ class Git(Repository):
         options: RepositoryOptions = DEFAULT_REPOSITORY_OPTIONS,
         *,
         conduit: ConduitAPI,
-    ):
+    ) -> None:
         dot_path = bare_path or os.path.join(path, ".git")
         if not os.path.exists(dot_path):
             raise ValueError("%s: not a git repository" % path)
@@ -308,7 +308,7 @@ class Git(Repository):
             line.startswith("?? ") for line in self.git_out(["status", "--porcelain"])
         )
 
-    def before_submit(self):
+    def before_submit(self) -> None:
         self.validate_email()
 
         if self.is_index_modified():
@@ -332,7 +332,7 @@ class Git(Repository):
         """Quick check for repository at specified path."""
         return os.path.exists(os.path.join(path, ".git"))
 
-    def git_call(self, command: list[str], **kwargs):
+    def git_call(self, command: list[str], **kwargs) -> None:
         """Call git from the repository path."""
         self.git.call(command, cwd=self.path, **kwargs)
 
@@ -366,7 +366,7 @@ class Git(Repository):
             command, cwd=path or self.path, extra_env=extra_env, **kwargs
         )
 
-    def cleanup(self):
+    def cleanup(self) -> None:
         if self.branch and not self.is_head_on_branch(self.branch):
             self.checkout(self.branch)
 
@@ -391,7 +391,7 @@ class Git(Repository):
 
         return branches_to_rebase
 
-    def finalize(self, commits: list[Commit]):
+    def finalize(self, commits: list[Commit]) -> None:
         """Rebase all branches based on changed commits from the stack."""
         branches_to_rebase = self.find_branches_to_rebase(commits)
 
@@ -406,7 +406,7 @@ class Git(Repository):
         if self.branch and not self.is_head_on_branch(self.branch):
             self.checkout(self.branch)
 
-    def refresh_commit_stack(self, commits: list[Commit]):
+    def refresh_commit_stack(self, commits: list[Commit]) -> None:
         """Update revset and names of the commits."""
         for commit in commits:
             commit.name = short_node(commit.node)
@@ -498,11 +498,11 @@ class Git(Repository):
         )
         return node or None
 
-    def configure(self):
+    def configure(self) -> None:
         """Read the user's Git configuration."""
         self.git.configure(safe_mode=self.options.safe_mode)
 
-    def select_stack(self, selection: StackSelection):
+    def select_stack(self, selection: StackSelection) -> None:
         """Set the revset from `selection`, leaving it unset if there's no stack."""
         if selection.start_rev != environment.DEFAULT_START_REV:
             start_rev = selection.start_rev
@@ -732,12 +732,12 @@ class Git(Repository):
 
         return hashtag
 
-    def checkout(self, node: str):
+    def checkout(self, node: str) -> None:
         self.git_call(["checkout", "--quiet", node])
 
     def commit(
         self, body: str, author: str | None = None, author_date: int | None = None
-    ):
+    ) -> None:
         """Commit the changes in the working directory.
 
         `author_date` is the epoch the patch was created at, as `apply_patch`
@@ -824,7 +824,7 @@ class Git(Repository):
         *,
         keep_branch: bool = False,
         original_branch: str | None = None,
-    ):
+    ) -> None:
         """Undo a failed patch attempt, returning the repository to its node.
 
         With `keep_branch`, reset the current branch without detaching HEAD.
@@ -856,7 +856,7 @@ class Git(Repository):
         author: str | None,
         author_date: int | None,
         attempt: PatchAttempt | None = None,
-    ):
+    ) -> None:
         # apply the patch as a binary file to ensure the correct line endings
         # is used.
         with temporary_binary_file(diff.encode("utf8")) as patch_file:
@@ -946,7 +946,7 @@ class Git(Repository):
                 },
             )
 
-    def amend_commit(self, commit: Commit, commits: list[Commit]):
+    def amend_commit(self, commit: Commit, commits: list[Commit]) -> None:
         """Amend the commit with an updated message.
 
         Changing commit's message changes also its SHA1.
@@ -1001,10 +1001,10 @@ class Git(Repository):
             )
             stack_commit.node = new_parent_sha
 
-    def rebase_node(self, source_node: str, dest_node: str):
+    def rebase_node(self, source_node: str, dest_node: str) -> None:
         self._rebase(dest_node, source_node)
 
-    def abort_rebase(self):
+    def abort_rebase(self) -> None:
         """Abort the rebase left in progress by a conflict."""
         # A rebase that failed before starting (eg. on invalid arguments)
         # leaves nothing to abort.
@@ -1044,7 +1044,7 @@ class Git(Repository):
             if self.is_node(unified_head):
                 return unified_head
 
-    def fetch_from_upstream(self):
+    def fetch_from_upstream(self) -> None:
         """Fetch latest changes from upstream remote without merging."""
         try:
             self.git_call(["fetch", "--multiple"] + self.get_base_remotes())
@@ -1086,10 +1086,10 @@ class Git(Repository):
         # Get new commit stack and update.
         return new_commits
 
-    def _rebase(self, newbase: str, upstream: str):
+    def _rebase(self, newbase: str, upstream: str) -> None:
         self.git_call(["rebase", "--quiet", "--onto", newbase, upstream])
 
-    def rebase_branch(self, branch: str, newbase: str, upstream: str):
+    def rebase_branch(self, branch: str, newbase: str, upstream: str) -> None:
         """Rebase `branch` from `upstream` onto `newbase` without checking it out.
 
         This rewrites all the commits in `upstream..branch` into new commits rooted in
@@ -1368,7 +1368,7 @@ class Git(Repository):
 
         return True
 
-    def validate_email(self):
+    def validate_email(self) -> None:
         """Validate the user's configured email (user.email)."""
         if not is_valid_email(self.git.email):
             raise Error(

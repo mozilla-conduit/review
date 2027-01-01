@@ -29,7 +29,7 @@ def format_command(command: list[str]) -> str:
     return " ".join(quote(s.replace("\n", r"\n")) for s in command)
 
 
-def debug_log_command(command: list[str]):
+def debug_log_command(command: list[str]) -> None:
     logger.debug("$ %s", format_command(command))
 
 
@@ -80,7 +80,7 @@ def profiler_marker(command: list[str]) -> Generator[dict]:
         marker_data["exitCode"] = 0
 
 
-def check_call(command: list[str], **kwargs):
+def check_call(command: list[str], **kwargs) -> None:
     # wrapper around subprocess.check_call with debug output
     debug_log_command(command)
     kwargs["encoding"] = "UTF-8"

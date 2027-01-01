@@ -21,7 +21,7 @@ from mozphab.updater import (
 )
 
 
-def self_update(session: Session, args: argparse.Namespace):
+def self_update(session: Session, args: argparse.Namespace) -> None:
     """Run the `self-update` command, which updates this package."""
     new_version = check_for_updates(session.config, force_check=True)
 
@@ -43,6 +43,6 @@ def self_update(session: Session, args: argparse.Namespace):
     logger.info(f"Upgraded to version {new_version}")
 
 
-def add_parser(parser, config: Config):
+def add_parser(parser, config: Config) -> None:
     update_parser = parser.add_parser("self-update", help="Update review script.")
     update_parser.set_defaults(func=self_update, needs_repo=False)

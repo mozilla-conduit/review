@@ -87,7 +87,7 @@ def map_train_arg_to_repo(conduit: ConduitAPI, train_repo_shortname: str) -> dic
     return repo
 
 
-def list_trains(conduit: ConduitAPI):
+def list_trains(conduit: ConduitAPI) -> None:
     """List all uplift repositories on Phabricator.
 
     Queries the Phabricator repository search endpoint for all repositories
@@ -196,7 +196,7 @@ def merge_conflict_output(commits: list[Commit]) -> dict | None:
     return None
 
 
-def uplift(session: RepoSession, args: argparse.Namespace):
+def uplift(session: RepoSession, args: argparse.Namespace) -> None:
     options = UpliftOptions.from_args(args, session.config)
 
     if not options.train:
@@ -264,7 +264,7 @@ def uplift(session: RepoSession, args: argparse.Namespace):
             json.dump(data, f)
 
 
-def list_trains_command(session: Session, args: argparse.Namespace):
+def list_trains_command(session: Session, args: argparse.Namespace) -> None:
     """List the uplift trains, which works with or without a repository."""
     list_trains(session.conduit)
 
@@ -276,7 +276,7 @@ class ListTrainsAction(argparse.Action):
     with, but is not required.
     """
 
-    def __init__(self, option_strings, dest, **kwargs):
+    def __init__(self, option_strings, dest, **kwargs) -> None:
         super().__init__(
             option_strings,
             dest=argparse.SUPPRESS,
@@ -291,7 +291,7 @@ class ListTrainsAction(argparse.Action):
         namespace.repo_optional = True
 
 
-def add_parser(parser, config: Config):
+def add_parser(parser, config: Config) -> None:
     uplift_parser = parser.add_parser(
         "uplift",
         help="Submit uplift request commit(s) to Phabricator.",

@@ -13,7 +13,7 @@ from mozphab.session import RepoSession
 from mozphab.spinner import wait_message
 
 
-def install_certificate(session: RepoSession, args: argparse.Namespace):
+def install_certificate(session: RepoSession, args: argparse.Namespace) -> None:
     """Asks user to enter the Phabricator API Token.
 
     Named for parity with arc's corresponding command.
@@ -46,7 +46,7 @@ def install_certificate(session: RepoSession, args: argparse.Namespace):
     session.repo.validate_email()
 
 
-def add_parser(parser, config: Config):
+def add_parser(parser, config: Config) -> None:
     cert_parser = parser.add_parser(
         "install-certificate", help="Configure your Phabricator API Token."
     )

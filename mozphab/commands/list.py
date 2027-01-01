@@ -77,7 +77,7 @@ def format_revision_status(status: str) -> str:
         return status.title()
 
 
-def list_revisions(session: RepoSession, args: argparse.Namespace):
+def list_revisions(session: RepoSession, args: argparse.Namespace) -> None:
     """List in-flight patches for the current user."""
     options = ListOptions.from_args(args)
     conduit = session.conduit
@@ -190,7 +190,7 @@ def list_revisions(session: RepoSession, args: argparse.Namespace):
     logger.info(f"Total: {len(revisions)} revision(s)")
 
 
-def add_parser(parser, config: Config):
+def add_parser(parser, config: Config) -> None:
     """Add the list command parser."""
     list_parser = parser.add_parser(
         "list",

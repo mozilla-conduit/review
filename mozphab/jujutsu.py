@@ -110,7 +110,7 @@ class Jujutsu(Repository):
         options: RepositoryOptions = DEFAULT_REPOSITORY_OPTIONS,
         *,
         conduit: ConduitAPI,
-    ):
+    ) -> None:
         dot_path = os.path.join(path, ".jj")
         if not os.path.exists(dot_path):
             raise ValueError(f"{path}: not a Jujutsu repository")
@@ -217,10 +217,10 @@ class Jujutsu(Repository):
 
         return True
 
-    def before_submit(self):
+    def before_submit(self) -> None:
         self.__validate_email()
 
-    def select_stack(self, selection: StackSelection):
+    def select_stack(self, selection: StackSelection) -> None:
         """Set the revset from `selection`.
 
         The ends of the default stack are left as revsets, for `commit_stack` to
@@ -376,7 +376,7 @@ class Jujutsu(Repository):
 
         return commits
 
-    def after_submit(self):
+    def after_submit(self) -> None:
         # `moz-phab submit` operations on the Jujutsu backend don't change the change
         # [sic] that the current workspace is working with—including the Git commands
         # we issue, which should be read-only. So, we don't have to do anything. Yay!
@@ -406,7 +406,7 @@ class Jujutsu(Repository):
         """
         return self.git_repo.get_patches(nodes)
 
-    def amend_commit(self, commit: Commit, commits: list[Commit]):
+    def amend_commit(self, commit: Commit, commits: list[Commit]) -> None:
         """Amend the commit with an updated message.
 
         Changing commit's message changes also its SHA1.
@@ -432,7 +432,7 @@ class Jujutsu(Repository):
             with open(message_path) as message_file:
                 check_call(["jj", "describe", change_id, "--stdin"], stdin=message_file)
 
-    def amend_commits(self, amended: list[Commit], commits: list[Commit]):
+    def amend_commits(self, amended: list[Commit], commits: list[Commit]) -> None:
         """Amend the commits with their updated messages, in a single `jj describe`.
 
         `jj describe` only takes a different message for each commit from its
@@ -467,15 +467,15 @@ class Jujutsu(Repository):
 
         super().amend_commits(amended, commits)
 
-    def finalize(self, commits: list[Commit]):
+    def finalize(self, commits: list[Commit]) -> None:
         pass
 
-    def cleanup(self):
+    def cleanup(self) -> None:
         # NOTE: This backend only `jj describe`s changes, and doesn't change them, so we
         # haven't changed any state that we might need to restore.
         pass
 
-    def refresh_commit_stack(self, commits: list[Commit]):
+    def refresh_commit_stack(self, commits: list[Commit]) -> None:
         # TODO: update `commit[n].node` to match current `commit_id`s
         pass
 
@@ -509,7 +509,7 @@ class Jujutsu(Repository):
         """Return the node currently checked out in the working directory."""
         return self.cli_log_text(template='commit_id ++ "\\n"', revset="@")
 
-    def rebase_node(self, source_node: str, dest_node: str):
+    def rebase_node(self, source_node: str, dest_node: str) -> None:
         # `source_node` is a shared ancestor (eg. a public commit) that must
         # stay put, so select the exact range to move with a revset instead
         # of `--source`/`--branch`, which would also move `source_node`.
@@ -599,7 +599,7 @@ class Jujutsu(Repository):
         *,
         keep_branch: bool = False,
         original_branch: str | None = None,
-    ):
+    ) -> None:
         """Undo a failed patch attempt, returning the repository to its node.
 
         Unlike Git, `jj` keeps abandoned commits and bookmarks visible in
@@ -619,7 +619,7 @@ class Jujutsu(Repository):
         author: str | None,
         author_date: int | None,
         attempt: PatchAttempt | None = None,
-    ):
+    ) -> None:
         # NOTE: `before_patch` ensures that we are editing a new, empty commit on the
         # base we want.
 
@@ -692,7 +692,7 @@ class Jujutsu(Repository):
             return diff
         return format_as_git_patch(diff, body, author, author_date)
 
-    def fetch_from_upstream(self):
+    def fetch_from_upstream(self) -> None:
         """Fetch latest changes from upstream remote without merging."""
         try:
             check_call(["jj", "git", "fetch"])
@@ -747,7 +747,7 @@ class Jujutsu(Repository):
             **kwargs,
         )
 
-    def __validate_email(self):
+    def __validate_email(self) -> None:
         """Validate the user's configured email (user.email)."""
 
         if not is_valid_email(self.__email):

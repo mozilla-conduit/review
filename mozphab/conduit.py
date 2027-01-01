@@ -147,12 +147,12 @@ REVIEWED_REVIEWER_STATUSES = frozenset(
 class ConduitAPIError(Error):
     """Raised when the Phabricator Conduit API returns an error response."""
 
-    def __init__(self, msg: str | None = None):
+    def __init__(self, msg: str | None = None) -> None:
         super().__init__(f"Phabricator Error: {msg if msg else 'Unknown Error'}")
 
 
 class ConduitAPI:
-    def __init__(self):
+    def __init__(self) -> None:
         self._repo: Repository | None = None
         # Lazy-initialised urllib3 pool. Holding it on the instance (rather
         # than as a module global) keeps test isolation simple and avoids
@@ -172,10 +172,10 @@ class ConduitAPI:
         return self._repo
 
     @repo.setter
-    def repo(self, repo: Repository | None):
+    def repo(self, repo: Repository | None) -> None:
         self._repo = repo
 
-    def set_repo(self, repo: Repository | None):
+    def set_repo(self, repo: Repository | None) -> None:
         self.repo = repo
 
     @property
@@ -221,7 +221,7 @@ class ConduitAPI:
         self.cache.set("api_token", token)
         return token
 
-    def save_api_token(self, token: str):
+    def save_api_token(self, token: str) -> None:
         filename = get_arcrc_path()
         created = False
         try:
@@ -908,7 +908,7 @@ class ConduitAPI:
 
     def apply_transactions_to_revision(
         self, rev_id: str, transactions: list[Transaction]
-    ):
+    ) -> None:
         """Apply transactions to the specified revision."""
         self.call(
             "differential.revision.edit",
@@ -1063,7 +1063,7 @@ class ConduitAPI:
         self,
         commit_diffs: list[tuple[Commit, Diff]],
         uplift_repository: PhabricatorRepository | None = None,
-    ):
+    ) -> None:
         """Create several diffs on Phabricator, overlapping the round-trips.
 
         Each `Diff` is updated in place, exactly as `create_diff` does for a
@@ -1165,7 +1165,7 @@ class ConduitAPI:
         commit: Commit,
         message: str,
         first_public_parent: str | None,
-    ):
+    ) -> None:
         """Add information about our local commit to the diff."""
         data = {
             commit.node: {
@@ -1194,7 +1194,7 @@ class ConduitAPI:
         }
         self.call("differential.setdiffproperty", api_call_args)
 
-    def upload_files_from_diff(self, diff: Diff):
+    def upload_files_from_diff(self, diff: Diff) -> None:
         # Files are uploaded in parallel using a pool of threads.
         with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
             futures = []
@@ -1215,7 +1215,7 @@ class ConduitAPI:
             for upload in futures:
                 upload.result()
 
-    def upload_file(self, upload: dict, path: str):
+    def upload_file(self, upload: dict, path: str) -> None:
         data: bytes = upload["value"]
         if not data:
             return
@@ -1509,7 +1509,7 @@ class ConduitAPI:
 
     def set_initial_revision_reviewers(
         self, transactions: list[Transaction], commit: Commit
-    ):
+    ) -> None:
         """Append the reviewers.set transaction used when creating a revision."""
         transactions.append(
             Transaction(
@@ -1524,7 +1524,7 @@ class ConduitAPI:
         commit: Commit,
         revision: Revision,
         diff: RemoteDiff | None = None,
-    ):
+    ) -> None:
         # Existing revisions only add reviewers newly introduced in the local
         # commit title, preserving remote reviewer resignations and Herald changes.
         additions = self.commit_reviewer_additions(commit, revision, diff)

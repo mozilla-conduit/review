@@ -399,7 +399,7 @@ def show_revision_glossary(
     revisions: list[Revision],
     repo: Repository,
     hyperlinks_enabled: bool = True,
-):
+) -> None:
     """Show a glossary with commit messages for all referenced revisions."""
     # Collect all referenced revision PHIDs
     referenced_phids = set()
@@ -474,7 +474,7 @@ def show_verbose_stack_info(
     revisions: list[Revision],
     repo: Repository,
     hyperlinks_enabled: bool = True,
-):
+) -> None:
     """Show detailed information about the current and future stack shapes."""
     phid_to_revision = {revision.phid: revision for revision in revisions}
 
@@ -497,7 +497,7 @@ def show_verbose_stack_info(
     logger.info("")
 
 
-def reorganise_inner(session: RepoSession, options: ReorgOptions):
+def reorganise_inner(session: RepoSession, options: ReorgOptions) -> None:
     """Reorganise the stack on Phabricator to match the stack in the local VCS."""
     repo = session.repo
     conduit = session.conduit
@@ -783,7 +783,7 @@ def reorganise_inner(session: RepoSession, options: ReorgOptions):
     logger.info("Stack has been reorganised.")
 
 
-def reorganise(session: RepoSession, args: argparse.Namespace):
+def reorganise(session: RepoSession, args: argparse.Namespace) -> None:
     """Reorganise the stack on Phabricator to match the stack in the local VCS."""
     repo = session.repo
     options = ReorgOptions.from_args(args, session.config)
@@ -804,7 +804,7 @@ def reorganise(session: RepoSession, args: argparse.Namespace):
         raise e
 
 
-def add_parser(parser, config: Config):
+def add_parser(parser, config: Config) -> None:
     reorg_parser = parser.add_parser("reorg", help="Reorganise commits in Phabricator.")
     reorg_parser.add_argument(
         "--yes",

@@ -563,7 +563,7 @@ def ask_include_children(
     return include
 
 
-def check_environment(session: RepoSession, options: PatchOptions):
+def check_environment(session: RepoSession, options: PatchOptions) -> None:
     """Check Phabricator can be reached and, unless printing, the repository."""
     repo = session.repo
     conduit = session.conduit
@@ -689,7 +689,7 @@ def download_raw_diffs(conduit: ConduitAPI, plan: PatchPlan) -> dict[int, str]:
     }
 
 
-def print_patches(session: RepoSession, plan: PatchPlan):
+def print_patches(session: RepoSession, plan: PatchPlan) -> None:
     """Print each patch in the format the VCS imports."""
     repo = session.repo
     raw_diffs = download_raw_diffs(session.conduit, plan)
@@ -719,7 +719,7 @@ def print_patches(session: RepoSession, plan: PatchPlan):
             logger.info("%s applied", revision.monogram)
 
 
-def apply_to_working_tree(session: RepoSession, plan: PatchPlan):
+def apply_to_working_tree(session: RepoSession, plan: PatchPlan) -> None:
     """Apply each patch to the working tree at the target, without committing."""
     repo = session.repo
     repo.before_patch(
@@ -769,7 +769,7 @@ def confirm_retry(plan: PatchPlan) -> bool:
     return retry == "Yes"
 
 
-def commit_patches(session: RepoSession, plan: PatchPlan):
+def commit_patches(session: RepoSession, plan: PatchPlan) -> None:
     """Commit each patch at the target, retrying at a public base if `plan` allows.
 
     Applying at the target is cheap, and avoids rebuilds from files touched
@@ -842,7 +842,7 @@ def commit_patches(session: RepoSession, plan: PatchPlan):
     logger.info("Successfully rebased patches to %s", short_node(plan.target_node))
 
 
-def patch(session: RepoSession, args: argparse.Namespace):
+def patch(session: RepoSession, args: argparse.Namespace) -> None:
     """Patch repository from Phabricator's revisions.
 
     By default:
@@ -930,7 +930,7 @@ def check_revision_id(value: str) -> int:
     )
 
 
-def add_parser(parser, config: Config):
+def add_parser(parser, config: Config) -> None:
     patch_parser = parser.add_parser(
         "patch", aliases=["apply"], help="Patch from Phabricator revision."
     )

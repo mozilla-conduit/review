@@ -52,7 +52,7 @@ class AbandonOptions:
         return cls(revision_ids=tuple(args.revisions), yes=args.yes)
 
 
-def abandon_revisions(conduit: ConduitAPI, options: AbandonOptions):
+def abandon_revisions(conduit: ConduitAPI, options: AbandonOptions) -> None:
     """Abandon the specified revisions in Phabricator."""
 
     # Check connection to Phabricator
@@ -113,12 +113,12 @@ def abandon_revisions(conduit: ConduitAPI, options: AbandonOptions):
     logger.warning("Completed: %d revision(s) abandoned", len(revisions_to_abandon))
 
 
-def abandon(session: RepoSession, args: argparse.Namespace):
+def abandon(session: RepoSession, args: argparse.Namespace) -> None:
     """Main function for the abandon command."""
     abandon_revisions(session.conduit, AbandonOptions.from_args(args))
 
 
-def add_parser(parser, config: Config):
+def add_parser(parser, config: Config) -> None:
     """Add the abandon command parser."""
     abandon_parser = parser.add_parser(
         "abandon", help="Abandon revisions in Phabricator."

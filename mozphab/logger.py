@@ -34,7 +34,7 @@ STDOUT_HANDLER_NAME = "moz-phab-stdout"
 
 
 class ColourFormatter(logging.Formatter):
-    def __init__(self):
+    def __init__(self) -> None:
         if environment.DEBUG:
             fmt = "%(levelname)-8s %(asctime)-13s %(message)s"
         else:
@@ -84,7 +84,7 @@ class ProfilerFilter(logging.Filter):
 logger.addFilter(ProfilerFilter())
 
 
-def init_logging():
+def init_logging() -> None:
     """Initialize logging."""
     log_file = os.path.join(environment.MOZBUILD_PATH, "moz-phab.log")
     handler = logging.StreamHandler(sys.stdout)
@@ -124,14 +124,14 @@ def init_logging():
                 os.unlink(filename)
 
 
-def disable_stdout_logging():
+def disable_stdout_logging() -> None:
     """Suppress non-error output on stdout, keeping the log file complete."""
     for handler in handlers:
         if handler.name == STDOUT_HANDLER_NAME:
             handler.setLevel(logging.ERROR)
 
 
-def stop_logging():
+def stop_logging() -> None:
     """Remove our logging handlers and close files."""
 
     for handler in handlers:

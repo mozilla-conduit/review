@@ -43,7 +43,7 @@ from .updater import (
 from .user import load_user_data
 
 
-def restart_mozphab():
+def restart_mozphab() -> None:
     """Restart `moz-phab`, re-using the previous command line."""
     logger.info("Restarting...")
 
@@ -57,7 +57,7 @@ def restart_mozphab():
     sys.exit(p.returncode)
 
 
-def assert_api_token_is_present(session: RepoSession, args: argparse.Namespace):
+def assert_api_token_is_present(session: RepoSession, args: argparse.Namespace) -> None:
     """Assert a local API token is present.
 
     Prompt for install by running `install-certificate` if missing,
@@ -89,7 +89,7 @@ def should_disable_logging(args: argparse.Namespace) -> bool:
     return False
 
 
-def main(argv: list[str], config: Config, *, is_development: bool):
+def main(argv: list[str], config: Config, *, is_development: bool) -> None:
     try:
         if not config.profiler_enabled:
             profiler.disable()
@@ -222,7 +222,7 @@ def main(argv: list[str], config: Config, *, is_development: bool):
         sys.exit(1)
 
 
-def save_profile(config: Config):
+def save_profile(config: Config) -> None:
     try:
         if path := profiler.save(config.profiles_to_keep):
             logger.debug("Profile saved to %s", path)
@@ -231,7 +231,7 @@ def save_profile(config: Config):
         logger.debug("Failed to save the profile: %s", e)
 
 
-def run():
+def run() -> None:
     is_development = Version(environment.MOZPHAB_VERSION).is_prerelease
     profiler.add_startup_phase()
     try:

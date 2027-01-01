@@ -13,7 +13,7 @@ from mozphab.logger import logger
 from mozphab.session import RepoSession
 
 
-def doctor(session: RepoSession, args: argparse.Namespace):
+def doctor(session: RepoSession, args: argparse.Namespace) -> None:
     """Validates the user's installation of moz-phab.
 
     Currently, this only retrieves the user's Phabricator
@@ -43,7 +43,7 @@ def doctor(session: RepoSession, args: argparse.Namespace):
     logger.info("No critical issues detected with moz-phab installation.")
 
 
-def add_parser(parser, config: Config):
+def add_parser(parser, config: Config) -> None:
     doctor_parser = parser.add_parser(
         "doctor", help="Ensure your moz-phab installation is valid."
     )

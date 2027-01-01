@@ -56,7 +56,7 @@ class UserData:
         "review_queue_last_reminder",
     ]
 
-    def __init__(self, path: Path | None = None):
+    def __init__(self, path: Path | None = None) -> None:
         self.path = path or USER_INFO_FILE
         self.is_employee: bool | None = None
         self.user_code: str | None = None
@@ -74,7 +74,7 @@ class UserData:
     def to_dict(self) -> dict:
         return {k: getattr(self, k) for k in self.keys}
 
-    def update_from_dict(self, dictionary: dict):
+    def update_from_dict(self, dictionary: dict) -> None:
         """Assign attributes from a dict."""
         for key in self.keys:
             if key in dictionary:
@@ -84,7 +84,7 @@ class UserData:
 
                 setattr(self, key, dictionary[key])
 
-    def set_from_file(self):
+    def set_from_file(self) -> None:
         """Read user info from file."""
         with profiler.file_io("stat", self.path):
             if not self.path.exists():
@@ -97,7 +97,7 @@ class UserData:
             user_info = json.load(f)
             self.update_from_dict(user_info)
 
-    def save_user_info(self, **kwargs):
+    def save_user_info(self, **kwargs) -> None:
         """Save any fields provided as kwargs into the user_info file."""
         self.update_from_dict(kwargs)
         user_info = self.to_dict()

@@ -323,7 +323,7 @@ def has_arc_rejections(body: str) -> bool:
     return all(r.search(body) for r in ARC_REJECT_RE_LIST)
 
 
-def augment_commits_from_body(commits: list[Commit]):
+def augment_commits_from_body(commits: list[Commit]) -> None:
     """Extract metadata from commit body as fields.
 
     Adds: rev-id, bug-id, reviewers, wip
@@ -362,7 +362,7 @@ def parse_reviewers(title: str) -> dict:
         "r=" reviewers under the "granted" key
     """
 
-    def extend_matches(match_re: re.Pattern, matches: list[str]):
+    def extend_matches(match_re: re.Pattern, matches: list[str]) -> None:
         """Extends `matches` with any matches found using `match_re`.
 
         Args:
@@ -385,7 +385,7 @@ def strip_depends_on(body: str) -> str:
     return DEPENDS_ON_RE.sub("", body).rstrip()
 
 
-def update_commit_title_previews(commits: list[Commit]):
+def update_commit_title_previews(commits: list[Commit]) -> None:
     """Update the title preview from commit metadata for all commits in the stack."""
     for commit in commits:
         commit.title_preview = build_commit_title(commit)

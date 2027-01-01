@@ -20,7 +20,7 @@ from .subprocess_wrapper import check_call, command_output
 class GitCommand:
     def __init__(
         self, path: str, command: tuple[str, ...], bare_repo_path: str | None = None
-    ):
+    ) -> None:
         """Check if Git is available, set initial values."""
         self.command = list(command)
         if not which_path(self.command[0]):
@@ -36,7 +36,7 @@ class GitCommand:
         self.cinnabar_installed = None
         self.email = ""
 
-    def call(self, git_args: list[str], **kwargs):
+    def call(self, git_args: list[str], **kwargs) -> None:
         unicode_args = [
             "-c",
             "i18n.logOutputEncoding=UTF-8",
@@ -90,7 +90,7 @@ class GitCommand:
             keep_ends
         )
 
-    def configure(self, safe_mode: bool = False):
+    def configure(self, safe_mode: bool = False) -> None:
         """Read the user's Git configuration, ignoring most of it in `safe_mode`."""
         git_config = parse_config(self.output(["config", "--list"], never_log=True))
 

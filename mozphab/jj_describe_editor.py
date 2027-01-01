@@ -52,7 +52,7 @@ def add_trailers(message: str, description: str) -> str:
     return message + ("\n" if ends_with_trailers else "\n\n") + "\n".join(missing)
 
 
-def main(messages_path: str, descriptions_path: str):
+def main(messages_path: str, descriptions_path: str) -> None:
     with open(messages_path, encoding="utf-8") as f:
         messages: dict[str, str] = json.load(f)
     with open(descriptions_path, encoding="utf-8") as f:

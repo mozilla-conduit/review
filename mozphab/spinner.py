@@ -7,6 +7,7 @@ import signal
 import sys
 import threading
 from contextlib import contextmanager
+from typing import NoReturn
 
 from mozphab import environment
 from mozphab.profiler import profiler
@@ -14,13 +15,13 @@ from mozphab.profiler import profiler
 WAIT_INTERVAL = 0.2
 
 
-def clear_terminal_line():
+def clear_terminal_line() -> None:
     if environment.HAS_ANSI:
         sys.stdout.write("\r\033[K")  # move to start of line, erase to end of line
         sys.stdout.flush()
 
 
-def signal_sigint(self, *args):
+def signal_sigint(self, *args) -> NoReturn:
     print("\nCancelled")
     raise KeyboardInterrupt()
 
@@ -29,16 +30,16 @@ signal.signal(signal.SIGINT, signal_sigint)
 
 
 class Spinner(threading.Thread):
-    def __init__(self, message: str):
+    def __init__(self, message: str) -> None:
         super().__init__()
         self.message = message
         self.daemon = True
         self._stop_event = threading.Event()
 
-    def signal_stop(self):
+    def signal_stop(self) -> None:
         self._stop_event.set()
 
-    def run(self):
+    def run(self) -> None:
         if not environment.HAS_ANSI:
             sys.stdout.write("%s  " % self.message)
 

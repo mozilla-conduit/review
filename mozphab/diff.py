@@ -31,7 +31,7 @@ class Diff:
             new_off: int,
             new_len: int,
             lines: list[str],
-        ):
+        ) -> None:
             """Hunk object, encapsulates hunk metadata and diff lines.
 
             For the following hunk:
@@ -76,7 +76,7 @@ class Diff:
                 prev_line = line
 
     class Change:
-        def __init__(self, path: str):
+        def __init__(self, path: str) -> None:
             self.old_mode: str | None = None
             self.cur_mode: str | None = None
             self.old_path: str | None = None
@@ -96,7 +96,7 @@ class Diff:
         def deleted(self) -> int:
             return sum(hunk.deleted for hunk in self.hunks)
 
-        def from_git_diff(self, git_diff: str):
+        def from_git_diff(self, git_diff: str) -> None:
             """Generate hunks from the provided git_diff output."""
 
             # Process each hunk
@@ -141,7 +141,7 @@ class Diff:
 
         def set_as_binary(
             self, *, a_body: bytes, a_mime: str, b_body: bytes, b_mime: str
-        ):
+        ) -> None:
             """Updates Change contents to the provided binary data."""
             self.binary = True
 
@@ -233,7 +233,7 @@ class Diff:
         DELETED = 6
         NORMAL = 7
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.changes = {}
         # Set from the `differential.creatediff` response once the diff is sent.
         self.phid = ""
@@ -252,7 +252,7 @@ class Diff:
         b_mode: str,
         a_path: str,
         _b_path: str,
-    ):
+    ) -> None:
         """Determine the correct kind from the letter."""
         if kind == "A":
             change.kind = self.Kind.ADD

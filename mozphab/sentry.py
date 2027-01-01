@@ -17,7 +17,7 @@ from .environment import MOZPHAB_VERSION
 from .exceptions import CommandError
 
 
-def init_sentry():
+def init_sentry() -> None:
     sentry_logging = LoggingIntegration(
         level=logging.INFO,
         event_level=None,
@@ -38,7 +38,7 @@ def init_sentry():
     )
 
 
-def report_to_sentry(e):
+def report_to_sentry(e) -> None:
     if (
         # As we don't capture stdout/stderr, failures when running hg/git are not
         # actionable.  Some cases of CommandError never need reporting (eg. failure

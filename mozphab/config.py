@@ -18,7 +18,9 @@ from .logger import logger
 
 
 class Config(object):
-    def __init__(self, should_access_file: bool = True, filename: Path | None = None):
+    def __init__(
+        self, should_access_file: bool = True, filename: Path | None = None
+    ) -> None:
         """Sets default config and overrides it with values from the config file.
 
         Kwargs:
@@ -140,7 +142,7 @@ class Config(object):
         if should_access_file and not os.path.exists(self.filename):
             self.write()
 
-    def set_option(self, section: str, option: str, value: Any):
+    def set_option(self, section: str, option: str, value: Any) -> None:
         if not self._config.has_section(section):
             self._config.add_section(section)
         self._config.set(section, option, str(value))
@@ -161,7 +163,7 @@ class Config(object):
                 f"could not convert {section}.{option} to an integer: {str(e)}"
             )
 
-    def write(self):
+    def write(self) -> None:
         if not self._should_access_file:
             return
 

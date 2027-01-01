@@ -19,6 +19,7 @@ from enum import Enum
 from functools import lru_cache, partial
 from typing import (
     Any,
+    NoReturn,
     cast,
 )
 
@@ -100,7 +101,7 @@ class Mercurial(Repository):
         options: RepositoryOptions = DEFAULT_REPOSITORY_OPTIONS,
         *,
         conduit: ConduitAPI,
-    ):
+    ) -> None:
         dot_path = os.path.join(path, ".hg")
         if not os.path.isdir(dot_path):
             raise ValueError("%s: not a hg repository" % path)
@@ -209,7 +210,7 @@ class Mercurial(Repository):
         status = self._status()
         return not status["T"]
 
-    def hg(self, command: list[str], **kwargs):
+    def hg(self, command: list[str], **kwargs) -> None:
         """Run `hg`, printing its output."""
         self.hg_run(command, capture=False, **kwargs)
 
@@ -227,7 +228,7 @@ class Mercurial(Repository):
         return.
         """
 
-        def error_handler(exit_code, stdout, stderr):
+        def error_handler(exit_code, stdout, stderr) -> NoReturn:
             if not capture:
                 clear_terminal_line()
                 if stderr:
@@ -326,7 +327,7 @@ class Mercurial(Repository):
         nodes = self.hg_log(f"last(ancestors({node}) and public())")
         return nodes[0] if nodes else None
 
-    def before_submit(self):
+    def before_submit(self) -> None:
         self.validate_email()
 
         # Remember the currently checked out commit.  If a bookmark is active
@@ -347,11 +348,11 @@ class Mercurial(Repository):
             self.has_temporary_bookmark = True
             self.hg(["bookmark", self.previous_bookmark])
 
-    def after_submit(self):
+    def after_submit(self) -> None:
         # Restore the previously active commit.
         self.hg(["update", self.previous_bookmark, "--quiet"])
 
-    def cleanup(self):
+    def cleanup(self) -> None:
         # Remove the store of obsolescence markers; if the user doesn't have evolve
         # installed mercurial will warn if this exists.
         if not self.use_evolve and self.unlink_obsstore:
@@ -387,7 +388,9 @@ class Mercurial(Repository):
     def untracked(self) -> list[str]:
         return self._status()["U"]
 
-    def _refresh_commit(self, commit: Commit, node: str, rev: str | None = None):
+    def _refresh_commit(
+        self, commit: Commit, node: str, rev: str | None = None
+    ) -> None:
         """Update commit's node and name from node and rev."""
         if not rev:
             rev = self.hg_log_text(node, select="rev")
@@ -415,7 +418,7 @@ class Mercurial(Repository):
         rev, successor_node = hg_log[0].split(" ", 1)
         return rev, successor_node
 
-    def refresh_commit_stack(self, commits: list[Commit]):
+    def refresh_commit_stack(self, commits: list[Commit]) -> None:
         """Update all commits to point to their superseded commit."""
         for commit in commits:
             (rev, node) = self.get_successor(commit.node)
@@ -427,7 +430,7 @@ class Mercurial(Repository):
     def stack_range(self, commits: list[Commit]) -> tuple[str, str]:
         return short_node(commits[0].node), short_node(commits[-1].node)
 
-    def configure(self):
+    def configure(self) -> None:
         """Sets up the right environment for hg, prior to running it.
 
         Sets:
@@ -519,7 +522,7 @@ class Mercurial(Repository):
                 ", ".join(self.get_extensions(hg_config)),
             )
 
-    def select_stack(self, selection: StackSelection):
+    def select_stack(self, selection: StackSelection) -> None:
         """Set the revset from `selection`."""
         # Set the default start revision.
         if selection.start_rev == environment.DEFAULT_START_REV:
@@ -672,10 +675,10 @@ class Mercurial(Repository):
         """Return the node `ref` (a branch, bookmark, or other revision) resolves to."""
         return self.hg_log_text(ref)
 
-    def checkout(self, node: str):
+    def checkout(self, node: str) -> None:
         self.hg(["update", "--quiet", node])
 
-    def commit(self, body: str):
+    def commit(self, body: str) -> None:
         """Commit the changes in the working directory."""
         with temporary_file(body) as temp_f:
             self.hg(["commit", "--logfile", temp_f])
@@ -731,7 +734,7 @@ class Mercurial(Repository):
         author: str | None,
         author_date: int | None,
         attempt: PatchAttempt | None = None,
-    ):
+    ) -> None:
         # Import the diff to apply the changes then commit separately to
         # ensure correct parsing of the commit message.
         with temporary_file(diff) as diff_file, temporary_file(body) as msg_file:
@@ -765,7 +768,7 @@ class Mercurial(Repository):
         changeset.extend([body, diff])
         return "\n".join(changeset)
 
-    def _amend_commit_body(self, node: str, body: str):
+    def _amend_commit_body(self, node: str, body: str) -> None:
         with temporary_file(body) as body_file:
             self.checkout(node)
             self.hg(["commit", "--amend", "--logfile", body_file])
@@ -773,7 +776,7 @@ class Mercurial(Repository):
     def _get_parent(self, node: str) -> str:
         return self.hg_out_text(["log", "-T", "{node}", "-r", "parents(%s)" % node])
 
-    def finalize(self, commits: list[Commit]):
+    def finalize(self, commits: list[Commit]) -> None:
         """Rebase stack children commits if needed."""
         # Currently we do all rebases in `amend_commit` if the evolve extension
         # is not installed.
@@ -792,7 +795,7 @@ class Mercurial(Repository):
 
             parent = commit
 
-    def amend_commit(self, commit: Commit, commits: list[Commit]):
+    def amend_commit(self, commit: Commit, commits: list[Commit]) -> None:
         updated_body = commit.message
         current_body = self.hg_out_text(["log", "-T", "{desc}", "-r", commit.node])
         if current_body == updated_body:
@@ -903,12 +906,12 @@ class Mercurial(Repository):
 
         return shortname
 
-    def rebase_commit(self, source_commit: Commit, dest_commit: Commit):
+    def rebase_commit(self, source_commit: Commit, dest_commit: Commit) -> None:
         self.hg(
             ["rebase"] + ["--source", source_commit.node] + ["--dest", dest_commit.node]
         )
 
-    def rebase_node(self, source_node: str, dest_node: str):
+    def rebase_node(self, source_node: str, dest_node: str) -> None:
         # `--source`/`--base` both move `source_node` itself along with its
         # descendants. We only want the descendants (source_node is a shared
         # ancestor, eg. a public commit, that must stay put), so select the
@@ -928,14 +931,14 @@ class Mercurial(Repository):
             return
         self.hg(["rebase", "-r", revset, "-d", dest_node])
 
-    def abort_rebase(self):
+    def abort_rebase(self) -> None:
         """Abort the rebase left in progress by a conflict."""
         # A rebase that failed before starting (eg. on invalid arguments)
         # leaves nothing to abort.
         with suppress(CommandError):
             self.hg(["rebase", "--abort"])
 
-    def fetch_from_upstream(self):
+    def fetch_from_upstream(self) -> None:
         """Fetch latest changes from upstream remote without merging."""
         try:
             # Pull without updating working directory
@@ -997,7 +1000,7 @@ class Mercurial(Repository):
 
         return commits
 
-    def check_commits_for_submit(self, commits: list[Commit]):
+    def check_commits_for_submit(self, commits: list[Commit]) -> None:
         # 'Greatest Common Ancestor'/'Merge Base' should be included in the revset.
         ancestor = self.hg_log_text("ancestor(%s)" % self.revset)
         if not any(commit.node == ancestor for commit in commits):
@@ -1241,7 +1244,7 @@ class Mercurial(Repository):
         _old_filename: str,
         _parent: str,
         node: str,
-    ):
+    ) -> None:
         """Create a change about adding a file to the commit."""
         meta = self.get_file_meta(filename, node)
         telemetry().submission.files_size.accumulate(meta["file_size"])
@@ -1281,7 +1284,7 @@ class Mercurial(Repository):
         _old_filename: str,
         parent: str,
         _node: str,
-    ):
+    ) -> None:
         """Create a change about deleting a file from the commit."""
         meta = self.get_file_meta(filename, parent)
         telemetry().submission.files_size.accumulate(meta["file_size"])
@@ -1320,7 +1323,7 @@ class Mercurial(Repository):
         parent: str,
         node: str,
         less_context: bool = False,
-    ):
+    ) -> None:
         """Create a change about modified file in the commit."""
         a_meta = self.get_file_meta(old_filename, parent)
         b_meta = self.get_file_meta(filename, node)
@@ -1383,7 +1386,7 @@ class Mercurial(Repository):
                 time.process_time() - start,
             )
 
-    def validate_email(self):
+    def validate_email(self) -> None:
         email = self.extract_email_from_username()
         if not is_valid_email(email):
             raise Error(

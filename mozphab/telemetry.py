@@ -32,7 +32,7 @@ class ProfiledGleanObject:
     markers are still recorded to show what would have been.
     """
 
-    def __init__(self, wrapped: Any, name: str):
+    def __init__(self, wrapped: Any, name: str) -> None:
         self._wrapped = wrapped
         self._name = name
 
@@ -60,7 +60,7 @@ class ProfiledGleanObject:
 
 
 class Telemetry:
-    def __init__(self):
+    def __init__(self) -> None:
         """Initiate Glean, load pings and metrics."""
         with profiler.marker(
             "Glean",
@@ -110,7 +110,7 @@ class Telemetry:
     def submission(self):
         return self._metrics.submission
 
-    def set_os(self):
+    def set_os(self) -> None:
         """Collect human readable information about the OS version.
 
         For Linux it is setting a distribution name and version.
@@ -130,20 +130,20 @@ class Telemetry:
 
         self.environment.distribution_version.set(distribution_version)
 
-    def set_python(self):
+    def set_python(self) -> None:
         self.environment.python_version.set(platform.python_version())
 
-    def set_vcs(self, repo):
+    def set_vcs(self, repo) -> None:
         self.environment.vcs.name.set(repo.vcs.value)
         self.environment.vcs.version.set(repo.vcs_version)
 
-    def submit(self):
+    def submit(self) -> None:
         # Glean uploads the ping later, from a separate process.
         with profiler.phase("Submitting the telemetry ping"):
             self._pings.usage.submit()
         logger.debug("Telemetry submit called.")
 
-    def set_metrics(self, args, user_data: UserData):
+    def set_metrics(self, args, user_data: UserData) -> None:
         """Sets metrics common to all commands."""
         self.usage.command.set(args.command)
         self.set_os()
@@ -159,16 +159,16 @@ class Telemetry:
 class TelemetryDisabled(Telemetry):
     """Telemetry that doesn't use Glean, and only records profiler markers."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._pings = ProfiledGleanObject(None, "pings")
         self._metrics = ProfiledGleanObject(None, "mozphab")
 
-    def submit(self):
+    def submit(self) -> None:
         # No ping is submitted, so don't record a marker.
         pass
 
 
-def update_user_data(session: Session):
+def update_user_data(session: Session) -> None:
     """Update the session's user data to enable or disable Telemetry.
 
     If employment data has been changed Telemetry might be switched on
@@ -209,7 +209,7 @@ def update_user_data(session: Session):
     config.write()
 
 
-def configure_telemetry(args, session: Session):
+def configure_telemetry(args, session: Session) -> None:
     if args.command == "install-certificate":
         # Collecting data without a certificate is not possible.
         _Globals.telemetry = TelemetryDisabled()

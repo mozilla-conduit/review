@@ -334,7 +334,7 @@ class Repository(object):
         options: RepositoryOptions = DEFAULT_REPOSITORY_OPTIONS,
         *,
         conduit: ConduitAPI,
-    ):
+    ) -> None:
         self.options = options
         # Looks up the repository on Phabricator.
         self.conduit = conduit
@@ -371,10 +371,10 @@ class Repository(object):
         """Check if the working tree is clean."""
         raise NotImplementedError()
 
-    def before_submit(self):
+    def before_submit(self) -> None:
         """Executed before the submit commit."""
 
-    def after_submit(self):
+    def after_submit(self) -> None:
         """Executed after the submit commit."""
 
     def _get_setting(self, key: str):
@@ -416,16 +416,16 @@ class Repository(object):
             raise Error("Failed to determine Phabricator URL (missing .arcconfig?)")
         return phab_url
 
-    def cleanup(self):
+    def cleanup(self) -> None:
         """Perform any repo-related cleanup tasks.
 
         May be called multiple times.
         If an exception is raised this is NOT called (to avoid dataloss)."""
 
-    def finalize(self, commits: list[Commit]):
+    def finalize(self, commits: list[Commit]) -> None:
         """Update the history after node changed."""
 
-    def configure(self):
+    def configure(self) -> None:
         """Read the user's VCS configuration, before the repository is used.
 
         Honours `options.safe_mode`, which ignores most of the configuration.
@@ -483,7 +483,7 @@ class Repository(object):
         """Create the Diff object of each commit. See `get_diff`."""
         return [self.get_diff(commit, less_context) for commit in commits]
 
-    def refresh_commit_stack(self, commits: list[Commit]):
+    def refresh_commit_stack(self, commits: list[Commit]) -> None:
         """Update the stack following an altering change (eg rebase)."""
 
     def stack_range(self, commits: list[Commit]) -> tuple[str, str]:
@@ -520,16 +520,16 @@ class Repository(object):
         """
         raise NotImplementedError()
 
-    def checkout(self, node: str):
+    def checkout(self, node: str) -> None:
         """Checkout/Update to specified node."""
 
-    def commit(self, body: str):
+    def commit(self, body: str) -> None:
         """Commit the changes in the working directory."""
 
-    def amend_commit(self, commit: Commit, commits: list[Commit]):
+    def amend_commit(self, commit: Commit, commits: list[Commit]) -> None:
         """Amend the commit description from the `title` and `desc` fields."""
 
-    def amend_commits(self, amended: list[Commit], commits: list[Commit]):
+    def amend_commits(self, amended: list[Commit], commits: list[Commit]) -> None:
         """Amend the description of each of the `amended` commits of the stack."""
         for commit in amended:
             self.amend_commit(commit, commits)
@@ -560,10 +560,10 @@ class Repository(object):
         """Uplift the repo's revset onto `dest` and returns the refreshed `commits`."""
         raise NotImplementedError()
 
-    def rebase_node(self, source_node: str, dest_node: str):
+    def rebase_node(self, source_node: str, dest_node: str) -> None:
         """Rebase the commits after `source_node`, up to the tip, onto `dest_node`."""
 
-    def abort_rebase(self):
+    def abort_rebase(self) -> None:
         """Abort an interrupted rebase, if the VCS leaves one behind on failure."""
 
     def before_patch(
@@ -587,7 +587,7 @@ class Repository(object):
         *,
         keep_branch: bool = False,
         original_branch: str | None = None,
-    ):
+    ) -> None:
         """Undo a failed patch attempt, returning the repository to its node.
 
         With `keep_branch`, restore the target without detaching the current
@@ -609,7 +609,7 @@ class Repository(object):
         author: str | None,
         author_date: int | None,
         attempt: PatchAttempt | None = None,
-    ):
+    ) -> None:
         """Apply the patch and commit the changes, as part of `attempt` if given."""
 
     def format_patch(
@@ -627,10 +627,10 @@ class Repository(object):
         """
         raise NotImplementedError()
 
-    def fetch_from_upstream(self):
+    def fetch_from_upstream(self) -> None:
         """Fetch latest changes from upstream remote without merging."""
 
-    def check_commits_for_submit(self, commits: list[Commit]):
+    def check_commits_for_submit(self, commits: list[Commit]) -> None:
         """Validate the list of commits are okay to submit."""
 
     def _api_url(self) -> str:
@@ -759,5 +759,5 @@ class Repository(object):
         """Only the Git based backends can need Cinnabar to talk to a hg repo."""
         return False
 
-    def validate_email(self):
+    def validate_email(self) -> None:
         """Validate a user's configured email address."""
